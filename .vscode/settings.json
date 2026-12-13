@@ -1,0 +1,34 @@
+{
+  // 换行一律 LF —— 产物逐字节校验（npm run verify）依赖这一点
+  "files.eol": "\n",
+  // 不要自动裁剪空白/补末行：src/parts 与 main.js 必须保持字节不变
+  "files.trimTrailingWhitespace": false,
+  "files.trimFinalNewlines": false,
+  "files.insertFinalNewline": false,
+  "editor.detectIndentation": false,
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "editor.formatOnSave": false,
+  "files.encoding": "utf8",
+  "files.autoGuessEncoding": false,
+
+  // 搜索与资源管理器里隐藏产物与依赖
+  "search.exclude": {
+    "**/.build": true,
+    "**/node_modules": true,
+    "**/main.js": true,
+    "**/package-lock.json": true
+  },
+  "files.exclude": {
+    "**/.build": true
+  },
+  "files.watcherExclude": {
+    "**/.build/**": true,
+    "**/node_modules/**": true
+  },
+
+  // 大产物不参与 diff 高亮/大纲，避免误编辑
+  "workbench.editorAssociations": {
+    "main.js": "default"
+  }
+}

@@ -1,0 +1,29 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = false
+trim_trailing_whitespace = false
+indent_style = space
+indent_size = 2
+
+# 产物与分块源码必须逐字节保真：禁止任何自动换行/裁空白
+[main.js]
+end_of_line = lf
+insert_final_newline = false
+trim_trailing_whitespace = false
+
+[src/parts/*.ts]
+end_of_line = lf
+insert_final_newline = false
+trim_trailing_whitespace = false
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.json]
+insert_final_newline = true
+
+[*.mjs]
+insert_final_newline = true

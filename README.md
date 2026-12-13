@@ -58,6 +58,18 @@ npm run docmap    # 重新生成模块地图
 
 限制：分块之间共享同一个顶层作用域（这是 esbuild 打包后的形态），因此**不能**在单个 part 文件里写 `import`/`export`，也不能单独跑类型检查。阶段二会把分块改写成真正的 ES 模块。
 
+## 编辑器（VS Code）
+
+仓库内置配置，打开即生效，无需手动设置：
+
+| 文件 | 作用 |
+|---|---|
+| `.vscode/settings.json` | 强制 LF、关闭 `trimTrailingWhitespace` / `insertFinalNewline` / `formatOnSave`；`.build`、`main.js` 从搜索与资源管理器排除 |
+| `.vscode/extensions.json` | 推荐 `EditorConfig.EditorConfig`；把 **Prettier 标为不推荐**（它会重排格式，破坏逐字节校验） |
+| `.editorconfig` | 统一 UTF-8 + LF；`main.js` 与 `src/parts/*.ts` 明确禁止自动格式化 |
+
+> ⚠️ 关键约束：`npm run verify` 要求 `main.js` 与分块源码**字节不变**。任何自动格式化、保存时裁空白、CRLF 转换都会让校验失败——所以本仓库刻意关掉了这些“贴心”功能。
+
 ## 阶段二（未做）
 
 1. 按 `src/<path>` 合并重复块（`settings/tab.ts`、`ui/reviewModal.ts`、`palette/previewView.ts`、`main.ts` 各被切成 2 段），提成真 ES 模块，补 `import`/`export`。

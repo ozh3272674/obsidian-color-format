@@ -1,0 +1,5 @@
+/*
+ * AI 一键美化（color-format）
+ * 结构层移植自 ColorTxt（MPL-2.0）：https://github.com/ssnangua/ColorTxt
+ * 本文件为构建产物，请勿直接编辑。
+ */

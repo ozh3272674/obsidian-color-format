@@ -1,0 +1,130 @@
+// src/pipeline/cleanup.ts
+var NAMED_ENTITIES = {
+  nbsp: "\xA0",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  ldquo: "\u201C",
+  rdquo: "\u201D",
+  lsquo: "\u2018",
+  rsquo: "\u2019",
+  hellip: "\u2026",
+  mdash: "\u2014",
+  ndash: "\u2013",
+  middot: "\xB7",
+  emsp: "\u2003",
+  ensp: "\u2002",
+  thinsp: "\u2009"
+};
+function decodeHtmlEntities(text) {
+  return text.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g, (whole, body) => {
+    if (body.startsWith("#")) {
+      const isHex = body[1] === "x" || body[1] === "X";
+      const digits = isHex ? body.slice(2) : body.slice(1);
+      const code = Number.parseInt(digits, isHex ? 16 : 10);
+      if (!Number.isFinite(code) || code <= 0 || code > 1114111) return whole;
+      if (code >= 55296 && code <= 57343) return whole;
+      try {
+        return String.fromCodePoint(code);
+      } catch {
+        return whole;
+      }
+    }
+    const hit = NAMED_ENTITIES[body] ?? NAMED_ENTITIES[body.toLowerCase()];
+    return hit ?? whole;
+  });
+}
+var PAIRED_TAGS = "a|b|i|u|s|em|strong|span|font|small|big|p|div|h[1-6]|li|ul|ol|td|th|tr|table|blockquote|sup|sub|del|ins|code|pre";
+var RE_PAIRED = new RegExp(`<\\/?(?:${PAIRED_TAGS})(?:\\s[^<>]*)?\\/?>`, "gi");
+var RE_BR = /<br\s*\/?>/gi;
+var RE_HTML_COMMENT = /<!--[\s\S]*?-->/g;
+var RE_DROP_BLOCK = /<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+function cleanHtmlResidue(text) {
+  let out = text;
+  out = out.replace(RE_DROP_BLOCK, "");
+  out = out.replace(RE_HTML_COMMENT, "");
+  out = out.replace(RE_BR, "\n");
+  out = out.replace(RE_PAIRED, "");
+  out = decodeHtmlEntities(out);
+  return out;
+}
+var POEM_LINE_MAX = 20;
+function looksLikeVerse(lines) {
+  const body = lines.map((l) => l.trim()).filter((l) => l !== "");
+  if (body.length < 3) return false;
+  if (body.some((l) => l.length > POEM_LINE_MAX)) return false;
+  if (body.some((l) => looksLikeStructuralLine(l))) return false;
+  const CLAUSE_END = /[。！？…：；、，,.;:!?」』”’）】》]$/;
+  return !body.some((l) => CLAUSE_END.test(l));
+}
+function looksLikeStructuralLine(line) {
+  const t = line.trim();
+  if (t === "") return true;
+  if (/^#{1,6}\s/.test(t)) return true;
+  if (/^([-*+]|\d{1,9}[.)])\s/.test(t)) return true;
+  if (/^>/.test(t)) return true;
+  if (/^\[!/.test(t)) return true;
+  return false;
+}
+function mergeHardBreaks(text) {
+  const lines = text.split("\n");
+  if (lines.length <= 1) return text;
+  if (looksLikeVerse(lines)) return text;
+  const out = [];
+  const SENTENCE_END = /[。！？…：；」』”’）】》]$/;
+  for (const line of lines) {
+    if (out.length === 0) {
+      out.push(line);
+      continue;
+    }
+    const prev = out[out.length - 1];
+    const prevT = prev.trimEnd();
+    const curT = line.trim();
+    const canMerge = prevT !== "" && curT !== "" && !looksLikeStructuralLine(line) && !looksLikeStructuralLine(prev) && !SENTENCE_END.test(prevT) && prevT.length <= 120 && curT.length <= 120 && // 上一行是完整对白（以闭引号收尾）时不合并
+    !/[」』”’]$/.test(prevT);
+    if (canMerge) {
+      out[out.length - 1] = prevT + curT;
+    } else {
+      out.push(line);
+    }
+  }
+  return out.join("\n");
+}
+function compressBlankLines(text) {
+  const lines = text.split("\n");
+  const out = [];
+  let blankRun = 0;
+  for (const line of lines) {
+    if (line.trim() === "") {
+      blankRun++;
+      continue;
+    }
+    if (out.length > 0 && blankRun > 0) out.push("");
+    blankRun = 0;
+    out.push(line);
+  }
+  return out.join("\n");
+}
+var FULL_WIDTH_SPACE = "\u3000";
+function indentFirstLine(text) {
+  const lines = text.split("\n");
+  const out = lines.map((line) => {
+    if (line.trim() === "") return line;
+    if (looksLikeStructuralLine(line)) return line;
+    if (line.startsWith(FULL_WIDTH_SPACE + FULL_WIDTH_SPACE)) return line;
+    return FULL_WIDTH_SPACE + FULL_WIDTH_SPACE + line;
+  });
+  return out.join("\n");
+}
+function postProcess(text, flags) {
+  let out = text;
+  if (flags.compressBlank) out = compressBlankLines(out);
+  if (flags.indent) out = indentFirstLine(out);
+  return out;
+}
+function preProcess(text, flags) {
+  if (!flags.cleanHtml) return text;
+  return cleanHtmlResidue(text);
+}

@@ -1,0 +1,373 @@
+[
+  {
+    "index": 1,
+    "module": "src/main.ts",
+    "file": "src/parts/001-main.ts",
+    "startLine": 26,
+    "lines": 8
+  },
+  {
+    "index": 2,
+    "module": "src/prompt/skills.ts",
+    "file": "src/parts/002-prompt__skills.ts",
+    "startLine": 34,
+    "lines": 42
+  },
+  {
+    "index": 3,
+    "module": "src/prompt/tasks.ts",
+    "file": "src/parts/003-prompt__tasks.ts",
+    "startLine": 76,
+    "lines": 59
+  },
+  {
+    "index": 4,
+    "module": "src/prompt/assemble.ts",
+    "file": "src/parts/004-prompt__assemble.ts",
+    "startLine": 135,
+    "lines": 62
+  },
+  {
+    "index": 5,
+    "module": "src/settings/data.ts",
+    "file": "src/parts/005-settings__data.ts",
+    "startLine": 197,
+    "lines": 139
+  },
+  {
+    "index": 6,
+    "module": "src/settings/tab.ts",
+    "file": "src/parts/006-settings__tab.ts",
+    "startLine": 336,
+    "lines": 3
+  },
+  {
+    "index": 7,
+    "module": "src/commands/index.ts",
+    "file": "src/parts/007-commands__index.ts",
+    "startLine": 339,
+    "lines": 32
+  },
+  {
+    "index": 8,
+    "module": "src/settings/layout.ts",
+    "file": "src/parts/008-settings__layout.ts",
+    "startLine": 371,
+    "lines": 389
+  },
+  {
+    "index": 9,
+    "module": "src/pipeline/chunker.ts",
+    "file": "src/parts/009-pipeline__chunker.ts",
+    "startLine": 760,
+    "lines": 78
+  },
+  {
+    "index": 10,
+    "module": "src/ai/holidays.ts",
+    "file": "src/parts/010-ai__holidays.ts",
+    "startLine": 838,
+    "lines": 60
+  },
+  {
+    "index": 11,
+    "module": "src/pipeline/segment.ts",
+    "file": "src/parts/011-pipeline__segment.ts",
+    "startLine": 898,
+    "lines": 116
+  },
+  {
+    "index": 12,
+    "module": "src/pipeline/usageLedger.ts",
+    "file": "src/parts/012-pipeline__usageLedger.ts",
+    "startLine": 1014,
+    "lines": 112
+  },
+  {
+    "index": 13,
+    "module": "src/ai/pricingTable.ts",
+    "file": "src/parts/013-ai__pricingTable.ts",
+    "startLine": 1126,
+    "lines": 38
+  },
+  {
+    "index": 14,
+    "module": "src/ai/cost.ts",
+    "file": "src/parts/014-ai__cost.ts",
+    "startLine": 1164,
+    "lines": 93
+  },
+  {
+    "index": 15,
+    "module": "src/settings/keyActions.ts",
+    "file": "src/parts/015-settings__keyActions.ts",
+    "startLine": 1257,
+    "lines": 95
+  },
+  {
+    "index": 16,
+    "module": "src/settings/balance.ts",
+    "file": "src/parts/016-settings__balance.ts",
+    "startLine": 1352,
+    "lines": 92
+  },
+  {
+    "index": 17,
+    "module": "src/debug/diag.ts",
+    "file": "src/parts/017-debug__diag.ts",
+    "startLine": 1444,
+    "lines": 41
+  },
+  {
+    "index": 18,
+    "module": "src/settings/tab.ts",
+    "file": "src/parts/018-settings__tab.ts",
+    "startLine": 1485,
+    "lines": 816
+  },
+  {
+    "index": 19,
+    "module": "src/struct/protect.ts",
+    "file": "src/parts/019-struct__protect.ts",
+    "startLine": 2301,
+    "lines": 179
+  },
+  {
+    "index": 20,
+    "module": "src/struct/slicer.ts",
+    "file": "src/parts/020-struct__slicer.ts",
+    "startLine": 2480,
+    "lines": 95
+  },
+  {
+    "index": 21,
+    "module": "src/struct/mask.ts",
+    "file": "src/parts/021-struct__mask.ts",
+    "startLine": 2575,
+    "lines": 119
+  },
+  {
+    "index": 22,
+    "module": "src/struct/reflow.ts",
+    "file": "src/parts/022-struct__reflow.ts",
+    "startLine": 2694,
+    "lines": 22
+  },
+  {
+    "index": 23,
+    "module": "src/validate/deind.ts",
+    "file": "src/parts/023-validate__deind.ts",
+    "startLine": 2716,
+    "lines": 36
+  },
+  {
+    "index": 24,
+    "module": "src/validate/core.ts",
+    "file": "src/parts/024-validate__core.ts",
+    "startLine": 2752,
+    "lines": 72
+  },
+  {
+    "index": 25,
+    "module": "src/validate/structure.ts",
+    "file": "src/parts/025-validate__structure.ts",
+    "startLine": 2824,
+    "lines": 116
+  },
+  {
+    "index": 26,
+    "module": "src/pipeline/budget.ts",
+    "file": "src/parts/026-pipeline__budget.ts",
+    "startLine": 2940,
+    "lines": 17
+  },
+  {
+    "index": 27,
+    "module": "src/pipeline/controller.ts",
+    "file": "src/parts/027-pipeline__controller.ts",
+    "startLine": 2957,
+    "lines": 195
+  },
+  {
+    "index": 28,
+    "module": "src/pipeline/presets.ts",
+    "file": "src/parts/028-pipeline__presets.ts",
+    "startLine": 3152,
+    "lines": 58
+  },
+  {
+    "index": 29,
+    "module": "src/ai/transport.ts",
+    "file": "src/parts/029-ai__transport.ts",
+    "startLine": 3210,
+    "lines": 142
+  },
+  {
+    "index": 30,
+    "module": "src/ai/normalize.ts",
+    "file": "src/parts/030-ai__normalize.ts",
+    "startLine": 3352,
+    "lines": 34
+  },
+  {
+    "index": 31,
+    "module": "src/pipeline/localSegment.ts",
+    "file": "src/parts/031-pipeline__localSegment.ts",
+    "startLine": 3386,
+    "lines": 165
+  },
+  {
+    "index": 32,
+    "module": "src/pipeline/runner.ts",
+    "file": "src/parts/032-pipeline__runner.ts",
+    "startLine": 3551,
+    "lines": 337
+  },
+  {
+    "index": 33,
+    "module": "src/pipeline/writeback.ts",
+    "file": "src/parts/033-pipeline__writeback.ts",
+    "startLine": 3888,
+    "lines": 24
+  },
+  {
+    "index": 34,
+    "module": "src/palette/tokenColor.ts",
+    "file": "src/parts/034-palette__tokenColor.ts",
+    "startLine": 3912,
+    "lines": 223
+  },
+  {
+    "index": 35,
+    "module": "src/palette/readerPalette.ts",
+    "file": "src/parts/035-palette__readerPalette.ts",
+    "startLine": 4135,
+    "lines": 810
+  },
+  {
+    "index": 36,
+    "module": "src/pipeline/outcome.ts",
+    "file": "src/parts/036-pipeline__outcome.ts",
+    "startLine": 4945,
+    "lines": 53
+  },
+  {
+    "index": 37,
+    "module": "src/pipeline/gate.ts",
+    "file": "src/parts/037-pipeline__gate.ts",
+    "startLine": 4998,
+    "lines": 17
+  },
+  {
+    "index": 38,
+    "module": "src/ai/obsidianFetcher.ts",
+    "file": "src/parts/038-ai__obsidianFetcher.ts",
+    "startLine": 5015,
+    "lines": 57
+  },
+  {
+    "index": 39,
+    "module": "src/settings/secretStore.ts",
+    "file": "src/parts/039-settings__secretStore.ts",
+    "startLine": 5072,
+    "lines": 21
+  },
+  {
+    "index": 40,
+    "module": "src/ui/reportModal.ts",
+    "file": "src/parts/040-ui__reportModal.ts",
+    "startLine": 5093,
+    "lines": 26
+  },
+  {
+    "index": 41,
+    "module": "src/ui/reviewModal.ts",
+    "file": "src/parts/041-ui__reviewModal.ts",
+    "startLine": 5119,
+    "lines": 3
+  },
+  {
+    "index": 42,
+    "module": "src/ui/floatingBehavior.ts",
+    "file": "src/parts/042-ui__floatingBehavior.ts",
+    "startLine": 5122,
+    "lines": 198
+  },
+  {
+    "index": 43,
+    "module": "src/pipeline/diff.ts",
+    "file": "src/parts/043-pipeline__diff.ts",
+    "startLine": 5320,
+    "lines": 115
+  },
+  {
+    "index": 44,
+    "module": "src/ui/reviewModal.ts",
+    "file": "src/parts/044-ui__reviewModal.ts",
+    "startLine": 5435,
+    "lines": 177
+  },
+  {
+    "index": 45,
+    "module": "src/ui/statusProgress.ts",
+    "file": "src/parts/045-ui__statusProgress.ts",
+    "startLine": 5612,
+    "lines": 136
+  },
+  {
+    "index": 46,
+    "module": "src/pipeline/cleanup.ts",
+    "file": "src/parts/046-pipeline__cleanup.ts",
+    "startLine": 5748,
+    "lines": 131
+  },
+  {
+    "index": 47,
+    "module": "src/pipeline/localPresets.ts",
+    "file": "src/parts/047-pipeline__localPresets.ts",
+    "startLine": 5879,
+    "lines": 29
+  },
+  {
+    "index": 48,
+    "module": "src/palette/paletteStore.ts",
+    "file": "src/parts/048-palette__paletteStore.ts",
+    "startLine": 5908,
+    "lines": 66
+  },
+  {
+    "index": 49,
+    "module": "src/palette/previewView.ts",
+    "file": "src/parts/049-palette__previewView.ts",
+    "startLine": 5974,
+    "lines": 3
+  },
+  {
+    "index": 50,
+    "module": "src/palette/scrollSync.ts",
+    "file": "src/parts/050-palette__scrollSync.ts",
+    "startLine": 5977,
+    "lines": 76
+  },
+  {
+    "index": 51,
+    "module": "src/palette/previewView.ts",
+    "file": "src/parts/051-palette__previewView.ts",
+    "startLine": 6053,
+    "lines": 795
+  },
+  {
+    "index": 52,
+    "module": "src/palette/highlightRender.ts",
+    "file": "src/parts/052-palette__highlightRender.ts",
+    "startLine": 6848,
+    "lines": 149
+  },
+  {
+    "index": 53,
+    "module": "src/main.ts",
+    "file": "src/parts/053-main.ts",
+    "startLine": 6997,
+    "lines": 810
+  }
+]

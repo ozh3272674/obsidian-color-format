@@ -1,0 +1,67 @@
+# color-format（重建仓库 · 阶段一）
+
+Obsidian 插件 **AI 一键美化（`color-format`）** 的源码重建仓库。
+原源码仓库随 WorkBuddy 卸载被清除（2026-12-13 确认），本仓库以部署产物 `main.js` 为唯一可信来源，机械还原出可构建、可测试的源码结构。
+
+- 原项目文档（权威）：`D:\文档\欧兆辉的OB文档\欧兆辉的OB文档\各种项目及AI相关\项目\obsidian文档美化插件\`
+- 归档快照（只读）：`D:\项目\成品\color-format-0.2.0\`
+- 本仓库：`D:\项目\草稿\color-format-rebuild\`
+
+## 现状
+
+| 项 | 状态 |
+|---|---|
+| 可构建 | ✅ `npm run build` → `main.js` 325,022 B，与原产物**逐字节一致**（sha256 `7b6eeeff9f53f147`） |
+| 可装载 | ✅ 冒烟测试通过：`onload` 完成、命令 15 条、设置页 1 个、右栏视图与 ribbon 均已注册 |
+| 模块结构 | ✅ 53 个分块 / 49 个去重模块，按原 `src/<path>` 路径还原，见 [模块地图](docs/模块地图.md) |
+| TypeScript 类型 | ❌ 未还原（产物是 JS；`.ts` 仅为占位扩展名，无类型标注） |
+| 原 `tests/` | ❌ 不可恢复（原 30 文件 / 569 项） |
+| git 历史 | ❌ 不可恢复（原 26 次提交、标签 `0.1.0`、`release-2026-12-04`） |
+
+## 目录
+
+```text
+color-format-rebuild/
+├── main.js                 构建产物（已提交，可直接装进 Obsidian）
+├── manifest.json           插件清单（从部署目录原样复制）
+├── versions.json
+├── src/
+│   ├── banner.txt          产物头部 banner（构建时注入）
+│   ├── prelude.ts          esbuild 的 CJS 工具函数（__defProp / __export …）
+│   └── parts/              53 个分块 + order.json（顺序与行号索引）
+├── tools/
+│   ├── extract.mjs         从既有 main.js 反拆分块
+│   ├── assemble.mjs        按 order.json 拼回单文件
+│   ├── build.mjs           banner + "use strict" + 拼接 → main.js
+│   ├── verify.mjs          与原产物逐字节比对
+│   └── docmap.mjs          生成 docs/模块地图.md
+├── tests/
+│   ├── smoke.test.mjs      冒烟测试（装载 / onload / 命令数）
+│   └── stubs/              obsidian 与 @codemirror 的极简桩
+└── docs/模块地图.md
+```
+
+## 常用命令
+
+```bash
+npm run build     # 拼块 → main.js
+npm run verify -- <原 main.js 路径>   # 逐字节比对
+npm test          # 冒烟测试
+npm run docmap    # 重新生成模块地图
+```
+
+## 改代码的正确姿势（阶段一）
+
+1. 先改 `docs/模块地图.md` 里定位到的 `src/parts/NNN-*.ts` 单块；
+2. `npm run build` 重新拼接 → 若改动了结构，再跑 `npm test`；
+3. **不要**直接编辑 `main.js`（构建产物）。
+
+限制：分块之间共享同一个顶层作用域（这是 esbuild 打包后的形态），因此**不能**在单个 part 文件里写 `import`/`export`，也不能单独跑类型检查。阶段二会把分块改写成真正的 ES 模块。
+
+## 阶段二（未做）
+
+1. 按 `src/<path>` 合并重复块（`settings/tab.ts`、`ui/reviewModal.ts`、`palette/previewView.ts`、`main.ts` 各被切成 2 段），提成真 ES 模块，补 `import`/`export`。
+2. 补 `tsconfig.json` + `esbuild` 构建，恢复 `strict` 类型检查。
+3. 按项目文档 `docs/04-测试与验收.md` 重建测试（原 569 项无法还原，需重写）。
+
+细节见 [重建说明](重建说明.md)。

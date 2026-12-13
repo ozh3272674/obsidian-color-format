@@ -1,0 +1,794 @@
+// src/palette/previewView.ts
+var VIEW_TYPE_PREVIEW = "color-format-preview";
+var HEADING_NUMBERING = [
+  { value: "chinese", label: "\u6C49\u5B57", title: "\u7B2C\u4E00\u7AE0 \u6807\u9898 / \u7B2C\u4E00\u8282 \u6807\u9898" },
+  { value: "digit", label: "\u6570\u5B57", title: "\u7B2C1\u7AE0 \u6807\u9898 / \u7B2C1\u8282 \u6807\u9898" },
+  { value: "plain", label: "\u7EAF\u6570\u5B57", title: "1 \u6807\u9898 / 1.1 \u6807\u9898" }
+  // 2026-12-09 第 5 项：删除「序号」——它的 `1.1 / 1.1.1` 与「纯数字」的
+  // `1 / 1.1` 功能重复（都是阿拉伯数字点分编号，只是多带了一层），
+  // 三个选项已经够用，多一个只会让人犹豫。
+];
+var RENDER_DEBOUNCE_MS = 120;
+var PreviewView = class extends import_obsidian6.ItemView {
+  plugin;
+  /** 当前预览的源文件；由入口（ribbon / 文件切换 / 命令）写入 */
+  file = null;
+  /**
+   * 设置层是否展开。**默认收起**（2026-12-10 改）。
+   *
+   * 为什么默认收起：右栏的用途是「看配色效果」，设置层一展开就盖住大半个手机框，
+   * 用户每次打开右栏都先看到一堆开关、而不是预览。现在只在点顶栏设置按钮时展开，
+   * 点预览区（Light Dismiss）收起。
+   *
+   * 注意：这是**面板自身的瞬时状态**，不写进 data.json——
+   * 记住「上次开着」会让下次打开又盖住预览，与本次要求相反。
+   */
+  settingsOpen = false;
+  /** 分节标题编号方式；实际生效值以 paletteState.headingStyle 为准 */
+  headingStyle = "digit";
+  theme = "light";
+  /** 预览的滚动容器（手机框里的 .cf-converter-preview），不与设置层共用滚动条 */
+  previewEl = null;
+  /** 被锁了最小宽度的侧栏；关闭视图时解绑 */
+  lockedPane = null;
+  /** 悬浮设置层（.cf-settings-overlay），开合靠 .is-visible */
+  settingsEl = null;
+  settingsBtn = null;
+  /** 「以图片导出」按钮：功能未接入，当前隐藏，保留 DOM 供后续启用 */
+  exportBtn = null;
+  /** 顶栏第一行的文档名（次要色，未选文档时是灰提示） */
+  docTitleEl = null;
+  /** 手机导航栏中间的标题 */
+  navTitleEl = null;
+  renderSeq = 0;
+  renderTimer = null;
+  /** 最近一次渲染过的源文件；文章切换的判定基准 */
+  lastSourceFile = null;
+  /** 最近一次读到的原始正文（未上色）：只读徽标与按钮灰化的判定基准 */
+  lastSourceText = null;
+  /** 标题等级小节的 DOM（重画面板时更新，不重建） */
+  levelBadge = null;
+  levelBtnPromote = null;
+  levelBtnUp = null;
+  levelBtnDown = null;
+  /** 与编辑器的滚动同步；换文件时重建 */
+  scrollSync = null;
+  scrollSyncPath = null;
+  /** 当前绑定的预览滚动元素：容器被重建过就说明旧绑定失效，必须重挂 */
+  scrollSyncEl = null;
+  onEditorChange;
+  /** 状态栏时钟：只在 60s 上跨分钟的那一下改一次文本，不整块重画 */
+  clockTimer = null;
+  clockEl = null;
+  constructor(leaf, plugin) {
+    super(leaf);
+    this.plugin = plugin;
+    this.onEditorChange = () => {
+      const focused = this.app.workspace.getActiveViewOfType(import_obsidian6.MarkdownView);
+      const path = focused ? focused.file?.path ?? "" : this.app.workspace.getActiveFile()?.path ?? "";
+      if (!path || path !== this.file?.path) return;
+      this.scheduleRender();
+    };
+  }
+  getViewType() {
+    return VIEW_TYPE_PREVIEW;
+  }
+  getDisplayText() {
+    return "\u6587\u6863\u9884\u89C8";
+  }
+  getIcon() {
+    return "wand-sparkles";
+  }
+  async onOpen() {
+    const root = this.contentEl;
+    root.empty();
+    root.addClass("cf-preview-view");
+    root.addClass("cf-converter-container");
+    this.theme = document.body.classList.contains("theme-dark") ? "dark" : "light";
+    this.settingsOpen = false;
+    this.headingStyle = this.plugin.paletteState.headingStyle ?? "digit";
+    this.renderHeader(root);
+    this.settingsEl = this.buildSettingsOverlay(root);
+    const frame = this.mountPhoneFrame(root);
+    this.lockPaneMinWidth(root);
+    this.previewEl = frame.content;
+    this.registerEvent(
+      this.app.workspace.on("active-leaf-change", (leaf) => this.onActiveLeafChange(leaf))
+    );
+    this.registerEvent(this.app.workspace.on("editor-change", this.onEditorChange));
+    this.renderSettings();
+    const initial = this.app.workspace.getActiveFile();
+    if (initial && initial.extension === "md") this.file = initial;
+    this.setDocTitle(this.file?.basename ?? "\u672A\u9009\u62E9\u6587\u6863");
+    this.syncSettingsVisibility();
+    await this.renderPreview();
+    this.watchResize(root);
+    this.stopClock();
+    this.clockTimer = window.setInterval(() => this.tickClock(), 3e4);
+    this.clockTimer.unref?.();
+  }
+  /**
+   * 窗口尺寸变了就重算顶栏高度。
+   *
+   * 不能直接 `window.addEventListener`：测试环境里 window 就是 globalThis，
+   * 没有事件接口。真身桌面端一定有 addEventListener，拿不到就当作没有这个能力。
+   */
+  watchResize(root) {
+    const target = window;
+    if (typeof target.addEventListener !== "function") return;
+    const onResize = () => this.syncHeaderHeight(root);
+    target.addEventListener("resize", onResize);
+    this.register(() => target.removeEventListener?.("resize", onResize));
+  }
+  async onClose() {
+    if (this.renderTimer !== null) window.clearTimeout(this.renderTimer);
+    this.renderTimer = null;
+    this.stopClock();
+    this.scrollSync?.destroy();
+    this.scrollSync = null;
+    this.scrollSyncPath = null;
+    this.unlockPaneMinWidth();
+  }
+  stopClock() {
+    if (this.clockTimer !== null) window.clearInterval(this.clockTimer);
+    this.clockTimer = null;
+  }
+  /** 分钟变了才改文本：手机状态栏的时间不需要秒级精度 */
+  tickClock() {
+    if (!this.clockEl) return;
+    const now = clockText();
+    if (this.clockEl.textContent === now) return;
+    this.clockEl.setText(now);
+  }
+  /** 入口统一走这里：设源文件 → 重渲染 */
+  async setFile(file) {
+    this.file = file;
+    this.setDocTitle(file.basename);
+    await this.renderPreview();
+  }
+  // ---------------- 文章切换（参考项目 registerActiveFileChange） ----------------
+  /**
+   * 从事件里的 leaf 取 Markdown 视图。
+   *
+   * 不用 `getActiveViewOfType(MarkdownView)`：右栏获得焦点后它返回 null，
+   * 预览就会退化成「保持上一篇不动」——这正是「切了文章预览不更新」的成因。
+   */
+  markdownViewOf(leaf) {
+    const view = leaf?.view;
+    if (!view) return null;
+    if (view instanceof import_obsidian6.MarkdownView) return view;
+    const candidate = view;
+    return typeof candidate.getViewType === "function" && candidate.getViewType() === "markdown" && candidate.file ? candidate : null;
+  }
+  onActiveLeafChange(leaf) {
+    if (leaf && leaf.view === this) return;
+    const view = this.markdownViewOf(leaf);
+    const file = view?.file ?? this.app.workspace.getActiveFile();
+    if (!file || file.extension !== "md") return;
+    if (this.file?.path !== file.path) {
+      this.file = file;
+      this.setDocTitle(file.basename);
+    }
+    void this.renderPreview();
+    this.syncScroll();
+  }
+  /**
+   * 把预览的滚动绑到「当前这篇」的编辑器上。
+   *
+   * 参考项目在每次 active-leaf-change 时重建绑定；这里多记一个 `scrollSyncPath`，
+   * 同一篇笔记反复触发事件时不重复挂监听（重复挂会让一次滚动同步两遍，看起来像抖动）。
+   */
+  syncScroll() {
+    const path = this.file?.path ?? "";
+    const preview = this.previewEl;
+    if (this.scrollSyncPath === path && this.scrollSync && this.scrollSyncEl === preview) return;
+    this.scrollSync?.destroy();
+    this.scrollSync = null;
+    this.scrollSyncPath = null;
+    this.scrollSyncEl = null;
+    if (!path || !preview) return;
+    const view = this.findMarkdownView(path);
+    const scroller = view?.contentEl.querySelector(".cm-scroller");
+    if (!scroller) return;
+    this.scrollSync = registerScrollSync(scroller, preview);
+    this.scrollSyncPath = path;
+    this.scrollSyncEl = preview;
+  }
+  /** MathJax 只加载一次；失败也不阻塞正文渲染（公式退化成问号而已） */
+  mathJaxReady = null;
+  ensureMathJax() {
+    if (!this.mathJaxReady) {
+      this.mathJaxReady = (0, import_obsidian6.loadMathJax)().catch((err) => {
+        console.warn("[color-format] MathJax \u52A0\u8F7D\u5931\u8D25\uFF0C\u516C\u5F0F\u5C06\u65E0\u6CD5\u6392\u7248", err);
+        this.mathJaxReady = null;
+      });
+    }
+    return this.mathJaxReady;
+  }
+  /**
+   * 按编辑器当前位置把预览推到同一比例处（单向、主动推一次）。
+   *
+   * 与 `registerScrollSync` 的分工：那个管「用户滚动时互相跟随」，
+   * 这个管「内容刚换过、高度变了之后两边别错位」。
+   * 找不到编辑器（这篇没开着）就什么都不做。
+   */
+  alignPreviewToEditor() {
+    const preview = this.previewEl;
+    const path = this.file?.path ?? "";
+    if (!preview || !path) return;
+    const view = this.findMarkdownView(path);
+    const scroller = view?.contentEl.querySelector(".cm-scroller");
+    if (!scroller) return;
+    const target = mapScrollTop(scroller.scrollTop, scroller, preview);
+    if (Math.abs(target - preview.scrollTop) > 1) preview.scrollTop = target;
+  }
+  renderHeader(root) {
+    const bar = root.createDiv({ cls: "cf-preview-header" });
+    const top = bar.createDiv({ cls: "cf-preview-header-top" });
+    const title = top.createDiv({ cls: "cf-toolbar-title" });
+    const pluginLine = title.createDiv({ cls: "cf-toolbar-plugin-line" });
+    pluginLine.createSpan({ cls: "cf-toolbar-plugin-name", text: "\u6DF1\u5EA6\u7F8E\u5316\u5C0F\u52A9\u624B" });
+    this.docTitleEl = title.createDiv({ cls: "cf-toolbar-doc-name", text: "\u672A\u9009\u62E9\u6587\u6863" });
+    const bottom = bar.createDiv({ cls: "cf-preview-header-bottom" });
+    const segment = bottom.createDiv({ cls: "cf-preview-mode-segment" });
+    const modeBtn = segment.createEl("button", {
+      cls: "cf-mode-btn active",
+      attr: { type: "button", "aria-label": "\u9605\u8BFB\u914D\u8272\u9884\u89C8" }
+    });
+    (0, import_obsidian6.setIcon)(modeBtn, "align-left");
+    const actions = bottom.createDiv({ cls: "cf-toolbar-actions" });
+    const iconBtn = (icon, label, onClick) => {
+      const btn = actions.createDiv({ cls: "cf-icon-btn", attr: { "aria-label": label } });
+      (0, import_obsidian6.setIcon)(btn, icon);
+      btn.addEventListener("click", onClick);
+      return btn;
+    };
+    this.settingsBtn = iconBtn("sliders-horizontal", "\u516C\u4F17\u53F7\u6392\u7248\u6837\u5F0F\u8BBE\u7F6E", () => {
+      this.settingsOpen = !this.settingsOpen;
+      this.syncSettingsVisibility();
+    });
+    iconBtn("copy", "\u4FDD\u5B58", () => void this.save());
+    this.exportBtn = iconBtn("send", "\u4EE5\u56FE\u7247\u5BFC\u51FA", () => {
+    });
+    this.exportBtn.addClass("is-hidden");
+  }
+  /**
+   * 悬浮设置层：照 apple-settings-overlay。
+   *
+   * 它不从下往上顶出一块面板，而是从顶栏底下「滑下来」盖住预览上半截
+   * （毛玻璃 + 底部圆角 + 上移 20px 的淡入），预览本身不重排。
+   */
+  /**
+   * 给右栏下最小宽度闸门（照参考项目的 pane-min-width）。
+   *
+   * 为什么必须下在侧栏而不是视图里：用户拖的是侧栏，只有把 min-width 盖在
+   * 侧栏上，拖动才会被顶住；下在 view-content 上会被 Obsidian 写入的行内
+   * width 盖掉，表现为「拖窄了内容被裁切」而不是「拖不动」。
+   *
+   * 400 这个数是量出来的：396px 时机身刚好放得下，380px 起出现横向滚动。
+   * 窄窗口兜底见 styles.css 里 `calc(100vw - 360px)`，避免侧栏把正文挤没。
+   */
+  lockPaneMinWidth(root) {
+    const pane = root.closest(".workspace-split.mod-sidedock");
+    if (!pane) return;
+    pane.classList.add("cf-pane-min-width");
+    pane.style.setProperty("--cf-pane-min-width", "400px");
+    this.lockedPane = pane;
+  }
+  unlockPaneMinWidth() {
+    if (!this.lockedPane) return;
+    this.lockedPane.classList.remove("cf-pane-min-width");
+    this.lockedPane.style.removeProperty("--cf-pane-min-width");
+    this.lockedPane = null;
+  }
+  buildSettingsOverlay(root) {
+    const overlay = root.createDiv({ cls: "cf-settings-overlay" });
+    const area = overlay.createDiv({ cls: "cf-settings-area" });
+    area.createDiv({ cls: "cf-settings-article-wrapper" });
+    this.syncHeaderHeight(root);
+    return overlay;
+  }
+  /** 把顶栏真实高度写进 --cf-header-height（参考项目 --apple-header-height 同款做法） */
+  syncHeaderHeight(root = this.contentEl) {
+    const headerEl = root.querySelector(".cf-preview-header");
+    if (!headerEl) return;
+    const h = headerEl.offsetHeight || 0;
+    if (h > 0) root.style.setProperty("--cf-header-height", `${h}px`);
+  }
+  syncSettingsVisibility() {
+    this.settingsEl?.toggleClass("is-visible", this.settingsOpen);
+    this.settingsBtn?.toggleClass("active", this.settingsOpen);
+  }
+  /**
+   * 手机框：照 phone-frame.js + styles.css 的 .apple-phone-frame 那一套。
+   *
+   * 为什么要有：右栏里的底色、正文色、引号/标点色，最终都是在微信里被人看到的。
+   * 铺满整栏的预览看不出「一行到底能放多少字」，也看不出手机端的留白，
+   * 配色对不对会判断错——这正是参考项目坚持留手机壳的原因。
+   */
+  mountPhoneFrame(root) {
+    const usePhone = !import_obsidian6.Platform.isMobile;
+    const wrapper = root.createDiv({
+      cls: `cf-preview-wrapper ${usePhone ? "mode-phone" : "mode-classic"}`
+    });
+    wrapper.addEventListener("click", () => {
+      if (!this.settingsOpen) return;
+      this.settingsOpen = false;
+      this.syncSettingsVisibility();
+    });
+    if (!usePhone) {
+      return { content: wrapper.createDiv({ cls: "cf-converter-preview markdown-rendered" }) };
+    }
+    const frame = wrapper.createDiv({ cls: "cf-phone-frame" });
+    const status = frame.createDiv({ cls: "cf-phone-status-bar" });
+    this.clockEl = status.createSpan({ cls: "cf-status-time", text: clockText() });
+    status.createDiv({ cls: "cf-status-island" });
+    const icons = status.createDiv({ cls: "cf-status-icons" });
+    const signal = icons.createDiv({ cls: "cf-status-signal" });
+    for (let i = 0; i < 4; i += 1) signal.createSpan({});
+    (0, import_obsidian6.setIcon)(icons.createDiv({ cls: "cf-status-wifi" }), "wifi");
+    icons.createDiv({ cls: "cf-status-battery" }).createDiv({ cls: "cf-status-battery-level" });
+    const nav = frame.createDiv({ cls: "cf-phone-header" });
+    this.navTitleEl = nav.createDiv({ cls: "title", text: "\u672A\u9009\u62E9\u6587\u6863" });
+    const capsule = nav.createDiv({ cls: "cf-phone-capsule" });
+    capsule.createSpan({ cls: "dots", text: "\xB7\xB7\xB7" });
+    capsule.createDiv({ cls: "divider" });
+    capsule.createDiv({ cls: "circle" });
+    const content = frame.createDiv({ cls: "cf-converter-preview markdown-rendered" });
+    frame.createDiv({ cls: "cf-home-indicator" });
+    return { content };
+  }
+  /** 文档名同时进顶栏第一行和手机导航栏 */
+  setDocTitle(name) {
+    if (this.docTitleEl) {
+      this.docTitleEl.setText(name);
+      this.docTitleEl.toggleClass("is-empty", name === "\u672A\u9009\u62E9\u6587\u6863");
+    }
+    if (this.navTitleEl) this.navTitleEl.setText(name);
+    this.syncHeaderHeight();
+  }
+  // ---------------- 预览 ----------------
+  /**
+   * 生成「回写后的 Markdown」。
+   *
+   * 源文本优先取**当前编辑器缓冲区**而不是磁盘：用户可能还没保存，
+   * 预览却去读旧文件，看到的就会是上一次的内容。
+   */
+  async buildMarkdown() {
+    const file = this.file ?? this.app.workspace.getActiveFile();
+    if (!file || file.extension !== "md") return null;
+    this.file = file;
+    this.setDocTitle(file.basename);
+    const source = await this.readSource(file);
+    if (this.file?.path !== file.path) return null;
+    this.lastSourceText = source;
+    this.refreshLevelUi();
+    const state = this.plugin.paletteState;
+    const palette = resolveEffectivePalette(state[this.theme], state.switches);
+    const out = applyPaletteToMarkdown(source, palette, {
+      background: true,
+      // 2026-12-09：此前这里没传 headingStyle，所以分节标题的 4 个按钮
+      // 只改了状态和按钮高亮，预览里的标题纹丝不动——用户报的就是这条。
+      headingStyle: state.headingStyle ?? "digit"
+    });
+    return out.changed ? out.markdown : null;
+  }
+  /**
+   * 取源文本：这篇正开着就用编辑器缓冲区（用户可能还没存盘），否则读磁盘。
+   *
+   * 不用 `getActiveViewOfType(MarkdownView)`：它只认「当前焦点」那一篇，
+   * 而右栏获得焦点后返回 null，预览就会退化成读旧文件。
+   */
+  async readSource(file) {
+    const view = this.findEditorView(file);
+    if (view) return view.editor.getValue();
+    try {
+      return await this.app.vault.read(file);
+    } catch {
+      return "";
+    }
+  }
+  /** 找到开着这篇笔记的 Markdown 视图（没开着返回 null） */
+  findMarkdownView(path) {
+    for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
+      const view = this.markdownViewOf(leaf);
+      if (view?.file?.path === path) return view;
+    }
+    return null;
+  }
+  findEditorView(file) {
+    const view = this.findMarkdownView(file.path);
+    return view?.editor ? { editor: view.editor } : null;
+  }
+  scheduleRender() {
+    if (this.renderTimer !== null) window.clearTimeout(this.renderTimer);
+    this.renderTimer = window.setTimeout(() => {
+      this.renderTimer = null;
+      void this.renderPreview();
+    }, RENDER_DEBOUNCE_MS);
+  }
+  async renderPreview() {
+    const el = this.previewEl;
+    if (!el) return;
+    const seq = ++this.renderSeq;
+    const markdown = await this.buildMarkdown();
+    if (seq !== this.renderSeq || !this.previewEl) return;
+    const target = this.previewEl;
+    target.empty();
+    const palette = resolveEffectivePalette(
+      this.plugin.paletteState[this.theme],
+      this.plugin.paletteState.switches
+    );
+    if (markdown === null) {
+      target.createDiv({
+        cls: "cf-preview-empty",
+        text: "\u5F53\u524D\u6CA1\u6709\u53EF\u9884\u89C8\u7684\u7B14\u8BB0\u3002\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0\uFF0C\u6216\u5728\u6B63\u6587\u53F3\u952E\u9009\u300C\u4E00\u952E\u7F8E\u5316\u300D\u3002"
+      });
+      target.style.background = "var(--background-primary)";
+      return;
+    }
+    target.style.background = "var(--background-primary)";
+    await this.ensureMathJax();
+    await import_obsidian6.MarkdownRenderer.render(this.app, markdown, target, this.file?.path ?? "", this);
+    this.lastSourceFile = this.file;
+    this.syncScroll();
+    this.alignPreviewToEditor();
+  }
+  // ---------------- 设置面板 ----------------
+  renderSettings() {
+    const el = this.settingsEl;
+    if (!el) return;
+    el.empty();
+    this.section(el, "\u914D\u8272\u65B9\u6848", (box) => {
+      const grid = box.createDiv({ cls: "cf-scheme-grid" });
+      this.schemeButton(grid, builtinId(this.theme), "\u9ED8\u8BA4", DEFAULT_PALETTE[this.theme]);
+      for (const preset of colorTxtPresetsOf(this.theme)) {
+        this.schemeButton(grid, preset.id, preset.name, preset.palette);
+      }
+    });
+    this.section(el, "\u8272\u5F69\u4EE4\u724C", (box) => {
+      for (const meta of PALETTE_META) {
+        this.paletteRow(box, meta.key, meta.name);
+      }
+    });
+    this.section(el, "\u6807\u9898\u7B49\u7EA7", (box) => {
+      const row = box.createDiv({ cls: "cf-level-row" });
+      const head = row.createDiv({ cls: "cf-palette-row__head" });
+      head.createSpan({ cls: "cf-palette-row__name", text: "\u6807\u9898\u7B49\u7EA7" });
+      this.levelBadge = head.createSpan({ cls: "cf-level-badge", text: "\u2014" });
+      this.levelBadge.setAttribute("aria-label", "\u6B63\u6587\u5F53\u524D\u6700\u9AD8\u6807\u9898\u7B49\u7EA7\uFF08\u53EA\u8BFB\uFF09");
+      this.levelBadge.setAttribute("title", "\u6B63\u6587\u5F53\u524D\u6700\u9AD8\u6807\u9898\u7B49\u7EA7\uFF08\u53EA\u8BFB\uFF0C\u4E0D\u53EF\u70B9\u51FB\uFF09");
+      const grid = box.createDiv({ cls: "cf-heading-grid cf-level-grid" });
+      const make = (label, title, op) => {
+        const btn = grid.createEl("button", {
+          cls: "cf-heading-btn",
+          text: label,
+          attr: { "data-level-op": op.kind === "shift" ? op.delta === -1 ? "up" : "down" : "reset" }
+        });
+        btn.addEventListener("click", () => {
+          void this.applyLevelOp(op);
+        });
+        return btn;
+      };
+      this.levelBtnPromote = make("\u91CD\u7F6E", "\u6807\u9898\u7B49\u7EA7\u56DE\u5230\u4ECE h1 \u5F00\u59CB\uFF08\u5176\u4F59\u5C42\u7EA7\u8DDF\u7740\u8D70\uFF09", { kind: "reset" });
+      this.levelBtnUp = make("\u589E\u5927\u6807\u9898\u53F7", "\u5168\u7BC7\u6807\u9898\u5404\u5347\u4E00\u7EA7\uFF08h3\u2192h2\uFF09", { kind: "shift", delta: -1 });
+      this.levelBtnDown = make("\u51CF\u5C0F\u6807\u9898\u53F7", "\u5168\u7BC7\u6807\u9898\u5404\u964D\u4E00\u7EA7\uFF08h1\u2192h2\uFF09", { kind: "shift", delta: 1 });
+      this.refreshLevelUi();
+    });
+    this.section(el, "\u5206\u8282\u6807\u9898", (box) => {
+      const grid = box.createDiv({ cls: "cf-heading-grid" });
+      for (const opt of HEADING_NUMBERING) {
+        const btn = grid.createEl("button", {
+          cls: `cf-heading-btn${this.headingStyle === opt.value ? " is-active" : ""}`,
+          attr: { "aria-label": opt.title, title: opt.title },
+          text: opt.label
+        });
+        btn.addEventListener("click", () => {
+          this.headingStyle = opt.value;
+          this.plugin.paletteState.headingStyle = opt.value;
+          this.persist();
+          this.renderSettings();
+          this.scheduleRender();
+        });
+      }
+    });
+  }
+  /**
+   * 配色方案按钮：只显示方案名，选中态高亮。
+   *
+   * 2026-12-09 修正：原先按钮里还挂了一排三个小色点做配色预览，
+   * 但右栏只有 300～400px、按钮是两列均分，那排圆点压在了方案名上面，
+   * 用户看到的是「文字被几个小圆点挡住」。色点预览的收益远不如可读性，
+   * 直接去掉——用户点下去就能在预览区看到真实效果，不需要按钮上再示意一次。
+   */
+  schemeButton(grid, id, name, palette) {
+    const btn = grid.createEl("button", {
+      cls: `cf-scheme-btn${this.plugin.paletteState.selectedId[this.theme] === id ? " is-active" : ""}`,
+      attr: { title: name }
+    });
+    btn.createSpan({ cls: "cf-scheme-btn__name", text: name });
+    btn.addEventListener("click", () => {
+      const state = this.plugin.paletteState;
+      state[this.theme] = { ...palette };
+      state.selectedId[this.theme] = id;
+      this.persist();
+      this.renderSettings();
+      this.scheduleRender();
+    });
+  }
+  /**
+   * 一个色位占**两行**（2026-12-10 方案 A 由三行改两行）：
+   *
+   *   第 1 行 `__head`     —— 名称 + 开关（开关紧跟在名称右边）
+   *   第 2 行 `__swatches` —— 6 个六色色点（红橙黄绿蓝紫）
+   *
+   * 原来还有第 3 行 `__custom`（自定义胶囊 + 原生取色器），方案 A 一并删掉：
+   * 纯 Markdown 的 `==…==` 只认六个颜色，放一个「自定义」取色器进去，
+   * 用户选到的色值写不进文件，等于骗人。
+   *
+   * 为什么要两段分开：早先这两段塞在同一个 flex 行里，靠 CSS 想让它们
+   * 「看起来分两行」，但 DOM 上没有独立段，结果永远挤成一行。
+   * 结构决定布局——先做成真正的兄弟节点，CSS 才有东西可排。
+   *
+   * 2026-12-10 第二次收口：章节标题也补了开关，5 个色位一律带开关，
+   * 不再区分「必选位 / 可选位」——见 `resolveEffectivePalette`。
+   */
+  paletteRow(box, key, name) {
+    const state = this.plugin.paletteState;
+    const row = box.createDiv({ cls: "cf-palette-row" });
+    const head = row.createDiv({ cls: "cf-palette-row__head" });
+    head.createSpan({ cls: "cf-palette-row__name", text: name });
+    {
+      const tg = head.createEl("button", {
+        cls: `cf-palette-row__toggle${state.switches[key] !== false ? " is-on" : ""}`,
+        attr: {
+          "aria-label": `${name} \u5F00\u5173`,
+          title: state.switches[key] !== false ? "\u70B9\u51FB\u5173\u95ED\u8BE5\u8272\u4F4D" : "\u70B9\u51FB\u5F00\u542F\u8BE5\u8272\u4F4D",
+          role: "switch"
+        }
+      });
+      tg.addEventListener("click", () => {
+        const sw = state.switches;
+        if (sw[key] === false) delete sw[key];
+        else sw[key] = false;
+        this.persist();
+        this.renderSettings();
+        this.scheduleRender();
+      });
+      tg.setAttribute("aria-checked", state.switches[key] !== false ? "true" : "false");
+    }
+    const swatches = row.createDiv({ cls: "cf-palette-row__swatches" });
+    for (const hc of MD_HIGHLIGHT_COLORS) {
+      const on = state[this.theme][key].toLowerCase() === hc.fallback.toLowerCase();
+      const dot = swatches.createEl("button", {
+        cls: `cf-swatch${on ? " is-active" : ""}`,
+        attr: {
+          title: hc.name,
+          "aria-label": `${name} ${hc.name}`,
+          // emoji 同时写进 data 属性：测试与无障碍都能拿到「这一颗是哪个颜色」
+          "data-color-id": hc.id
+        }
+      });
+      dot.style.setProperty("--cf-swatch-color", hc.fallback);
+      dot.addEventListener("click", () => this.setPaletteColor(key, hc.fallback));
+    }
+  }
+  /** 写一个色位并视为「离开原方案」 */
+  setPaletteColor(key, color) {
+    const state = this.plugin.paletteState;
+    if (state[this.theme][key] === color) return;
+    state[this.theme][key] = color;
+    state.selectedId[this.theme] = null;
+    this.persist();
+    this.renderSettings();
+    this.scheduleRender();
+  }
+  /**
+   * 刷新只读徽标与三个按钮的灰化态。
+   *
+   * 判据全部由 `lastSourceText` 现算，不存偏移量（R3）：文件里改一个 `#`
+   * 徽标就该跟着变，缓存值迟早和文件对不上。
+   */
+  refreshLevelUi() {
+    const md = this.lastSourceText;
+    const range2 = md === null ? null : headingLevelRange(md);
+    const disabled = this.plugin.paletteState.headingLevel?.enabled === false;
+    if (this.levelBadge) {
+      this.levelBadge.setText(range2 ? `h${range2.min}` : "\u2014");
+    }
+    if (disabled) {
+      for (const btn of [this.levelBtnPromote, this.levelBtnUp, this.levelBtnDown]) {
+        if (!btn) continue;
+        btn.disabled = true;
+        btn.setAttribute("title", "\u6807\u9898\u7B49\u7EA7\u5DF2\u5728\u914D\u7F6E\u91CC\u5173\u95ED");
+      }
+      return;
+    }
+    if (this.levelBtnUp) {
+      this.levelBtnUp.disabled = range2 === null || range2.min <= 1;
+      this.levelBtnUp.setAttribute(
+        "title",
+        range2 === null ? "\u6B63\u6587\u8FD8\u6CA1\u6709\u6807\u9898" : range2.min <= 1 ? "\u5DF2\u6709 h1\uFF0C\u65E0\u6CD5\u518D\u589E\u5927" : "\u5168\u7BC7\u6807\u9898\u5404\u5347\u4E00\u7EA7\uFF08h3\u2192h2\uFF09"
+      );
+    }
+    if (this.levelBtnDown) {
+      this.levelBtnDown.disabled = range2 === null || range2.max >= 6;
+      this.levelBtnDown.setAttribute(
+        "title",
+        range2 === null ? "\u6B63\u6587\u8FD8\u6CA1\u6709\u6807\u9898" : range2.max >= 6 ? "\u5DF2\u6709 h6\uFF0C\u65E0\u6CD5\u518D\u51CF\u5C0F" : "\u5168\u7BC7\u6807\u9898\u5404\u964D\u4E00\u7EA7\uFF08h1\u2192h2\uFF09"
+      );
+    }
+  }
+  /**
+   * 执行一次标题等级操作。
+   *
+   * ---------------- 2026-12-11 重构（用户 m10886 第 1、2、4 项） ----------------
+   *
+   * 旧实现借用 `applyPaletteToMarkdown()`（上色管线）来定级，两个后果都成了报障：
+   *   1. 上色管线给**每一行**追加行标记 `<!--cf-->`，于是「点一下按钮，正文每行
+   *      结尾多出 `<!--cf-->`」；
+   *   2. 它还会按右栏保存的配色给整篇重新包 `==高亮==`，等于「点按钮顺手改了样式」。
+   *
+   * 现在只做一件事：改行首 `#` 的个数。走 `shiftHeadingLevels` / `resetHeadingLevels`
+   * 两个纯函数，产出的整篇文本与原文的差异只在标题行的 `#` 段——不碰样式、不写标记、
+   * 不重排正文。写回仍然走 `writeMarkdown`（`editor.transaction`，一步撤销）。
+   */
+  async applyLevelOp(op) {
+    const file = this.file ?? this.app.workspace.getActiveFile();
+    if (!file || file.extension !== "md") {
+      new import_obsidian6.Notice("\u6CA1\u6709\u53EF\u4F5C\u7528\u7684\u7B14\u8BB0");
+      return;
+    }
+    if (this.plugin.paletteState.headingLevel?.enabled === false) {
+      new import_obsidian6.Notice("\u6807\u9898\u7B49\u7EA7\u5DF2\u5728\u914D\u7F6E\u91CC\u5173\u95ED");
+      return;
+    }
+    const source = await this.readSource(file);
+    let next;
+    let message;
+    if (op.kind === "shift") {
+      const out = shiftHeadingLevels(source, op.delta);
+      if (out.blocked) {
+        new import_obsidian6.Notice("\u6709\u6807\u9898\u5DF2\u5230 h1 \u6216 h6\uFF0C\u8FD9\u6B21\u8C03\u6574\u4F1A\u8D8A\u754C\uFF0C\u5DF2\u53D6\u6D88\uFF08\u4E0D\u505A\u534A\u622A\u6539\u52A8\uFF09");
+        return;
+      }
+      if (!out.changed) {
+        new import_obsidian6.Notice("\u6CA1\u6709\u53EF\u8C03\u6574\u7684\u6807\u9898");
+        return;
+      }
+      next = out.markdown;
+      message = `\u5DF2\u8C03\u6574 ${out.count} \u6761\u6807\u9898\uFF0CCtrl+Z \u53EF\u64A4\u9500`;
+    } else {
+      const out = resetHeadingLevels(source);
+      if (out.blocked) {
+        new import_obsidian6.Notice("\u91CD\u7F6E\u540E\u4F1A\u8D85\u51FA h6\uFF0C\u5DF2\u53D6\u6D88\uFF08\u4E0D\u505A\u534A\u622A\u6539\u52A8\uFF09");
+        return;
+      }
+      if (out.from === null) {
+        new import_obsidian6.Notice("\u6B63\u6587\u91CC\u8FD8\u6CA1\u6709\u6807\u9898\uFF0C\u65E0\u4ECE\u91CD\u7F6E");
+        return;
+      }
+      if (!out.changed) {
+        new import_obsidian6.Notice("\u6807\u9898\u7B49\u7EA7\u672C\u6765\u5C31\u4ECE h1 \u5F00\u59CB\uFF0C\u672A\u6539\u52A8");
+        return;
+      }
+      next = out.markdown;
+      message = `\u6807\u9898\u5DF2\u4ECE h1 \u91CD\u65B0\u8D77\u7EA7\uFF08\u539F\u4E3A h${out.from}\uFF0C\u5171 ${out.count} \u6761\uFF09\uFF0CCtrl+Z \u53EF\u64A4\u9500`;
+    }
+    try {
+      await this.writeMarkdown(file, next);
+    } catch (err) {
+      console.error("[color-format] \u6807\u9898\u7B49\u7EA7\u5199\u56DE\u5931\u8D25", err);
+      new import_obsidian6.Notice("\u5199\u5165\u5931\u8D25\uFF0C\u539F\u6587\u672A\u6539");
+      return;
+    }
+    new import_obsidian6.Notice(message);
+    await this.renderPreview();
+    this.lastSourceText = next;
+    this.renderSettings();
+  }
+  /**
+   * 写回正文：编辑器开着就走 `editor.transaction`（一步撤销），否则 `vault.process`。
+   *
+   * 为什么不用 `setValue`：它清空整个缓冲区、且**不进撤销栈**，
+   * 用户改错只能去文件恢复里找。`process` 在「读到最新 → 写回」之间是原子的。
+   */
+  async writeMarkdown(file, markdown) {
+    const view = this.findEditorView(file);
+    if (view) {
+      const { editor } = view;
+      const last = editor.lastLine();
+      const cursor = editor.getCursor();
+      editor.transaction({
+        changes: [
+          {
+            from: { line: 0, ch: 0 },
+            to: { line: last, ch: editor.getLine(last).length },
+            text: markdown
+          }
+        ]
+      });
+      const line = Math.min(cursor.line, editor.lastLine());
+      editor.setCursor({ line, ch: Math.min(cursor.ch, editor.getLine(line).length) });
+      return;
+    }
+    await this.app.vault.process(file, () => markdown);
+  }
+  /**
+   * 小节：照参考项目 createSection —— `<label class="apple-setting-label">`
+   * 后面接 `<div class="apple-setting-content">`。标签用 label 元素而不是 div，
+   * 是为了和参考项目的 DOM 一致（无障碍上也更正确：它确实是一个分组的名字）。
+   */
+  section(parent, label, build) {
+    const wrap = parent.createDiv({ cls: "cf-setting-section" });
+    wrap.createEl("label", { cls: "cf-setting-label", text: label });
+    const box = wrap.createDiv({ cls: "cf-setting-content" });
+    build(box);
+  }
+  colorRow(box, key, name, desc) {
+    const state = this.plugin.paletteState;
+    new import_obsidian6.Setting(box).setName(name).setDesc(desc).addColorPicker((cp) => {
+      cp.setValue(state[this.theme][key]);
+      cp.onChange((v) => {
+        if (state[this.theme][key] === v) return;
+        state[this.theme][key] = v;
+        state.selectedId[this.theme] = null;
+        this.persist();
+        this.scheduleRender();
+      });
+    }).addExtraButton((b) => {
+      b.setIcon("rotate-ccw").setTooltip("\u6062\u590D\u9ED8\u8BA4").onClick(() => {
+        state[this.theme][key] = DEFAULT_PALETTE[this.theme][key];
+        state.selectedId[this.theme] = null;
+        this.persist();
+        this.renderSettings();
+        this.scheduleRender();
+      });
+    });
+  }
+  // ---------------- 保存 ----------------
+  persist() {
+    void this.plugin.savePaletteState();
+  }
+  /**
+   * 把配色写进当前笔记。
+   *
+   * 用 `vault.process` 而不是 `vault.modify`：前者在「读到最新内容 → 写回」
+   * 之间是原子的，用户在预览期间于别处改了文件也不会被这次写入覆盖掉。
+   *
+   * 关于撤销：外部写入不进编辑器的撤销栈，所以提示语写的是
+   * 「可在文件恢复里找回」而不是「Ctrl+Z」——写一个按不动的快捷键等于误导。
+   */
+  async save() {
+    const file = this.file ?? this.app.workspace.getActiveFile();
+    if (!file || file.extension !== "md") {
+      new import_obsidian6.Notice("\u6CA1\u6709\u53EF\u4FDD\u5B58\u7684\u7B14\u8BB0");
+      return;
+    }
+    const state = this.plugin.paletteState;
+    const palette = resolveEffectivePalette(state[this.theme], state.switches);
+    let changed = false;
+    let out = { markdown: "", changed: false };
+    await this.app.vault.process(file, (data) => {
+      out = applyPaletteToMarkdown(data, palette, {
+        background: true,
+        crossLine: state.crossLine !== false,
+        headingStyle: state.headingStyle ?? "digit"
+      });
+      changed = out.changed && out.markdown !== data;
+      return out.markdown;
+    });
+    if (!changed) {
+      new import_obsidian6.Notice("\u6CA1\u6709\u53EF\u5199\u5165\u7684\u5185\u5BB9\uFF08\u6574\u7BC7\u90FD\u5728\u4EE3\u7801\u5757\u6216\u5DF2\u662F\u6700\u65B0\uFF09");
+      return;
+    }
+    const view = this.findEditorView(file);
+    if (view) view.editor.setValue(out.markdown);
+    new import_obsidian6.Notice("\u5DF2\u5199\u5165\u914D\u8272\uFF0CCtrl+Z \u53EF\u64A4\u9500\uFF08\u4E5F\u53EF\u5728\u6587\u4EF6\u6062\u590D\u91CC\u627E\u56DE\u65E7\u7248\u672C\uFF09");
+    await this.renderPreview();
+  }
+};
+function clockText() {
+  const now = /* @__PURE__ */ new Date();
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}

@@ -4636,6 +4636,17 @@ function looksLikeHeading(text) {
   if (/^!?\[/.test(t)) return false;
   return true;
 }
+function splitChapterTitleDialogue(text) {
+  const t = text.trim();
+  if (!RE_CHAPTER.test(t)) return null;
+  const at = t.search(/[“"]/);
+  if (at <= 0) return null;
+  const title = t.slice(0, at).trimEnd();
+  const rest = t.slice(at).trimStart();
+  if (!title || !rest) return null;
+  if ([...title].length > 40) return null;
+  return { title, rest };
+}
 function headingEditsToChanges(markdown, edits) {
   const crlf = markdown.includes("\r\n");
   const lines = markdown.split(/\r?\n/);
@@ -4667,6 +4678,11 @@ function annotateHeadingLines(markdown) {
       headingLevels.add((head[1] ?? "#").length);
       continue;
     }
+    const split = splitChapterTitleDialogue(line);
+    if (split) {
+      found.push({ line: i, rank: 1, split });
+      continue;
+    }
     if (!looksLikeHeading(line)) continue;
     const bareNumbered = /^\d+[.、](?!\d)/.test(line.trim());
     if (bareNumbered) {
@@ -4689,7 +4705,9 @@ function annotateHeadingLines(markdown) {
   for (const f of found) {
     const level = rankToLevel.get(f.rank) ?? 0;
     if (level < 1 || level > 6) continue;
-    const text = `${"#".repeat(level)} ${(lines[f.line] ?? "").trim()}`;
+    const text = f.split
+      ? `${"#".repeat(level)} ${f.split.title}\n${f.split.rest}`
+      : `${"#".repeat(level)} ${(lines[f.line] ?? "").trim()}`;
     if (text === lines[f.line]) continue;
     edits.push({ line: f.line, text });
   }

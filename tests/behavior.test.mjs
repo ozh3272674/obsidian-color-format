@@ -102,6 +102,17 @@ test("P2-9: annotateHeadingLines 能给 emoji 标题补 #", () => {
   assert.ok(out.edits[0].text.startsWith("# 第一章 😀"));
 });
 
+test("自动标注: 章节标题与同行对话拆成标题行和对话行", () => {
+  const md = "第十五章 熟妇闺蜜和高冷教师的病房夫目调教 上 “主人！”忽然姐夫带着哭腔道，“我硬不起来！”\n";
+  const out = annotateHeadingLines(md);
+  assert.equal(out.candidates, 1);
+  assert.equal(out.promoted, 1);
+  assert.equal(
+    out.edits[0].text,
+    "# 第十五章 熟妇闺蜜和高冷教师的病房夫目调教 上\n“主人！”忽然姐夫带着哭腔道，“我硬不起来！”",
+  );
+});
+
 test("P2-10: 第一次写回未完成时，第二次连点被丢弃", async () => {
   const gate = deferred();
   const ctx = makeApplyLevelContext(() => gate.promise);

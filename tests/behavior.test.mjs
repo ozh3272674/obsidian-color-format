@@ -30,7 +30,7 @@ globalThis.window ??= { setTimeout, clearTimeout };
 function loadBundleWithTestExports() {
   const filename = path.join(root, "main.js");
   const source = `${fs.readFileSync(filename, "utf8")}
-;module.exports.__cfTest = { looksLikeHeading, annotateHeadingLines, PreviewView, slice, applyTextChanges, validateStructure, normalizeHardBreakParagraphs, postProcess };
+;module.exports.__cfTest = { looksLikeHeading, annotateHeadingLines, PreviewView, slice, applyTextChanges, validateStructure, normalizeHardBreakParagraphs, postProcess, headingSpaceInsertions };
 `;
   const mod = new Module(filename);
   mod.filename = filename;
@@ -39,7 +39,7 @@ function loadBundleWithTestExports() {
   return mod.exports.__cfTest;
 }
 
-const { looksLikeHeading, annotateHeadingLines, PreviewView, slice, applyTextChanges, validateStructure, normalizeHardBreakParagraphs, postProcess } = loadBundleWithTestExports();
+const { looksLikeHeading, annotateHeadingLines, PreviewView, slice, applyTextChanges, validateStructure, normalizeHardBreakParagraphs, postProcess, headingSpaceInsertions } = loadBundleWithTestExports();
 
 function deferred() {
   let resolve;
@@ -175,6 +175,23 @@ test("后置处理: 标题后跟列表也不折进标题段", () => {
 test("后置处理: 行尾空白 + 下一行是正文（合法硬换行）不动", () => {
   const input = "第一行  \n第二行\n";
   assert.equal(normalizeHardBreakParagraphs(input), input);
+});
+
+test("写回: 标题后紧跟正文时生成插入空行的 change", () => {
+  const text = "# 第十六章 标题\n　　正文行。\n";
+  const inserts = headingSpaceInsertions(text);
+  assert.equal(inserts.length, 1);
+  assert.equal(inserts[0].text, "\n");
+  assert.equal(inserts[0].from, inserts[0].to);
+  assert.equal(text.slice(0, inserts[0].from) + "\n" + text.slice(inserts[0].to), "# 第十六章 标题\n\n　　正文行。\n");
+});
+
+test("写回: 标题后已有空行时不生成插入", () => {
+  assert.equal(headingSpaceInsertions("# 标题\n\n正文\n").length, 0);
+});
+
+test("写回: 连续标题之间不插空行", () => {
+  assert.equal(headingSpaceInsertions("# 标题一\n## 标题二\n").length, 0);
 });
 
 test("P2-10: 第一次写回未完成时，第二次连点被丢弃", async () => {

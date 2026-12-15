@@ -149,15 +149,32 @@ test("后置处理: 行尾空白 + 空行改写成纯空行分段", () => {
   );
 });
 
-test("后置处理: 行尾空白 + 下一行是正文（合法硬换行）不动", () => {
-  const input = "第一行  \n第二行\n";
-  assert.equal(normalizeHardBreakParagraphs(input), input);
-});
-
 test("后置处理: postProcess 在关闭空行压缩与缩进时也执行硬换行归一", () => {
   const input = "甲  \n\n乙\n";
   const out = postProcess(input, { compressBlank: false, indent: false });
   assert.equal(out, "甲\n\n乙\n");
+});
+
+test("后置处理: postProcess 对标题后紧跟正文也补空行", () => {
+  const input = "# 标题\n正文\n";
+  const out = postProcess(input, { compressBlank: false, indent: false });
+  assert.equal(out, "# 标题\n\n正文\n");
+});
+
+test("后置处理: 标题后已有空行时不重复插入", () => {
+  const input = "# 标题\n\n正文\n";
+  assert.equal(normalizeHardBreakParagraphs(input), input);
+});
+
+test("后置处理: 标题后跟列表也不折进标题段", () => {
+  const input = "## 小节\n- 列表项\n";
+  const out = normalizeHardBreakParagraphs(input);
+  assert.equal(out, "## 小节\n\n- 列表项\n");
+});
+
+test("后置处理: 行尾空白 + 下一行是正文（合法硬换行）不动", () => {
+  const input = "第一行  \n第二行\n";
+  assert.equal(normalizeHardBreakParagraphs(input), input);
 });
 
 test("P2-10: 第一次写回未完成时，第二次连点被丢弃", async () => {

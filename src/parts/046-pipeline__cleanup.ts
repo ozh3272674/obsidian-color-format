@@ -113,7 +113,11 @@ function normalizeHardBreakParagraphs(text) {
   // 语义却是“分段”。这种组合统一改写成纯空行分段：去掉行尾空白，保留空行。
   // 只处理“后跟空行”的行尾空白；“后跟正文行”的硬换行是合法 <br>，不动。
   // 注意 \s 包含全角空格 \u3000，所以“非空行”的判定要用 [ \t\u3000]*\S。
-  return text.replace(/[ \t]+\r?\n[ \t\u3000]*(?=\r?\n[ \t\u3000]*\S)/g, "\n");
+  let out = text.replace(/[ \t]+\r?\n[ \t\u3000]*(?=\r?\n[ \t\u3000]*\S)/g, "\n");
+  // 标题行后直接跟正文行：Markdown 惯性续行会把正文折进标题段（标题渲染成
+  // 一大段）。标题与后续正文之间必须空一行——这是标题的分段语义，不是 <br>。
+  out = out.replace(/(^|\n)((?:\r?\n)?[ \t\u3000]*#{1,6}[^\n]*[^\n])[ \t]*(\r?\n)(?=[ \t\u3000]*[^\n#\r\n])/g, "$1$2$3\n");
+  return out;
 }
 function indentFirstLine(text) {
   const lines = text.split("\n");

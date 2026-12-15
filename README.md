@@ -3,6 +3,8 @@
 Obsidian 插件 **AI 一键美化（`color-format`）** 的源码重建仓库。
 原源码仓库随 WorkBuddy 卸载被清除（2026-12-13 确认），本仓库以部署产物 `main.js` 为唯一可信来源，机械还原出可构建、可测试的源码结构。
 
+> 2026-12-15：已在 `restore/12-12` 分支恢复 12-12 丢失的 P2-9（emoji 标题按码点计数）与 P2-10（标题等级按钮连点锁）。当前 `main.js` 为 325,563 B，**不再与原部署产物逐字节一致**；原逐字节还原结果仅作为历史基线保留在 `重建说明.md`。
+
 - 原项目文档（权威）：`D:\文档\欧兆辉的OB文档\欧兆辉的OB文档\各种项目及AI相关\项目\obsidian文档美化插件\`
 - 归档快照（只读）：`D:\项目\成品\color-format-0.2.0\`
 - 本仓库：`D:\项目\草稿\color-format-rebuild\`
@@ -11,8 +13,8 @@ Obsidian 插件 **AI 一键美化（`color-format`）** 的源码重建仓库。
 
 | 项 | 状态 |
 |---|---|
-| 可构建 | ✅ `npm run build` → `main.js` 325,022 B，与原产物**逐字节一致**（sha256 `7b6eeeff9f53f147`） |
-| 可装载 | ✅ 冒烟测试通过：`onload` 完成、命令 15 条、设置页 1 个、右栏视图与 ribbon 均已注册 |
+| 可构建 | ✅ `npm run build` → `main.js` 325,563 B（sha256 `89c1db6882be676b`）；已恢复 P2-9/P2-10，**不再逐字节一致** |
+| 可装载 | ✅ 冒烟测试 + 最小行为验证通过（6 项）：`onload` 完成、命令 15 条、P2-9/P2-10 行为探针通过 |
 | 模块结构 | ✅ 53 个分块 / 49 个去重模块，按原 `src/<path>` 路径还原，见 [模块地图](docs/模块地图.md) |
 | TypeScript 类型 | ❌ 未还原（产物是 JS；`.ts` 仅为占位扩展名，无类型标注） |
 | 原 `tests/` | ❌ 不可恢复（原 30 文件 / 569 项） |
@@ -37,6 +39,7 @@ color-format-rebuild/
 │   └── docmap.mjs          生成 docs/模块地图.md
 ├── tests/
 │   ├── smoke.test.mjs      冒烟测试（装载 / onload / 命令数）
+│   ├── behavior.test.mjs   最小行为验证（P2-9 / P2-10，读取构建产物执行）
 │   └── stubs/              obsidian 与 @codemirror 的极简桩
 └── docs/模块地图.md
 ```
@@ -45,8 +48,8 @@ color-format-rebuild/
 
 ```bash
 npm run build     # 拼块 → main.js
-npm run verify -- <原 main.js 路径>   # 逐字节比对
-npm test          # 冒烟测试
+npm run verify -- <原 main.js 路径>   # 与原始 325,022 B 产物逐字节比对；改动后预期失败
+npm test          # 冒烟测试 + 最小行为验证
 npm run docmap    # 重新生成模块地图
 ```
 
@@ -68,7 +71,7 @@ npm run docmap    # 重新生成模块地图
 | `.vscode/extensions.json` | 推荐 `EditorConfig.EditorConfig`；把 **Prettier 标为不推荐**（它会重排格式，破坏逐字节校验） |
 | `.editorconfig` | 统一 UTF-8 + LF；`main.js` 与 `src/parts/*.ts` 明确禁止自动格式化 |
 
-> ⚠️ 关键约束：`npm run verify` 要求 `main.js` 与分块源码**字节不变**。任何自动格式化、保存时裁空白、CRLF 转换都会让校验失败——所以本仓库刻意关掉了这些“贴心”功能。
+> ⚠️ 关键约束：`npm run verify` 要求 `main.js` 与分块源码**字节不变**，仅适用于原始 325,022 B 还原基线。2026-12-15 恢复 P2-9/P2-10 后本仓库已主动偏离该基线，`verify` 失败属预期；仍需保留 LF 与禁止自动格式化，避免制造无意义的格式噪音。
 
 ## 阶段二（未做）
 

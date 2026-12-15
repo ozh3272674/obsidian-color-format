@@ -51,6 +51,8 @@ var PreviewView = class extends import_obsidian6.ItemView {
   levelBtnPromote = null;
   levelBtnUp = null;
   levelBtnDown = null;
+  /** P2-10：标题等级写回进行中。快速连点时只放行第一次，避免两次读改写互相覆盖。 */
+  levelBusy = false;
   /** 与编辑器的滚动同步；换文件时重建 */
   scrollSync = null;
   scrollSyncPath = null;
@@ -643,49 +645,55 @@ var PreviewView = class extends import_obsidian6.ItemView {
       new import_obsidian6.Notice("\u6807\u9898\u7B49\u7EA7\u5DF2\u5728\u914D\u7F6E\u91CC\u5173\u95ED");
       return;
     }
-    const source = await this.readSource(file);
-    let next;
-    let message;
-    if (op.kind === "shift") {
-      const out = shiftHeadingLevels(source, op.delta);
-      if (out.blocked) {
-        new import_obsidian6.Notice("\u6709\u6807\u9898\u5DF2\u5230 h1 \u6216 h6\uFF0C\u8FD9\u6B21\u8C03\u6574\u4F1A\u8D8A\u754C\uFF0C\u5DF2\u53D6\u6D88\uFF08\u4E0D\u505A\u534A\u622A\u6539\u52A8\uFF09");
-        return;
-      }
-      if (!out.changed) {
-        new import_obsidian6.Notice("\u6CA1\u6709\u53EF\u8C03\u6574\u7684\u6807\u9898");
-        return;
-      }
-      next = out.markdown;
-      message = `\u5DF2\u8C03\u6574 ${out.count} \u6761\u6807\u9898\uFF0CCtrl+Z \u53EF\u64A4\u9500`;
-    } else {
-      const out = resetHeadingLevels(source);
-      if (out.blocked) {
-        new import_obsidian6.Notice("\u91CD\u7F6E\u540E\u4F1A\u8D85\u51FA h6\uFF0C\u5DF2\u53D6\u6D88\uFF08\u4E0D\u505A\u534A\u622A\u6539\u52A8\uFF09");
-        return;
-      }
-      if (out.from === null) {
-        new import_obsidian6.Notice("\u6B63\u6587\u91CC\u8FD8\u6CA1\u6709\u6807\u9898\uFF0C\u65E0\u4ECE\u91CD\u7F6E");
-        return;
-      }
-      if (!out.changed) {
-        new import_obsidian6.Notice("\u6807\u9898\u7B49\u7EA7\u672C\u6765\u5C31\u4ECE h1 \u5F00\u59CB\uFF0C\u672A\u6539\u52A8");
-        return;
-      }
-      next = out.markdown;
-      message = `\u6807\u9898\u5DF2\u4ECE h1 \u91CD\u65B0\u8D77\u7EA7\uFF08\u539F\u4E3A h${out.from}\uFF0C\u5171 ${out.count} \u6761\uFF09\uFF0CCtrl+Z \u53EF\u64A4\u9500`;
-    }
+    if (this.levelBusy) return;
+    this.levelBusy = true;
     try {
-      await this.writeMarkdown(file, next);
-    } catch (err) {
-      console.error("[color-format] \u6807\u9898\u7B49\u7EA7\u5199\u56DE\u5931\u8D25", err);
-      new import_obsidian6.Notice("\u5199\u5165\u5931\u8D25\uFF0C\u539F\u6587\u672A\u6539");
-      return;
+      const source = await this.readSource(file);
+      let next;
+      let message;
+      if (op.kind === "shift") {
+        const out = shiftHeadingLevels(source, op.delta);
+        if (out.blocked) {
+          new import_obsidian6.Notice("\u6709\u6807\u9898\u5DF2\u5230 h1 \u6216 h6\uFF0C\u8FD9\u6B21\u8C03\u6574\u4F1A\u8D8A\u754C\uFF0C\u5DF2\u53D6\u6D88\uFF08\u4E0D\u505A\u534A\u622A\u6539\u52A8\uFF09");
+          return;
+        }
+        if (!out.changed) {
+          new import_obsidian6.Notice("\u6CA1\u6709\u53EF\u8C03\u6574\u7684\u6807\u9898");
+          return;
+        }
+        next = out.markdown;
+        message = `\u5DF2\u8C03\u6574 ${out.count} \u6761\u6807\u9898\uFF0CCtrl+Z \u53EF\u64A4\u9500`;
+      } else {
+        const out = resetHeadingLevels(source);
+        if (out.blocked) {
+          new import_obsidian6.Notice("\u91CD\u7F6E\u540E\u4F1A\u8D85\u51FA h6\uFF0C\u5DF2\u53D6\u6D88\uFF08\u4E0D\u505A\u534A\u622A\u6539\u52A8\uFF09");
+          return;
+        }
+        if (out.from === null) {
+          new import_obsidian6.Notice("\u6B63\u6587\u91CC\u8FD8\u6CA1\u6709\u6807\u9898\uFF0C\u65E0\u4ECE\u91CD\u7F6E");
+          return;
+        }
+        if (!out.changed) {
+          new import_obsidian6.Notice("\u6807\u9898\u7B49\u7EA7\u672C\u6765\u5C31\u4ECE h1 \u5F00\u59CB\uFF0C\u672A\u6539\u52A8");
+          return;
+        }
+        next = out.markdown;
+        message = `\u6807\u9898\u5DF2\u4ECE h1 \u91CD\u65B0\u8D77\u7EA7\uFF08\u539F\u4E3A h${out.from}\uFF0C\u5171 ${out.count} \u6761\uFF09\uFF0CCtrl+Z \u53EF\u64A4\u9500`;
+      }
+      try {
+        await this.writeMarkdown(file, next);
+      } catch (err) {
+        console.error("[color-format] \u6807\u9898\u7B49\u7EA7\u5199\u56DE\u5931\u8D25", err);
+        new import_obsidian6.Notice("\u5199\u5165\u5931\u8D25\uFF0C\u539F\u6587\u672A\u6539");
+        return;
+      }
+      new import_obsidian6.Notice(message);
+      await this.renderPreview();
+      this.lastSourceText = next;
+      this.renderSettings();
+    } finally {
+      this.levelBusy = false;
     }
-    new import_obsidian6.Notice(message);
-    await this.renderPreview();
-    this.lastSourceText = next;
-    this.renderSettings();
   }
   /**
    * 写回正文：编辑器开着就走 `editor.transaction`（一步撤销），否则 `vault.process`。

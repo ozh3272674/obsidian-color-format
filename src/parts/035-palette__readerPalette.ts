@@ -464,7 +464,9 @@ var HEADING_RANK_RULES = [
 function looksLikeHeading(text) {
   const t = text.trim();
   if (!t) return false;
-  if (t.length > 40) return false;
+  // 按 Unicode 码点计数，不按 UTF-16 代码单元：emoji 在 JS 里占 2 个 length，
+  // 20 个 emoji 的短标题 length=44 但码点仅 24，不应被 40 字上限误拒。
+  if ([...t].length > 40) return false;
   if (/[。！？；!?;]$/.test(t)) return false;
   if (/^([-*+>|`]|#{1,6}\s)/.test(t)) return false;
   if (/^!?\[/.test(t)) return false;

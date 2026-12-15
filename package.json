@@ -8,7 +8,7 @@
     "build": "node tools/assemble.mjs && node tools/build.mjs",
     "extract": "node tools/extract.mjs",
     "verify": "node tools/verify.mjs",
-    "test": "node --test tests/smoke.test.mjs tests/behavior.test.mjs",
+    "test": "node --test tests/smoke.test.mjs tests/behavior.test.mjs tests/regression/core.test.mjs tests/regression/cleanup-config.test.mjs tests/regression/palette.test.mjs tests/regression/pipeline.test.mjs",
     "docmap": "node tools/docmap.mjs"
   },
   "engines": {

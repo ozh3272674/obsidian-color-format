@@ -14,7 +14,7 @@ Obsidian 插件 **AI 一键美化（`color-format`）** 的源码重建仓库。
 | 项 | 状态 |
 |---|---|
 | 可构建 | ✅ `npm run build` → `main.js` 332,180 B（sha256 `5257794be1aa0acd`）；已恢复 P2-9/P2-10 并修复后续问题，**不再逐字节一致** |
-| 可装载 | ✅ 冒烟测试 + 最小行为验证通过（24 项）：`onload` 完成、命令 15 条、P2-9/P2-10/D-10/自动标注/段落校验/硬换行与标题分段探针通过 |
+| 可装载 | ✅ 冒烟 + 行为 + 回归测试通过（121 项）：`onload` 完成、命令 15 条，核心结构/校验/清理/设置/配色/标题/管线/写回均有回归覆盖 |
 | 模块结构 | ✅ 53 个分块 / 49 个去重模块，按原 `src/<path>` 路径还原，见 [模块地图](docs/模块地图.md) |
 | TypeScript 类型 | ❌ 未还原（产物是 JS；`.ts` 仅为占位扩展名，无类型标注） |
 | 原 `tests/` | ❌ 不可恢复（原 30 文件 / 569 项） |
@@ -38,8 +38,10 @@ color-format-rebuild/
 │   ├── verify.mjs          与原产物逐字节比对
 │   └── docmap.mjs          生成 docs/模块地图.md
 ├── tests/
+│   ├── _harness.mjs        共用加载器（内存追加导出，不改产物）
 │   ├── smoke.test.mjs      冒烟测试（装载 / onload / 命令数）
-│   ├── behavior.test.mjs   最小行为验证（P2-9 / P2-10 / D-10 / 自动标注基线，读取构建产物执行）
+│   ├── behavior.test.mjs   行为验证（P2-9 / P2-10 / D-10 / 自动标注基线）
+│   ├── regression/         完整回归套件（core / cleanup-config / palette / pipeline）
 │   └── stubs/              obsidian 与 @codemirror 的极简桩
 └── docs/模块地图.md
 ```

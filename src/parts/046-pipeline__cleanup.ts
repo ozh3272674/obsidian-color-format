@@ -108,6 +108,13 @@ function compressBlankLines(text) {
   return out.join("\n");
 }
 var FULL_WIDTH_SPACE = "\u3000";
+function normalizeHardBreakParagraphs(text) {
+  // 行尾空白（Markdown 硬换行）+ 下一行是空行 = 渲染上仍折进同一段，
+  // 语义却是“分段”。这种组合统一改写成纯空行分段：去掉行尾空白，保留空行。
+  // 只处理“后跟空行”的行尾空白；“后跟正文行”的硬换行是合法 <br>，不动。
+  // 注意 \s 包含全角空格 \u3000，所以“非空行”的判定要用 [ \t\u3000]*\S。
+  return text.replace(/[ \t]+\r?\n[ \t\u3000]*(?=\r?\n[ \t\u3000]*\S)/g, "\n");
+}
 function indentFirstLine(text) {
   const lines = text.split("\n");
   const out = lines.map((line) => {
@@ -121,6 +128,7 @@ function indentFirstLine(text) {
 function postProcess(text, flags) {
   let out = text;
   if (flags.compressBlank) out = compressBlankLines(out);
+  out = normalizeHardBreakParagraphs(out);
   if (flags.indent) out = indentFirstLine(out);
   return out;
 }

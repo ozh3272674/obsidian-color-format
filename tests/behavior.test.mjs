@@ -30,7 +30,7 @@ globalThis.window ??= { setTimeout, clearTimeout };
 function loadBundleWithTestExports() {
   const filename = path.join(root, "main.js");
   const source = `${fs.readFileSync(filename, "utf8")}
-;module.exports.__cfTest = { looksLikeHeading, annotateHeadingLines, PreviewView, slice, applyTextChanges, validateStructure };
+;module.exports.__cfTest = { looksLikeHeading, annotateHeadingLines, PreviewView, slice, applyTextChanges, validateStructure, normalizeHardBreakParagraphs, postProcess };
 `;
   const mod = new Module(filename);
   mod.filename = filename;
@@ -39,7 +39,7 @@ function loadBundleWithTestExports() {
   return mod.exports.__cfTest;
 }
 
-const { looksLikeHeading, annotateHeadingLines, PreviewView, slice, applyTextChanges, validateStructure } = loadBundleWithTestExports();
+const { looksLikeHeading, annotateHeadingLines, PreviewView, slice, applyTextChanges, validateStructure, normalizeHardBreakParagraphs, postProcess } = loadBundleWithTestExports();
 
 function deferred() {
   let resolve;
@@ -138,6 +138,26 @@ test("校验: 模型多拆出空行不拒绝（单向校验）", () => {
   const out = validateStructure("甲\n\n乙\n", "甲\n\n\n乙\n\n丙\n");
   assert.equal(out.ok, true);
   assert.equal(out.diffs.filter((d) => d.key === "paragraphBreak").length, 0);
+});
+
+test("后置处理: 行尾空白 + 空行改写成纯空行分段", () => {
+  const input = "赖小银正用一条漆黑的鞭子使劲在上面抽打，每一下都留下一道红色的鞭痕。  \n\n　　赖小银！你在干什么？\n";
+  const out = normalizeHardBreakParagraphs(input);
+  assert.equal(
+    out,
+    "赖小银正用一条漆黑的鞭子使劲在上面抽打，每一下都留下一道红色的鞭痕。\n\n　　赖小银！你在干什么？\n",
+  );
+});
+
+test("后置处理: 行尾空白 + 下一行是正文（合法硬换行）不动", () => {
+  const input = "第一行  \n第二行\n";
+  assert.equal(normalizeHardBreakParagraphs(input), input);
+});
+
+test("后置处理: postProcess 在关闭空行压缩与缩进时也执行硬换行归一", () => {
+  const input = "甲  \n\n乙\n";
+  const out = postProcess(input, { compressBlank: false, indent: false });
+  assert.equal(out, "甲\n\n乙\n");
 });
 
 test("P2-10: 第一次写回未完成时，第二次连点被丢弃", async () => {

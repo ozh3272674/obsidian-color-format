@@ -729,7 +729,6 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
   }
   /** H09 + H10 后置处理：对通过校验的块文本再跑一遍确定性规则 */
   applyPostProcess(result, features) {
-    if (!features.blankLines && !features.indent) return result;
     const post = (s) => postProcess(s, { compressBlank: features.blankLines, indent: features.indent });
     const replacements = /* @__PURE__ */ new Map();
     for (const [k, v] of result.replacements) replacements.set(k, post(v));

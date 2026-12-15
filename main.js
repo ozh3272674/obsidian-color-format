@@ -2923,10 +2923,26 @@ var count = (text, re) => {
   }
   return n;
 };
+function countParagraphBreaks(text) {
+  const lines = text.split("\n");
+  let count = 0;
+  let inBlank = false;
+  for (const line of lines) {
+    const blank = line.trim() === "";
+    if (blank) {
+      if (!inBlank) count += 1;
+      inBlank = true;
+    } else {
+      inBlank = false;
+    }
+  }
+  return count;
+}
 function countStructure(text) {
   const counts = {};
   const src = stripFencedBlocks(text);
   counts.fence = count(text, /^ {0,3}(?:`{3,}|~{3,})/gm);
+  counts.paragraphBreak = countParagraphBreaks(src);
   for (const m of src.matchAll(/^ {0,3}(#{1,6})(?=[ \t]|$)/gm)) {
     const key = `heading${m[1].length}`;
     counts[key] = (counts[key] ?? 0) + 1;
@@ -4647,6 +4663,17 @@ function splitChapterTitleDialogue(text) {
   if ([...title].length > 40) return null;
   return { title, rest };
 }
+function splitChapterTitleAtEnd(text) {
+  const t = text.trim();
+  const m = /(第[一二三四五六七八九十百千0-9]{1,12}章[ \t]+[^。！？；!?;]{1,40})$/.exec(t);
+  if (!m) return null;
+  const title = m[1].trim();
+  const lead = text.match(/^[\s\u3000]*/)?.[0] ?? "";
+  const before = `${lead}${t.slice(0, m.index).trimEnd()}`;
+  if (!before.trim()) return null;
+  if ([...title].length > 40) return null;
+  return { before, title };
+}
 function headingEditsToChanges(markdown, edits) {
   const crlf = markdown.includes("\r\n");
   const lines = markdown.split(/\r?\n/);
@@ -4678,9 +4705,14 @@ function annotateHeadingLines(markdown) {
       headingLevels.add((head[1] ?? "#").length);
       continue;
     }
-    const split = splitChapterTitleDialogue(line);
-    if (split) {
-      found.push({ line: i, rank: 1, split });
+    const splitStart = splitChapterTitleDialogue(line);
+    if (splitStart) {
+      found.push({ line: i, rank: 1, splitStart });
+      continue;
+    }
+    const splitEnd = splitChapterTitleAtEnd(line);
+    if (splitEnd) {
+      found.push({ line: i, rank: 1, splitEnd });
       continue;
     }
     if (!looksLikeHeading(line)) continue;
@@ -4705,9 +4737,11 @@ function annotateHeadingLines(markdown) {
   for (const f of found) {
     const level = rankToLevel.get(f.rank) ?? 0;
     if (level < 1 || level > 6) continue;
-    const text = f.split
-      ? `${"#".repeat(level)} ${f.split.title}\n${f.split.rest}`
-      : `${"#".repeat(level)} ${(lines[f.line] ?? "").trim()}`;
+    const text = f.splitStart
+      ? `${"#".repeat(level)} ${f.splitStart.title}\n${f.splitStart.rest}`
+      : f.splitEnd
+        ? `${f.splitEnd.before}\n${"#".repeat(level)} ${f.splitEnd.title}`
+        : `${"#".repeat(level)} ${(lines[f.line] ?? "").trim()}`;
     if (text === lines[f.line]) continue;
     edits.push({ line: f.line, text });
   }

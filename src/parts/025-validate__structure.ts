@@ -78,10 +78,26 @@ var count = (text, re) => {
   }
   return n;
 };
+function countParagraphBreaks(text) {
+  const lines = text.split("\n");
+  let count = 0;
+  let inBlank = false;
+  for (const line of lines) {
+    const blank = line.trim() === "";
+    if (blank) {
+      if (!inBlank) count += 1;
+      inBlank = true;
+    } else {
+      inBlank = false;
+    }
+  }
+  return count;
+}
 function countStructure(text) {
   const counts = {};
   const src = stripFencedBlocks(text);
   counts.fence = count(text, /^ {0,3}(?:`{3,}|~{3,})/gm);
+  counts.paragraphBreak = countParagraphBreaks(src);
   for (const m of src.matchAll(/^ {0,3}(#{1,6})(?=[ \t]|$)/gm)) {
     const key = `heading${m[1].length}`;
     counts[key] = (counts[key] ?? 0) + 1;

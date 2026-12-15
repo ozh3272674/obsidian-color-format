@@ -30,7 +30,7 @@ globalThis.window ??= { setTimeout, clearTimeout };
 function loadBundleWithTestExports() {
   const filename = path.join(root, "main.js");
   const source = `${fs.readFileSync(filename, "utf8")}
-;module.exports.__cfTest = { looksLikeHeading, annotateHeadingLines, PreviewView, slice, applyTextChanges };
+;module.exports.__cfTest = { looksLikeHeading, annotateHeadingLines, PreviewView, slice, applyTextChanges, validateStructure };
 `;
   const mod = new Module(filename);
   mod.filename = filename;
@@ -39,7 +39,7 @@ function loadBundleWithTestExports() {
   return mod.exports.__cfTest;
 }
 
-const { looksLikeHeading, annotateHeadingLines, PreviewView, slice, applyTextChanges } = loadBundleWithTestExports();
+const { looksLikeHeading, annotateHeadingLines, PreviewView, slice, applyTextChanges, validateStructure } = loadBundleWithTestExports();
 
 function deferred() {
   let resolve;
@@ -111,6 +111,27 @@ test("自动标注: 章节标题与同行对话拆成标题行和对话行", () 
     out.edits[0].text,
     "# 第十五章 熟妇闺蜜和高冷教师的病房夫目调教 上\n“主人！”忽然姐夫带着哭腔道，“我硬不起来！”",
   );
+});
+
+test("自动标注: 段落末尾的章节标题拆到下一行", () => {
+  const md = "　　赖小银这次很配合的脱掉了鞋子…… 第十八章 赖小银的调奴早餐与林汉龙的无能泡沫\n";
+  const out = annotateHeadingLines(md);
+  assert.equal(out.candidates, 1);
+  assert.equal(out.promoted, 1);
+  assert.equal(
+    out.edits[0].text,
+    "　　赖小银这次很配合的脱掉了鞋子……\n# 第十八章 赖小银的调奴早餐与林汉龙的无能泡沫",
+  );
+});
+
+test("校验: 段落空行被合并时拒绝写回", () => {
+  const out = validateStructure("甲\n\n乙\n", "甲\n乙\n");
+  assert.equal(out.ok, false);
+  assert.ok(out.diffs.some((d) => d.key === "paragraphBreak" && d.after < d.before));
+});
+
+test("校验: 保留段落空行时通过", () => {
+  assert.equal(validateStructure("甲\n\n乙\n", "甲\n\n乙\n").ok, true);
 });
 
 test("P2-10: 第一次写回未完成时，第二次连点被丢弃", async () => {

@@ -25,11 +25,33 @@ function slice(text, opts = {}) {
     if (ln.kind === "text") {
       let j = i;
       let acc = lines[i].end - ln.start;
-      while (j + 1 < lines.length && lines[j + 1].kind === "text") {
-        const nextLen = lines[j + 1].end - lines[j + 1].start + 1;
-        if (acc + nextLen > MAX_BLOCK_CHARS) break;
-        acc += nextLen;
-        j++;
+      while (j + 1 < lines.length) {
+        const next = lines[j + 1];
+        if (next.kind === "text") {
+          const nextLen = next.end - next.start + 1;
+          if (acc + nextLen > MAX_BLOCK_CHARS) break;
+          acc += nextLen;
+          j += 1;
+          continue;
+        }
+        if (next.kind === "blank") {
+          // D-10：空行本身是段落分隔，但“短段落 + 空行 + 短段落”不应各成一块。
+          // 只有当空行后面仍然接正文时，才把这段空行并入同一个正文块；
+          // 后面如果是标题、列表、代码等保护区，则在此断开，空行仍由保护区处理。
+          let k = j + 1;
+          let gapLen = 0;
+          while (k < lines.length && lines[k].kind === "blank") {
+            gapLen += lines[k].end - lines[k].start + 1;
+            k += 1;
+          }
+          if (k >= lines.length || lines[k].kind !== "text") break;
+          const textLen = lines[k].end - lines[k].start + 1;
+          if (acc + gapLen + textLen > MAX_BLOCK_CHARS) break;
+          acc += gapLen + textLen;
+          j = k;
+          continue;
+        }
+        break;
       }
       pushBody(ln.start, lines[j].end, i, j);
       pushProtected(lines[j].end, lines[j].endWithNewline, "gap");

@@ -85,10 +85,42 @@ var ReviewModal = class extends import_obsidian5.Modal {
     const views = bar.createDiv({ cls: "cf-review__views" });
     const mkToggle = (label, tip, initial, onChange) => {
       const row = views.createDiv({ cls: "cf-review__viewtoggle" });
-      row.createSpan({ cls: "cf-review__viewlabel", text: label });
+      const labelEl = row.createSpan({ cls: "cf-review__viewlabel", text: label });
       const wrapEl = row.createDiv({ cls: "cf-review__viewswitch" });
+      let current = initial;
+      let toggle = null;
       new import_obsidian5.Setting(wrapEl).addToggle((t) => {
-        t.setTooltip(tip).setValue(initial).onChange(onChange);
+        toggle = t;
+        t.setTooltip(tip).setValue(initial).onChange((v) => {
+          current = v;
+          onChange(v);
+        });
+      });
+      const toggleNow = () => {
+        if (toggle?.toggleEl) {
+          toggle.toggleEl.click();
+          return;
+        }
+        if (toggle) {
+          const next = !current;
+          toggle.setValue(next);
+          current = next;
+          onChange(next);
+        }
+      };
+      labelEl.addClass("cf-review__viewlabel--clickable");
+      labelEl.setAttribute("role", "button");
+      labelEl.setAttribute("tabindex", "0");
+      labelEl.setAttribute("title", "点击切换");
+      labelEl.addEventListener("click", (e) => {
+        e.preventDefault();
+        toggleNow();
+      });
+      labelEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggleNow();
+        }
       });
     };
     mkToggle("\u5FFD\u7565\u7A7A\u767D\u5DEE\u5F02", "\u628A\u53EA\u5DEE\u7A7A\u767D\u7684\u884C\u89C6\u4E3A\u76F8\u540C", this.ignoreWhitespace, (v) => {

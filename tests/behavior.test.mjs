@@ -30,7 +30,7 @@ globalThis.window ??= { setTimeout, clearTimeout };
 function loadBundleWithTestExports() {
   const filename = path.join(root, "main.js");
   const source = `${fs.readFileSync(filename, "utf8")}
-;module.exports.__cfTest = { looksLikeHeading, annotateHeadingLines, PreviewView };
+;module.exports.__cfTest = { looksLikeHeading, annotateHeadingLines, PreviewView, slice, applyTextChanges };
 `;
   const mod = new Module(filename);
   mod.filename = filename;
@@ -39,7 +39,7 @@ function loadBundleWithTestExports() {
   return mod.exports.__cfTest;
 }
 
-const { looksLikeHeading, annotateHeadingLines, PreviewView } = loadBundleWithTestExports();
+const { looksLikeHeading, annotateHeadingLines, PreviewView, slice, applyTextChanges } = loadBundleWithTestExports();
 
 function deferred() {
   let resolve;
@@ -119,6 +119,34 @@ test("P2-10: 第一次写回未完成时，第二次连点被丢弃", async () =
   assert.equal(ctx.writes, 1);
   assert.equal(ctx.lastWritten, "# 一\n");
   assert.equal(ctx.levelBusy, false, "写回完成后锁必须释放");
+});
+
+test("D-10: 空行分隔的短段落合并到同一正文块", () => {
+  const plan = slice("甲\n\n乙\n\n丙\n");
+  const bodies = plan.blocks.map((b) => plan.source.slice(b.from, b.to));
+  assert.equal(bodies.length, 1, "短段落之间的空行不应把正文切成三块");
+  assert.equal(bodies[0], "甲\n\n乙\n\n丙");
+});
+
+test("D-10: 合并正文块时遇到标题等保护区仍断开", () => {
+  const plan = slice("甲\n\n# 标题\n\n乙\n");
+  const bodies = plan.blocks.map((b) => plan.source.slice(b.from, b.to));
+  assert.deepEqual(bodies, ["甲", "乙"]);
+});
+
+test("D-10: 合并后的正文块不超过单块预算", () => {
+  const text = Array.from({ length: 2000 }, (_, i) => `第${i}段`).join("\n\n") + "\n";
+  const plan = slice(text);
+  assert.ok(plan.blocks.length > 1, "长文仍应按预算拆成多块");
+  for (const b of plan.blocks) {
+    assert.ok(b.to - b.from <= 8000, `正文块过大：${b.to - b.from}`);
+  }
+});
+
+test("自动标注基线: applyTextChanges 能按偏移应用标题修改", () => {
+  const source = "第一章 风起\n正文。\n";
+  const out = applyTextChanges(source, [{ from: 0, to: 6, text: "# 第一章 风起" }]);
+  assert.equal(out, "# 第一章 风起\n正文。\n");
 });
 
 test("P2-10/D-04: 写回失败给提示且释放锁，之后可重试", async () => {

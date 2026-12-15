@@ -2504,11 +2504,33 @@ function slice(text, opts = {}) {
     if (ln.kind === "text") {
       let j = i;
       let acc = lines[i].end - ln.start;
-      while (j + 1 < lines.length && lines[j + 1].kind === "text") {
-        const nextLen = lines[j + 1].end - lines[j + 1].start + 1;
-        if (acc + nextLen > MAX_BLOCK_CHARS) break;
-        acc += nextLen;
-        j++;
+      while (j + 1 < lines.length) {
+        const next = lines[j + 1];
+        if (next.kind === "text") {
+          const nextLen = next.end - next.start + 1;
+          if (acc + nextLen > MAX_BLOCK_CHARS) break;
+          acc += nextLen;
+          j += 1;
+          continue;
+        }
+        if (next.kind === "blank") {
+          // D-10：空行本身是段落分隔，但“短段落 + 空行 + 短段落”不应各成一块。
+          // 只有当空行后面仍然接正文时，才把这段空行并入同一个正文块；
+          // 后面如果是标题、列表、代码等保护区，则在此断开，空行仍由保护区处理。
+          let k = j + 1;
+          let gapLen = 0;
+          while (k < lines.length && lines[k].kind === "blank") {
+            gapLen += lines[k].end - lines[k].start + 1;
+            k += 1;
+          }
+          if (k >= lines.length || lines[k].kind !== "text") break;
+          const textLen = lines[k].end - lines[k].start + 1;
+          if (acc + gapLen + textLen > MAX_BLOCK_CHARS) break;
+          acc += gapLen + textLen;
+          j = k;
+          continue;
+        }
+        break;
       }
       pushBody(ln.start, lines[j].end, i, j);
       pushProtected(lines[j].end, lines[j].endWithNewline, "gap");
@@ -3897,6 +3919,14 @@ function buildBlockChanges(prepared, replacements) {
     out.push({ from: b.from, to: b.to, text: next });
   }
   return out.sort((a, b) => a.from - b.from);
+}
+function applyTextChanges(text, changes) {
+  let out = text;
+  for (let i = changes.length - 1; i >= 0; i -= 1) {
+    const c = changes[i];
+    out = out.slice(0, c.from) + c.text + out.slice(c.to);
+  }
+  return out;
 }
 function applyChanges(editor, changes, baseOffset = 0) {
   if (changes.length === 0) return 0;
@@ -5521,10 +5551,42 @@ var ReviewModal = class extends import_obsidian5.Modal {
     const views = bar.createDiv({ cls: "cf-review__views" });
     const mkToggle = (label, tip, initial, onChange) => {
       const row = views.createDiv({ cls: "cf-review__viewtoggle" });
-      row.createSpan({ cls: "cf-review__viewlabel", text: label });
+      const labelEl = row.createSpan({ cls: "cf-review__viewlabel", text: label });
       const wrapEl = row.createDiv({ cls: "cf-review__viewswitch" });
+      let current = initial;
+      let toggle = null;
       new import_obsidian5.Setting(wrapEl).addToggle((t) => {
-        t.setTooltip(tip).setValue(initial).onChange(onChange);
+        toggle = t;
+        t.setTooltip(tip).setValue(initial).onChange((v) => {
+          current = v;
+          onChange(v);
+        });
+      });
+      const toggleNow = () => {
+        if (toggle?.toggleEl) {
+          toggle.toggleEl.click();
+          return;
+        }
+        if (toggle) {
+          const next = !current;
+          toggle.setValue(next);
+          current = next;
+          onChange(next);
+        }
+      };
+      labelEl.addClass("cf-review__viewlabel--clickable");
+      labelEl.setAttribute("role", "button");
+      labelEl.setAttribute("tabindex", "0");
+      labelEl.setAttribute("title", "点击切换");
+      labelEl.addEventListener("click", (e) => {
+        e.preventDefault();
+        toggleNow();
+      });
+      labelEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggleNow();
+        }
       });
     };
     mkToggle("\u5FFD\u7565\u7A7A\u767D\u5DEE\u5F02", "\u628A\u53EA\u5DEE\u7A7A\u767D\u7684\u884C\u89C6\u4E3A\u76F8\u540C", this.ignoreWhitespace, (v) => {
@@ -7511,7 +7573,7 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
     }
     const hasSelection = selection.trim().length > 0;
     const scope = hasSelection ? "selection" : "document";
-    const sourceText = hasSelection ? selection : editor.getValue();
+    let sourceText = hasSelection ? selection : editor.getValue();
     const baseOffset = hasSelection ? selFrom : 0;
     if (sourceText.trim().length === 0) {
       new import_obsidian7.Notice("\u8FD9\u7BC7\u7B14\u8BB0\u6CA1\u6709\u53EF\u5904\u7406\u7684\u6B63\u6587");
@@ -7561,16 +7623,20 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
           return;
         }
         try {
+          const headingChanges = headingEditsToChanges(sourceText, ann.edits);
           annotateWritten = applyChanges(
             editor,
-            headingEditsToChanges(sourceText, ann.edits),
+            headingChanges,
             baseOffset
           );
           docBefore = editor.getValue();
-          annotateNote = `\uFF1B\u81EA\u52A8\u6807\u6CE8\u4E86 ${annotateWritten} \u6761\u6807\u9898`;
-          diag("format: \u81EA\u52A8\u6807\u6CE8\u6807\u9898", { count: annotateWritten, scope });
+          // 自动标注已经写进编辑器，后续切分、请求、审阅和写回都必须基于标注后的文本，
+          // 否则 changes 的偏移会按旧文本计算，应用时整体错位。
+          sourceText = applyTextChanges(sourceText, headingChanges);
+          annotateNote = `；自动标注了 ${annotateWritten} 条标题`;
+          diag("format: 自动标注标题", { count: annotateWritten, scope });
         } catch (e) {
-          diag("format: \u81EA\u52A8\u6807\u6CE8\u6807\u9898\u5931\u8D25", { error: errText(e) });
+          diag("format: 自动标注标题失败", { error: errText(e) });
         }
       }
     }
@@ -7682,10 +7748,18 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
     const { changes } = outcome;
     const usageText = this.describeRunUsage(finalResult);
     const commit = () => {
+      const docNow = editor.getValue();
       const guard = resolveCommitRange({
         docBefore,
-        docNow: editor.getValue(),
+        docNow,
         fingerprint
+      });
+      diag("format: 应用", {
+        changes: changes.length,
+        guardOk: guard.ok,
+        guardReason: guard.ok ? "" : guard.reason,
+        docBeforeLength: docBefore.length,
+        docNowLength: docNow.length
       });
       if (!guard.ok) {
         new import_obsidian7.Notice(guard.reason, 8e3);
@@ -7693,10 +7767,12 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
       }
       try {
         const written = applyChanges(editor, changes, baseOffset);
+        diag("format: 应用完成", { written, changes: changes.length });
         new import_obsidian7.Notice(
           `\u5DF2\u5199\u5165 ${written} \u5904\u4FEE\u6539${usageText ? `\uFF1B${usageText}` : ""}\uFF0C\u6309 Ctrl+Z \u53EF\u6574\u4F53\u64A4\u9500`
         );
       } catch (e) {
+        diag("format: 应用失败", { error: errText(e) });
         new import_obsidian7.Notice(`\u5199\u56DE\u5931\u8D25\uFF0C\u6B63\u6587\u672A\u6539\u52A8\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
       }
     };

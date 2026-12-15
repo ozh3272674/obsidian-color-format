@@ -11,6 +11,14 @@ function buildBlockChanges(prepared, replacements) {
   }
   return out.sort((a, b) => a.from - b.from);
 }
+function applyTextChanges(text, changes) {
+  let out = text;
+  for (let i = changes.length - 1; i >= 0; i -= 1) {
+    const c = changes[i];
+    out = out.slice(0, c.from) + c.text + out.slice(c.to);
+  }
+  return out;
+}
 function applyChanges(editor, changes, baseOffset = 0) {
   if (changes.length === 0) return 0;
   const payload = changes.map((c) => ({

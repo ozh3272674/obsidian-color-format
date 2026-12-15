@@ -505,7 +505,7 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
     }
     const hasSelection = selection.trim().length > 0;
     const scope = hasSelection ? "selection" : "document";
-    const sourceText = hasSelection ? selection : editor.getValue();
+    let sourceText = hasSelection ? selection : editor.getValue();
     const baseOffset = hasSelection ? selFrom : 0;
     if (sourceText.trim().length === 0) {
       new import_obsidian7.Notice("\u8FD9\u7BC7\u7B14\u8BB0\u6CA1\u6709\u53EF\u5904\u7406\u7684\u6B63\u6587");
@@ -555,16 +555,20 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
           return;
         }
         try {
+          const headingChanges = headingEditsToChanges(sourceText, ann.edits);
           annotateWritten = applyChanges(
             editor,
-            headingEditsToChanges(sourceText, ann.edits),
+            headingChanges,
             baseOffset
           );
           docBefore = editor.getValue();
-          annotateNote = `\uFF1B\u81EA\u52A8\u6807\u6CE8\u4E86 ${annotateWritten} \u6761\u6807\u9898`;
-          diag("format: \u81EA\u52A8\u6807\u6CE8\u6807\u9898", { count: annotateWritten, scope });
+          // 自动标注已经写进编辑器，后续切分、请求、审阅和写回都必须基于标注后的文本，
+          // 否则 changes 的偏移会按旧文本计算，应用时整体错位。
+          sourceText = applyTextChanges(sourceText, headingChanges);
+          annotateNote = `；自动标注了 ${annotateWritten} 条标题`;
+          diag("format: 自动标注标题", { count: annotateWritten, scope });
         } catch (e) {
-          diag("format: \u81EA\u52A8\u6807\u6CE8\u6807\u9898\u5931\u8D25", { error: errText(e) });
+          diag("format: 自动标注标题失败", { error: errText(e) });
         }
       }
     }
@@ -676,10 +680,18 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
     const { changes } = outcome;
     const usageText = this.describeRunUsage(finalResult);
     const commit = () => {
+      const docNow = editor.getValue();
       const guard = resolveCommitRange({
         docBefore,
-        docNow: editor.getValue(),
+        docNow,
         fingerprint
+      });
+      diag("format: 应用", {
+        changes: changes.length,
+        guardOk: guard.ok,
+        guardReason: guard.ok ? "" : guard.reason,
+        docBeforeLength: docBefore.length,
+        docNowLength: docNow.length
       });
       if (!guard.ok) {
         new import_obsidian7.Notice(guard.reason, 8e3);
@@ -687,10 +699,12 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
       }
       try {
         const written = applyChanges(editor, changes, baseOffset);
+        diag("format: 应用完成", { written, changes: changes.length });
         new import_obsidian7.Notice(
           `\u5DF2\u5199\u5165 ${written} \u5904\u4FEE\u6539${usageText ? `\uFF1B${usageText}` : ""}\uFF0C\u6309 Ctrl+Z \u53EF\u6574\u4F53\u64A4\u9500`
         );
       } catch (e) {
+        diag("format: 应用失败", { error: errText(e) });
         new import_obsidian7.Notice(`\u5199\u56DE\u5931\u8D25\uFF0C\u6B63\u6587\u672A\u6539\u52A8\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
       }
     };

@@ -134,6 +134,12 @@ test("校验: 保留段落空行时通过", () => {
   assert.equal(validateStructure("甲\n\n乙\n", "甲\n\n乙\n").ok, true);
 });
 
+test("校验: 模型多拆出空行不拒绝（单向校验）", () => {
+  const out = validateStructure("甲\n\n乙\n", "甲\n\n\n乙\n\n丙\n");
+  assert.equal(out.ok, true);
+  assert.equal(out.diffs.filter((d) => d.key === "paragraphBreak").length, 0);
+});
+
 test("P2-10: 第一次写回未完成时，第二次连点被丢弃", async () => {
   const gate = deferred();
   const ctx = makeApplyLevelContext(() => gate.promise);

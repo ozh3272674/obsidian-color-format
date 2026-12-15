@@ -2963,6 +2963,10 @@ function diffStructure(before, after, ignoreKeys = [], allowMergedHardBreak = fa
     const av = a[key] ?? 0;
     const bv = b[key] ?? 0;
     if (av === bv) continue;
+    // 段落分隔只做单向校验：只拦“段落被合并”（输出比原文少）。
+    // 模型多拆出空行属排版噪音（H09 后置处理会压回），不构成内容破坏，
+    // 双向计数会把正常输出整块误拒，导致整轮 skip（2026-12-15 实测 4 块被拒）。
+    if (key === "paragraphBreak" && bv > av) continue;
     diffs.push({ key, before: av, after: bv, delta: bv - av });
   }
   return diffs;

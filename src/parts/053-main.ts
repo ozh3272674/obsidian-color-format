@@ -544,6 +544,10 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
     let annotateWritten = 0;
     if (this.settings.autoNumberHeadings && (preset === "selection" || preset === "document")) {
       const ann = annotateHeadingLines(sourceText);
+      if (ann.skipped > 0) {
+        new import_obsidian7.Notice(`自动标注标题：另有 ${ann.skipped} 行超出 h6，未标记`, 6e3);
+        diag("format: 自动标注标题跳过", { skipped: ann.skipped, scope });
+      }
       if (ann.edits.length > 0) {
         const headGuard = resolveCommitRange({
           docBefore,

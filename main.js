@@ -4752,15 +4752,22 @@ function annotateHeadingLines(markdown) {
       }
     }
   }
-  if (found.length === 0) return { edits: [], promoted: 0, candidates: 0 };
+  if (found.length === 0) return { edits: [], promoted: 0, candidates: 0, skipped: 0 };
   const base = headingLevels.size > 0 ? Math.min(...headingLevels) : 1;
   const ranks = [...new Set(found.map((f) => f.rank))].sort((a, b) => a - b);
   const rankToLevel = /* @__PURE__ */ new Map();
   ranks.forEach((r, idx) => rankToLevel.set(r, base + idx));
   const edits = [];
+  let skipped = 0;
   for (const f of found) {
     const level = rankToLevel.get(f.rank) ?? 0;
-    if (level < 1 || level > 6) continue;
+    if (level < 1) continue;
+    // P2-11：候选秩映射后超过 h6 的静默跳过会让用户只看到补了 N 条，
+    // 这里把跳过数量返回给调用方，由界面追加提示「另有 N 行超出 h6，未标记」。
+    if (level > 6) {
+      skipped += 1;
+      continue;
+    }
     const text = f.splitStart
       ? `${"#".repeat(level)} ${f.splitStart.title}\n${f.splitStart.rest}`
       : f.splitEnd
@@ -4769,7 +4776,7 @@ function annotateHeadingLines(markdown) {
     if (text === lines[f.line]) continue;
     edits.push({ line: f.line, text });
   }
-  return { edits, promoted: edits.length, candidates: found.length };
+  return { edits, promoted: edits.length, candidates: found.length, skipped };
 }
 function applyPaletteToMarkdown(source, palette, opts = {}) {
   const background = opts.background !== false;
@@ -7700,6 +7707,10 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
     let annotateWritten = 0;
     if (this.settings.autoNumberHeadings && (preset === "selection" || preset === "document")) {
       const ann = annotateHeadingLines(sourceText);
+      if (ann.skipped > 0) {
+        new import_obsidian7.Notice(`自动标注标题：另有 ${ann.skipped} 行超出 h6，未标记`, 6e3);
+        diag("format: 自动标注标题跳过", { skipped: ann.skipped, scope });
+      }
       if (ann.edits.length > 0) {
         const headGuard = resolveCommitRange({
           docBefore,

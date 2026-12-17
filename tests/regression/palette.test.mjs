@@ -171,6 +171,20 @@ test("heading: annotateHeadingLines 对段末章节标题拆行", () => {
   assert.equal(out.edits[0].text, "正文内容……\n# 第十八章 新标题");
 });
 
+test("heading: annotateHeadingLines 返回超出 h6 的跳过数量", () => {
+  const md = "##### 既有\n第一章 风起\n第一节 小节\n1.1 小节\n";
+  const out = cf.annotateHeadingLines(md);
+  assert.equal(out.candidates, 3);
+  assert.equal(out.promoted, 2);
+  assert.equal(out.skipped, 1);
+  assert.equal(out.edits.length, 2);
+});
+
+test("heading: annotateHeadingLines 无跳过时 skipped 为 0", () => {
+  const out = cf.annotateHeadingLines("第一章 风起\n正文。\n");
+  assert.equal(out.skipped, 0);
+});
+
 test("heading: headingLevelRange/shiftHeadingLevels/resetHeadingLevels", () => {
   const md = "## 一\n### 二\n#### 三\n";
   assert.deepEqual(cf.headingLevelRange(md), { min: 2, max: 4 });

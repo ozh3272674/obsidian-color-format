@@ -63,7 +63,7 @@ npm run docmap    # 重新生成模块地图
 
 限制：分块之间共享同一个顶层作用域（这是 esbuild 打包后的形态），因此**不能**在单个 part 文件里写 `import`/`export`，也不能单独跑类型检查。阶段二会把分块改写成真正的 ES 模块。
 
-## 编辑器（VS Code）
+## 编辑器（VS Code / Winc）
 
 仓库内置配置，打开即生效，无需手动设置：
 
@@ -72,6 +72,9 @@ npm run docmap    # 重新生成模块地图
 | `.vscode/settings.json` | 强制 LF、关闭 `trimTrailingWhitespace` / `insertFinalNewline` / `formatOnSave`；`.build`、`main.js` 从搜索与资源管理器排除 |
 | `.vscode/extensions.json` | 推荐 `EditorConfig.EditorConfig`；把 **Prettier 标为不推荐**（它会重排格式，破坏逐字节校验） |
 | `.editorconfig` | 统一 UTF-8 + LF；`main.js` 与 `src/parts/*.ts` 明确禁止自动格式化 |
+| `.winc/config.json` | Winc 项目配置：关闭保存时格式化与修复、关闭裁剪行尾空白/补末行换行，并排除 `.build/**` |
+
+Winc 的 TypeScript/JavaScript 语言服务器来自共用工具包 `D:\项目\共用工具包`（`typescript@6.0.3` + `typescript-language-server@6.1.0`，其 `node_modules\.bin` 已加入用户 PATH）；Winc 用户配置 `lsp.commands` 将 `typescript` / `javascript` 指向 `typescript-language-server --stdio`。Winc 不读取 `.vscode/`，以 `.winc/config.json` 为准。
 
 > ⚠️ 关键约束：`npm run verify` 要求 `main.js` 与分块源码**字节不变**，仅适用于原始 325,022 B 还原基线。2026-12-15 恢复 P2-9/P2-10 后本仓库已主动偏离该基线，`verify` 失败属预期；仍需保留 LF 与禁止自动格式化，避免制造无意义的格式噪音。
 

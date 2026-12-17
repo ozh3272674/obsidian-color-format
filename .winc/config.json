@@ -1,0 +1,11 @@
+{
+  "format": {
+    "onSave": false,
+    "fixOnSave": false
+  },
+  "files": {
+    "trimTrailingWhitespace": false,
+    "insertFinalNewline": false,
+    "exclude": [".build/**"]
+  }
+}

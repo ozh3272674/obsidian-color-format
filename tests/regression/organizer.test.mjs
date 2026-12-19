@@ -257,7 +257,7 @@ test("organizer: 校验能拦住正文被篡改、伪造段落、重复段落与
   assert.ok(v1.errors.some((e) => e.includes("字符级") || e.includes("段落")));
 
   const dup = structuredClone(plan);
-  dup.operations[0].outputs[0].content = "# 第1章 标题\n\n重复段。\n\n重复段。\n";
+  dup.operations[0].outputs[0].content = "# 第1章 标题\n\n这是一段被错误重复写入的正文段落。\n\n这是一段被错误重复写入的正文段落。\n";
   const v2 = cf.validateOrganizerPlan(dup);
   assert.equal(v2.ok, false);
   assert.ok(v2.errors.some((e) => e.includes("重复段落")));
@@ -298,10 +298,41 @@ test("organizer: 纯标点/省略号分隔段重复不触发重复段落校验�
   assert.equal(plan.operations.length, 1);
   // 真正重复的正文段落仍然拦截
   const bad = structuredClone(plan);
-  bad.operations[0].outputs[1].content = "# 第2章 继续\n\n正文丙。\n\n正文丙。\n";
+  bad.operations[0].outputs[1].content = "# 第2章 继续\n\n这是一段被重复写入的较长正文内容。\n\n这是一段被重复写入的较长正文内容。\n";
   const v = cf.validateOrganizerPlan(bad);
   assert.equal(v.ok, false);
   assert.ok(v.errors.some((e) => e.includes("重复段落")));
+});
+
+test("organizer: 短对话/感叹/拟声重复段不触发重复段落校验（长正文重复仍拦截）", () => {
+  const src = [
+    "# 第1章 开始",
+    "",
+    "「啪啪啪……」",
+    "",
+    "正文甲内容在这里。",
+    "",
+    "「啪啪啪……」",
+    "",
+    "「嗯……」",
+    "",
+    "「干、干嘛？」",
+    "",
+    "# 第2章 继续",
+    "",
+    "「啊啊啊！！」",
+    "",
+    "正文乙内容在这里。",
+    "",
+    "「啊啊啊！！」",
+    "",
+    "「嗯……」",
+    "",
+  ].join("\n");
+  const plan = planSingle("对话重复.md", src);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  assert.equal(plan.operations[0].kind, "split");
+  assert.equal(plan.operations[0].outputs.length, 2);
 });
 
 test("organizer: AI 辅助任务仅标记缺失标题，手动应用建议后仍通过校验", () => {

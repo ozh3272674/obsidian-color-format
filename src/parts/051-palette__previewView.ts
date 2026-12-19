@@ -17,6 +17,54 @@ function setTopTooltip(el, text) {
     import_obsidian6.setTooltip(el, text, { placement: "top" });
   }
 }
+/**
+ * D-04/M11：编辑器通道写前可写性检查。
+ *
+ * `editor.transaction` 只改内存缓冲区，不会立刻落盘；只读文件要到 Obsidian
+ * 自动保存时才失败，届时标题已经在编辑器里变了、还会先弹出成功提示。
+ * 因此在事务前用 Node `fs.accessSync(path, W_OK)` 探测磁盘可写性（只检查
+ * 权限/只读属性，不改文件内容）；不可写直接抛出，由 `applyLevelOp` 统一提示
+ * 「写入失败，原文未改」。移动端或拿不到绝对路径时跳过，保持旧行为。
+ */
+function editorWritePreflight(app, file) {
+  if (!file) return;
+  try {
+    if (import_obsidian6.Platform && import_obsidian6.Platform.isDesktopApp === false) return;
+    if (typeof require !== "function") return;
+  } catch {
+    return;
+  }
+  let nodeFs = null;
+  try {
+    nodeFs = require("fs");
+  } catch {
+    return;
+  }
+  if (!nodeFs || typeof nodeFs.accessSync !== "function") return;
+  let fullPath = null;
+  try {
+    const adapter = app?.vault?.adapter;
+    if (adapter) {
+      if (typeof adapter.getFullPath === "function") {
+        try {
+          fullPath = adapter.getFullPath(file.path);
+        } catch {
+        }
+      }
+      if (!fullPath && typeof adapter.getBasePath === "function") {
+        try {
+          const base = adapter.getBasePath();
+          if (base) fullPath = `${String(base).replace(/[\\/]+$/, "")}/${file.path}`;
+        } catch {
+        }
+      }
+    }
+  } catch {
+  }
+  if (!fullPath) return;
+  const mode = nodeFs.constants && typeof nodeFs.constants.W_OK === "number" ? nodeFs.constants.W_OK : 2;
+  nodeFs.accessSync(fullPath, mode);
+}
 var PreviewView = class extends import_obsidian6.ItemView {
   plugin;
   /** 当前预览的源文件；由入口（ribbon / 文件切换 / 命令）写入 */
@@ -734,9 +782,26 @@ var PreviewView = class extends import_obsidian6.ItemView {
         }
       } catch (err) {
         console.error("[color-format] 标题等级写回失败", err);
+        let channel = "vault";
+        try {
+          if (this.findEditorView(file)) channel = "editor";
+        } catch {
+        }
+        diag("palette: 标题等级写回失败", {
+          op: op?.kind ?? "unknown",
+          channel,
+          path: file.path,
+          error: errText(err)
+        });
         new import_obsidian6.Notice("写入失败，原文未改");
         return;
       }
+      let channel = "vault";
+      try {
+        if (this.findEditorView(file)) channel = "editor";
+      } catch {
+      }
+      diag("palette: 标题等级写回完成", { op: op?.kind ?? "unknown", channel, message });
       new import_obsidian6.Notice(message);
       await this.renderPreview();
       this.lastSourceText = writtenNext;
@@ -754,6 +819,8 @@ var PreviewView = class extends import_obsidian6.ItemView {
   async writeMarkdown(file, markdown, recompute) {
     const view = this.findEditorView(file);
     if (view) {
+      // D-04/M11：先确认磁盘文件可写，再改编辑器缓冲区，避免只读文件被事务改掉标题后才在保存阶段失败。
+      editorWritePreflight(this.app, file);
       const { editor } = view;
       const before = typeof editor.getValue === "function" ? editor.getValue() : "";
       const selections = typeof editor.listSelections === "function" ? editor.listSelections() : [];

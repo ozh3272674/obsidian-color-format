@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { loadMain, obsidianStub } from "../_harness.mjs";
 
 const cf = loadMain();
@@ -517,6 +518,84 @@ test("D-04/V20j: editor.transaction 抛错路径给提示、无副作用并释�
   fail = false;
   await cf.PreviewView.prototype.applyLevelOp.call(ctx, { kind: "shift", delta: -1 });
   assert.equal(attempts, 2);
+  assert.equal(current, "# 一\n");
+  assert.equal(ctx.lastSourceText, "# 一\n");
+  assert.equal(ctx.levelBusy, false);
+});
+
+test("D-04/M11: 编辑器通道写前检测只读文件，不改缓冲区、不报成功、锁释放后可重试", async () => {
+  let current = "## 一\n";
+  let attempts = 0;
+  let allowWrite = false;
+  const accessCalls = [];
+  const notices = obsidianStub.Notice.instances;
+  const editor = {
+    getValue: () => current,
+    lastLine: () => current.split("\n").length - 1,
+    getLine: (n) => current.split("\n")[n],
+    getCursor: () => ({ line: 0, ch: 0 }),
+    listSelections: () => [{ anchor: { line: 0, ch: 0 }, head: { line: 0, ch: 0 } }],
+    posToOffset: (pos) => pos.ch,
+    offsetToPos: (off) => ({ line: 0, ch: off }),
+    transaction: (tx) => {
+      attempts += 1;
+      current = tx.changes[0].text;
+    },
+    setCursor: () => {},
+    setSelections: () => {}
+  };
+  const file = { extension: "md", path: "M11.md" };
+  const ctx = {
+    file,
+    app: {
+      workspace: { getActiveFile: () => file },
+      vault: {
+        adapter: { getFullPath: (p) => `C:/vault/${p}` },
+        process: async () => { throw new Error("不应走 vault.process"); }
+      }
+    },
+    plugin: { paletteState: { headingLevel: { enabled: true } } },
+    levelBusy: false,
+    lastSourceText: null,
+    readSource: async () => current,
+    findEditorView: () => ({ editor }),
+    renderPreview: async () => {},
+    renderSettings: () => {}
+  };
+  ctx.writeMarkdown = cf.PreviewView.prototype.writeMarkdown;
+  const oldAccess = fs.accessSync;
+  fs.accessSync = (p, mode) => {
+    accessCalls.push({ p, mode });
+    if (!allowWrite) {
+      const err = new Error("EPERM: operation not permitted");
+      err.code = "EPERM";
+      throw err;
+    }
+  };
+  const before = notices.length;
+  const oldError = console.error;
+  console.error = () => {};
+  try {
+    await cf.PreviewView.prototype.applyLevelOp.call(ctx, { kind: "shift", delta: -1 });
+    const msgs = notices.slice(before).map((n) => String(n.message));
+    assert.equal(accessCalls.length, 1);
+    assert.equal(accessCalls[0].p, "C:/vault/M11.md");
+    assert.equal(accessCalls[0].mode, fs.constants.W_OK);
+    assert.equal(attempts, 0);
+    assert.equal(current, "## 一\n");
+    assert.equal(ctx.lastSourceText, null);
+    assert.equal(ctx.levelBusy, false);
+    assert.ok(msgs.some((m) => m.includes("写入失败，原文未改")));
+    assert.equal(msgs.some((m) => m.includes("已调整")), false);
+
+    allowWrite = true;
+    await cf.PreviewView.prototype.applyLevelOp.call(ctx, { kind: "shift", delta: -1 });
+  } finally {
+    fs.accessSync = oldAccess;
+    console.error = oldError;
+  }
+  assert.equal(accessCalls.length, 2);
+  assert.equal(attempts, 1);
   assert.equal(current, "# 一\n");
   assert.equal(ctx.lastSourceText, "# 一\n");
   assert.equal(ctx.levelBusy, false);

@@ -612,59 +612,12 @@ function applyPaletteToMarkdown(source, palette, opts = {}) {
   }
   const lines = trimBlankEdges(leveled.split("\n"));
   const out = [];
-  let inFence = null;
-  let frontmatterEnd = -1;
-  if (lines.length > 0 && FRONTMATTER_RE.test(lines[0] ?? "")) {
-    for (let i = 1; i < lines.length; i += 1) {
-      if (FRONTMATTER_RE.test(lines[i] ?? "")) {
-        frontmatterEnd = i;
-        break;
-      }
-    }
-  }
+  // C9 / P2-6：受保护行统一由 scanProtectedLines() 判定，与标题等级/自动标注共用同一套规则。
+  const protect = scanProtectedLines(lines);
   let wrapped = 0;
-  let inMathBlock = false;
-  let inCommentBlock = false;
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i] ?? "";
-    if (i <= frontmatterEnd) {
-      out.push(line);
-      continue;
-    }
-    const nextFence = feedFence(inFence, line);
-    if (nextFence !== inFence) {
-      inFence = nextFence;
-      out.push(line);
-      continue;
-    }
-    if (inFence !== null) {
-      out.push(line);
-      continue;
-    }
-    if (line.trim() === "" || HTML_LINE_RE.test(line) || HTML_COMMENT_RE.test(line)) {
-      out.push(line);
-      continue;
-    }
-    if (TABLE_LINE_RE.test(line)) {
-      out.push(line);
-      continue;
-    }
-    if (line.trim() === "$$") {
-      out.push(line);
-      if (!inMathBlock) inMathBlock = true;
-      else inMathBlock = false;
-      continue;
-    }
-    if (inMathBlock) {
-      out.push(line);
-      continue;
-    }
-    if (line.trim() === "%%") {
-      out.push(line);
-      inCommentBlock = !inCommentBlock;
-      continue;
-    }
-    if (inCommentBlock) {
+    if (protect[i]) {
       out.push(line);
       continue;
     }

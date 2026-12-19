@@ -221,6 +221,14 @@ export function requestUrl() {
 }
 
 export function setIcon() {}
+export function setTooltip(el, text, options) {
+  if (el && typeof el === "object") {
+    try {
+      el.tooltip = text;
+      el.tooltipOptions = options;
+    } catch {}
+  }
+}
 export function loadMathJax() {}
 export function normalizePath(p) {
   return p;

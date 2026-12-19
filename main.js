@@ -4816,59 +4816,12 @@ function applyPaletteToMarkdown(source, palette, opts = {}) {
   }
   const lines = trimBlankEdges(leveled.split("\n"));
   const out = [];
-  let inFence = null;
-  let frontmatterEnd = -1;
-  if (lines.length > 0 && FRONTMATTER_RE.test(lines[0] ?? "")) {
-    for (let i = 1; i < lines.length; i += 1) {
-      if (FRONTMATTER_RE.test(lines[i] ?? "")) {
-        frontmatterEnd = i;
-        break;
-      }
-    }
-  }
+  // C9 / P2-6：受保护行统一由 scanProtectedLines() 判定，与标题等级/自动标注共用同一套规则。
+  const protect = scanProtectedLines(lines);
   let wrapped = 0;
-  let inMathBlock = false;
-  let inCommentBlock = false;
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i] ?? "";
-    if (i <= frontmatterEnd) {
-      out.push(line);
-      continue;
-    }
-    const nextFence = feedFence(inFence, line);
-    if (nextFence !== inFence) {
-      inFence = nextFence;
-      out.push(line);
-      continue;
-    }
-    if (inFence !== null) {
-      out.push(line);
-      continue;
-    }
-    if (line.trim() === "" || HTML_LINE_RE.test(line) || HTML_COMMENT_RE.test(line)) {
-      out.push(line);
-      continue;
-    }
-    if (TABLE_LINE_RE.test(line)) {
-      out.push(line);
-      continue;
-    }
-    if (line.trim() === "$$") {
-      out.push(line);
-      if (!inMathBlock) inMathBlock = true;
-      else inMathBlock = false;
-      continue;
-    }
-    if (inMathBlock) {
-      out.push(line);
-      continue;
-    }
-    if (line.trim() === "%%") {
-      out.push(line);
-      inCommentBlock = !inCommentBlock;
-      continue;
-    }
-    if (inCommentBlock) {
+    if (protect[i]) {
       out.push(line);
       continue;
     }
@@ -6233,6 +6186,14 @@ var HEADING_NUMBERING = [
   // 三个选项已经够用，多一个只会让人犹豫。
 ];
 var RENDER_DEBOUNCE_MS = 120;
+function setTopTooltip(el, text) {
+  if (!el) return;
+  // C8 / P2-4：自定义按钮/徽标的提示统一走 Obsidian 的 setTooltip（placement: top），
+  // 不再写 title 属性，避免与 aria-label/宿主提示重复弹出。旧宿主无此函数时静默跳过。
+  if (import_obsidian6 && typeof import_obsidian6.setTooltip === "function") {
+    import_obsidian6.setTooltip(el, text, { placement: "top" });
+  }
+}
 var PreviewView = class extends import_obsidian6.ItemView {
   plugin;
   /** 当前预览的源文件；由入口（ribbon / 文件切换 / 命令）写入 */
@@ -6683,18 +6644,16 @@ var PreviewView = class extends import_obsidian6.ItemView {
       const head = row.createDiv({ cls: "cf-palette-row__head" });
       head.createSpan({ cls: "cf-palette-row__name", text: "\u6807\u9898\u7B49\u7EA7" });
       this.levelBadge = head.createSpan({ cls: "cf-level-badge", text: "\u2014" });
-      this.levelBadge.setAttribute("aria-label", "\u6B63\u6587\u5F53\u524D\u6700\u9AD8\u6807\u9898\u7B49\u7EA7\uFF08\u53EA\u8BFB\uFF09");
-      this.levelBadge.setAttribute("title", "\u6B63\u6587\u5F53\u524D\u6700\u9AD8\u6807\u9898\u7B49\u7EA7\uFF08\u53EA\u8BFB\uFF0C\u4E0D\u53EF\u70B9\u51FB\uFF09");
+      setTopTooltip(this.levelBadge, "正文当前最高标题等级（只读，不可点击）");
       const levelEnabled = this.plugin.paletteState.headingLevel?.enabled !== false;
       this.levelToggle = head.createEl("button", {
         cls: `cf-palette-row__toggle${levelEnabled ? " is-on" : ""}`,
         attr: {
-          "aria-label": "标题等级开关",
-          title: levelEnabled ? "点击关闭标题等级功能" : "点击开启标题等级功能",
           role: "switch",
           "aria-checked": levelEnabled ? "true" : "false"
         }
       });
+      setTopTooltip(this.levelToggle, levelEnabled ? "点击关闭标题等级功能" : "点击开启标题等级功能");
       this.levelToggle.addEventListener("click", () => {
         const state = this.plugin.paletteState;
         const cur = state.headingLevel?.enabled !== false;
@@ -6709,6 +6668,7 @@ var PreviewView = class extends import_obsidian6.ItemView {
           text: label,
           attr: { "data-level-op": op.kind === "shift" ? op.delta === -1 ? "up" : "down" : "reset" }
         });
+        setTopTooltip(btn, title);
         btn.addEventListener("click", () => {
           void this.applyLevelOp(op);
         });
@@ -6724,9 +6684,9 @@ var PreviewView = class extends import_obsidian6.ItemView {
       for (const opt of HEADING_NUMBERING) {
         const btn = grid.createEl("button", {
           cls: `cf-heading-btn${this.headingStyle === opt.value ? " is-active" : ""}`,
-          attr: { "aria-label": opt.title, title: opt.title },
           text: opt.label
         });
+        setTopTooltip(btn, opt.title);
         btn.addEventListener("click", () => {
           this.headingStyle = opt.value;
           this.plugin.paletteState.headingStyle = opt.value;
@@ -6747,9 +6707,9 @@ var PreviewView = class extends import_obsidian6.ItemView {
    */
   schemeButton(grid, id, name, palette) {
     const btn = grid.createEl("button", {
-      cls: `cf-scheme-btn${this.plugin.paletteState.selectedId[this.theme] === id ? " is-active" : ""}`,
-      attr: { title: name }
+      cls: `cf-scheme-btn${this.plugin.paletteState.selectedId[this.theme] === id ? " is-active" : ""}`
     });
+    setTopTooltip(btn, name);
     btn.createSpan({ cls: "cf-scheme-btn__name", text: name });
     btn.addEventListener("click", () => {
       const state = this.plugin.paletteState;
@@ -6785,12 +6745,9 @@ var PreviewView = class extends import_obsidian6.ItemView {
     {
       const tg = head.createEl("button", {
         cls: `cf-palette-row__toggle${state.switches[key] !== false ? " is-on" : ""}`,
-        attr: {
-          "aria-label": `${name} \u5F00\u5173`,
-          title: state.switches[key] !== false ? "\u70B9\u51FB\u5173\u95ED\u8BE5\u8272\u4F4D" : "\u70B9\u51FB\u5F00\u542F\u8BE5\u8272\u4F4D",
-          role: "switch"
-        }
+        attr: { role: "switch" }
       });
+      setTopTooltip(tg, state.switches[key] !== false ? "点击关闭该色位" : "点击开启该色位");
       tg.addEventListener("click", () => {
         const sw = state.switches;
         if (sw[key] === false) delete sw[key];
@@ -6807,12 +6764,11 @@ var PreviewView = class extends import_obsidian6.ItemView {
       const dot = swatches.createEl("button", {
         cls: `cf-swatch${on ? " is-active" : ""}`,
         attr: {
-          title: hc.name,
-          "aria-label": `${name} ${hc.name}`,
           // emoji 同时写进 data 属性：测试与无障碍都能拿到「这一颗是哪个颜色」
           "data-color-id": hc.id
         }
       });
+      setTopTooltip(dot, hc.name);
       dot.style.setProperty("--cf-swatch-color", hc.fallback);
       dot.addEventListener("click", () => this.setPaletteColor(key, hc.fallback));
     }
@@ -6839,33 +6795,36 @@ var PreviewView = class extends import_obsidian6.ItemView {
     const disabled = this.plugin.paletteState.headingLevel?.enabled === false;
     if (this.levelBadge) {
       this.levelBadge.setText(disabled ? "\u2014" : range2 ? `h${range2.min}` : "\u2014");
-      this.levelBadge.setAttribute("title", disabled ? "标题等级功能已关闭（只读）" : "正文当前最高标题等级（只读，不可点击）");
+      setTopTooltip(this.levelBadge, disabled ? "标题等级功能已关闭（只读）" : "正文当前最高标题等级（只读，不可点击）");
     }
     if (this.levelToggle) {
       if (disabled) this.levelToggle.classList.remove("is-on");
       else this.levelToggle.classList.add("is-on");
       this.levelToggle.setAttribute("aria-checked", disabled ? "false" : "true");
-      this.levelToggle.setAttribute("title", disabled ? "点击开启标题等级功能" : "点击关闭标题等级功能");
+      setTopTooltip(this.levelToggle, disabled ? "点击开启标题等级功能" : "点击关闭标题等级功能");
     }
     if (disabled) {
       for (const btn of [this.levelBtnPromote, this.levelBtnUp, this.levelBtnDown]) {
         if (!btn) continue;
         btn.disabled = true;
-        btn.setAttribute("title", "\u6807\u9898\u7B49\u7EA7\u5DF2\u5728\u914D\u7F6E\u91CC\u5173\u95ED");
+        setTopTooltip(btn, "\u6807\u9898\u7B49\u7EA7\u5DF2\u5728\u914D\u7F6E\u91CC\u5173\u95ED");
       }
       return;
     }
+    if (this.levelBtnPromote) {
+      setTopTooltip(this.levelBtnPromote, "\u6807\u9898\u7B49\u7EA7\u56DE\u5230\u4ECE h1 \u5F00\u59CB\uFF08\u5176\u4F59\u5C42\u7EA7\u8DDF\u7740\u8D70\uFF09");
+    }
     if (this.levelBtnUp) {
       this.levelBtnUp.disabled = range2 === null || range2.min <= 1;
-      this.levelBtnUp.setAttribute(
-        "title",
+      setTopTooltip(
+        this.levelBtnUp,
         range2 === null ? "\u6B63\u6587\u8FD8\u6CA1\u6709\u6807\u9898" : range2.min <= 1 ? "\u5DF2\u6709 h1\uFF0C\u65E0\u6CD5\u518D\u589E\u5927" : "\u5168\u7BC7\u6807\u9898\u5404\u5347\u4E00\u7EA7\uFF08h3\u2192h2\uFF09"
       );
     }
     if (this.levelBtnDown) {
       this.levelBtnDown.disabled = range2 === null || range2.max >= 6;
-      this.levelBtnDown.setAttribute(
-        "title",
+      setTopTooltip(
+        this.levelBtnDown,
         range2 === null ? "\u6B63\u6587\u8FD8\u6CA1\u6709\u6807\u9898" : range2.max >= 6 ? "\u5DF2\u6709 h6\uFF0C\u65E0\u6CD5\u518D\u51CF\u5C0F" : "\u5168\u7BC7\u6807\u9898\u5404\u964D\u4E00\u7EA7\uFF08h1\u2192h2\uFF09"
       );
     }
@@ -6897,50 +6856,67 @@ var PreviewView = class extends import_obsidian6.ItemView {
     if (this.levelBusy) return;
     this.levelBusy = true;
     try {
+      const evaluate = (src) => {
+        if (op.kind === "shift") {
+          const out = shiftHeadingLevels(src, op.delta);
+          if (out.blocked) {
+            return { ok: false, notice: "有标题已到 h1 或 h6，这次调整会越界，已取消（不做半截改动）" };
+          }
+          if (!out.changed) return { ok: false, notice: "没有可调整的标题" };
+          return {
+            ok: true,
+            next: out.markdown,
+            message: `已调整 ${out.count} 条标题，Ctrl+Z 可撤销`
+          };
+        }
+        const out = resetHeadingLevels(src);
+        if (out.blocked) {
+          return { ok: false, notice: "重置后会超出 h6，已取消（不做半截改动）" };
+        }
+        if (out.from === null) return { ok: false, notice: "正文里还没有标题，无从重置" };
+        if (!out.changed) {
+          return { ok: false, notice: "标题等级本来就从 h1 开始，未改动" };
+        }
+        return {
+          ok: true,
+          next: out.markdown,
+          message: out.from === 1
+            ? `标题跳级已排顺（共 ${out.count} 条），Ctrl+Z 可撤销`
+            : `标题已从 h1 重新起级（原为 h${out.from}，共 ${out.count} 条），Ctrl+Z 可撤销`
+        };
+      };
       const source = await this.readSource(file);
-      let next;
-      let message;
-      if (op.kind === "shift") {
-        const out = shiftHeadingLevels(source, op.delta);
-        if (out.blocked) {
-          new import_obsidian6.Notice("\u6709\u6807\u9898\u5DF2\u5230 h1 \u6216 h6\uFF0C\u8FD9\u6B21\u8C03\u6574\u4F1A\u8D8A\u754C\uFF0C\u5DF2\u53D6\u6D88\uFF08\u4E0D\u505A\u534A\u622A\u6539\u52A8\uFF09");
-          return;
-        }
-        if (!out.changed) {
-          new import_obsidian6.Notice("\u6CA1\u6709\u53EF\u8C03\u6574\u7684\u6807\u9898");
-          return;
-        }
-        next = out.markdown;
-        message = `\u5DF2\u8C03\u6574 ${out.count} \u6761\u6807\u9898\uFF0CCtrl+Z \u53EF\u64A4\u9500`;
-      } else {
-        const out = resetHeadingLevels(source);
-        if (out.blocked) {
-          new import_obsidian6.Notice("\u91CD\u7F6E\u540E\u4F1A\u8D85\u51FA h6\uFF0C\u5DF2\u53D6\u6D88\uFF08\u4E0D\u505A\u534A\u622A\u6539\u52A8\uFF09");
-          return;
-        }
-        if (out.from === null) {
-          new import_obsidian6.Notice("\u6B63\u6587\u91CC\u8FD8\u6CA1\u6709\u6807\u9898\uFF0C\u65E0\u4ECE\u91CD\u7F6E");
-          return;
-        }
-        if (!out.changed) {
-          new import_obsidian6.Notice("\u6807\u9898\u7B49\u7EA7\u672C\u6765\u5C31\u4ECE h1 \u5F00\u59CB\uFF0C\u672A\u6539\u52A8");
-          return;
-        }
-        next = out.markdown;
-        message = out.from === 1
-          ? `标题跳级已排顺（共 ${out.count} 条），Ctrl+Z 可撤销`
-          : `标题已从 h1 重新起级（原为 h${out.from}，共 ${out.count} 条），Ctrl+Z 可撤销`;
+      const first = evaluate(source);
+      if (!first.ok) {
+        new import_obsidian6.Notice(first.notice);
+        return;
       }
+      let message = first.message;
+      let writtenNext = first.next;
       try {
-        await this.writeMarkdown(file, next);
+        // C5 / P2-3：无编辑器分支在 vault.process 回调内基于最新 data 重新计算本次标题操作，
+        // 避免覆盖读取之后外部（Sync / 其他插件）对文件的修改。
+        const result = await this.writeMarkdown(file, first.next, (data) => {
+          const recalculated = evaluate(data);
+          if (!recalculated.ok) return { applied: false, notice: recalculated.notice };
+          return { applied: true, markdown: recalculated.next, message: recalculated.message };
+        });
+        if (result && result.applied === false) {
+          new import_obsidian6.Notice(result.notice || "文件已变化，请重试", 6e3);
+          return;
+        }
+        if (result && result.applied === true) {
+          if (result.message) message = result.message;
+          if (typeof result.markdown === "string") writtenNext = result.markdown;
+        }
       } catch (err) {
-        console.error("[color-format] \u6807\u9898\u7B49\u7EA7\u5199\u56DE\u5931\u8D25", err);
-        new import_obsidian6.Notice("\u5199\u5165\u5931\u8D25\uFF0C\u539F\u6587\u672A\u6539");
+        console.error("[color-format] 标题等级写回失败", err);
+        new import_obsidian6.Notice("写入失败，原文未改");
         return;
       }
       new import_obsidian6.Notice(message);
       await this.renderPreview();
-      this.lastSourceText = next;
+      this.lastSourceText = writtenNext;
       this.renderSettings();
     } finally {
       this.levelBusy = false;
@@ -6952,7 +6928,7 @@ var PreviewView = class extends import_obsidian6.ItemView {
    * 为什么不用 `setValue`：它清空整个缓冲区、且**不进撤销栈**，
    * 用户改错只能去文件恢复里找。`process` 在「读到最新 → 写回」之间是原子的。
    */
-  async writeMarkdown(file, markdown) {
+  async writeMarkdown(file, markdown, recompute) {
     const view = this.findEditorView(file);
     if (view) {
       const { editor } = view;
@@ -7003,13 +6979,25 @@ var PreviewView = class extends import_obsidian6.ItemView {
           anchor: editor.offsetToPos(r.anchor),
           head: editor.offsetToPos(r.head)
         })));
-        return;
+        return { applied: true, markdown };
       }
       const line = Math.min(cursor.line, editor.lastLine());
       editor.setCursor({ line, ch: Math.min(cursor.ch, editor.getLine(line).length) });
-      return;
+      return { applied: true, markdown };
     }
-    await this.app.vault.process(file, () => markdown);
+    let outcome = null;
+    await this.app.vault.process(file, (data) => {
+      if (typeof recompute === "function") {
+        const recalculated = recompute(data);
+        outcome = recalculated;
+        if (recalculated && recalculated.applied === false) return data;
+        if (recalculated && typeof recalculated.markdown === "string") return recalculated.markdown;
+        return data;
+      }
+      return markdown;
+    });
+    if (outcome) return outcome;
+    return { applied: true, markdown };
   }
   /**
    * 小节：照参考项目 createSection —— `<label class="apple-setting-label">`

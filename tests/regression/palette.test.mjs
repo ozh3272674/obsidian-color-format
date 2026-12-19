@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadMain } from "../_harness.mjs";
+import { loadMain, obsidianStub } from "../_harness.mjs";
 
 const cf = loadMain();
 const light = cf.pickPalette(null, "light");
@@ -295,11 +295,12 @@ test("D-01: refreshLevelUi 关闭时徽标为 —、三按钮全灰、开关关�
   };
   cf.PreviewView.prototype.refreshLevelUi.call(ctx);
   assert.equal(badge.text, "—");
+  assert.match(badge.tooltip, /已关闭/);
   assert.equal(classes.has("is-on"), false);
   assert.equal(toggle.attrs["aria-checked"], "false");
   for (const b of [ctx.levelBtnPromote, ctx.levelBtnUp, ctx.levelBtnDown]) {
     assert.equal(b.disabled, true);
-    assert.equal(b.title, "标题等级已在配置里关闭");
+    assert.equal(b.tooltip, "标题等级已在配置里关闭");
   }
 });
 
@@ -320,11 +321,13 @@ test("D-01: refreshLevelUi 开启时徽标显示当前等级、开关开启", ()
   };
   cf.PreviewView.prototype.refreshLevelUi.call(ctx);
   assert.equal(badge.text, "h1");
+  assert.match(badge.tooltip, /只读/);
   assert.equal(classes.has("is-on"), true);
   assert.equal(toggle.attrs["aria-checked"], "true");
   assert.equal(ctx.levelBtnPromote.disabled, false);
   assert.equal(ctx.levelBtnUp.disabled, true);
   assert.equal(ctx.levelBtnDown.disabled, false);
+  assert.match(ctx.levelBtnUp.tooltip, /已有 h1/);
 });
 
 test("D-07: writeMarkdown 编辑器路径保留多选/区间选区并映射偏移", async () => {
@@ -371,4 +374,150 @@ test("D-07: writeMarkdown 编辑器路径保留多选/区间选区并映射偏�
   assert.equal(selections.length, 2);
   assert.deepEqual(selections[0], { anchor: { line: 1, ch: 0 }, head: { line: 1, ch: 2 } });
   assert.deepEqual(selections[1], { anchor: { line: 0, ch: 2 }, head: { line: 0, ch: 3 } });
+});
+
+test("C5/P2-3: 无编辑器分支在 vault.process 回调内基于最新 data 重算标题操作", async () => {
+  let store = "## 一\n";
+  const file = { extension: "md", path: "no-editor.md" };
+  const ctx = {
+    file,
+    app: {
+      workspace: { getActiveFile: () => file },
+      vault: { process: async (_f, cb) => { store = cb(store); } }
+    },
+    plugin: { paletteState: { headingLevel: { enabled: true } } },
+    levelBusy: false,
+    lastSourceText: null,
+    readSource: async () => {
+      const initial = store;
+      store = "### 二\n";
+      return initial;
+    },
+    findEditorView: () => null,
+    renderPreview: async () => {},
+    renderSettings: () => {}
+  };
+  ctx.writeMarkdown = cf.PreviewView.prototype.writeMarkdown;
+  await cf.PreviewView.prototype.applyLevelOp.call(ctx, { kind: "shift", delta: 1 });
+  assert.equal(store, "#### 二\n");
+  assert.equal(ctx.lastSourceText, "#### 二\n");
+  assert.equal(ctx.levelBusy, false);
+});
+
+test("C5/P2-3: 回调内重算遇到越界时不覆盖并发修改", async () => {
+  let store = "## 一\n";
+  const file = { extension: "md", path: "no-editor2.md" };
+  const ctx = {
+    file,
+    app: {
+      workspace: { getActiveFile: () => file },
+      vault: { process: async (_f, cb) => { store = cb(store); } }
+    },
+    plugin: { paletteState: { headingLevel: { enabled: true } } },
+    levelBusy: false,
+    lastSourceText: null,
+    readSource: async () => {
+      const initial = store;
+      store = "# 一\n";
+      return initial;
+    },
+    findEditorView: () => null,
+    renderPreview: async () => {},
+    renderSettings: () => {}
+  };
+  ctx.writeMarkdown = cf.PreviewView.prototype.writeMarkdown;
+  await cf.PreviewView.prototype.applyLevelOp.call(ctx, { kind: "shift", delta: -1 });
+  assert.equal(store, "# 一\n");
+  assert.equal(ctx.lastSourceText, null);
+  assert.equal(ctx.levelBusy, false);
+});
+
+test("C9/P2-6: 上色与定级共用 scanProtectedLines：HTML/注释/公式/表格逐字节不动", () => {
+  const source = [
+    "---",
+    "title: t",
+    "---",
+    "",
+    "<div>",
+    "<!-- comment -->",
+    "",
+    "%%",
+    "隐藏 123",
+    "%%",
+    "",
+    "$$\nx^2\n$$",
+    "",
+    "| a | 1 |",
+    "",
+    "正文 123。",
+    ""
+  ].join("\n");
+  const out = cf.applyPaletteToMarkdown(source, light);
+  for (const piece of ["---\ntitle: t\n---", "<div>", "<!-- comment -->", "%%\n隐藏 123\n%%", "$$\nx^2\n$$", "| a | 1 |"]) {
+    assert.ok(out.markdown.includes(piece), piece);
+  }
+  assert.match(out.markdown, /正文/);
+});
+
+test("D-04/V20j: editor.transaction 抛错路径给提示、无副作用并释放锁可重试", async () => {
+  let current = "## 一\n";
+  let attempts = 0;
+  let setCursorCalls = 0;
+  let setSelectionsCalls = 0;
+  let fail = true;
+  const editor = {
+    getValue: () => current,
+    lastLine: () => current.split("\n").length - 1,
+    getLine: (n) => current.split("\n")[n],
+    getCursor: () => ({ line: 0, ch: 0 }),
+    listSelections: () => [{ anchor: { line: 0, ch: 0 }, head: { line: 0, ch: 0 } }],
+    posToOffset: (pos) => pos.ch,
+    offsetToPos: (off) => ({ line: 0, ch: off }),
+    transaction: (tx) => {
+      attempts += 1;
+      if (fail) throw new Error("editor destroyed");
+      current = tx.changes[0].text;
+    },
+    setCursor: () => { setCursorCalls += 1; },
+    setSelections: () => { setSelectionsCalls += 1; }
+  };
+  const file = { extension: "md", path: "v20j.md" };
+  const notices = obsidianStub.Notice.instances;
+  const before = notices.length;
+  const ctx = {
+    file,
+    app: {
+      workspace: { getActiveFile: () => file },
+      vault: { process: async () => { throw new Error("不应走 vault.process"); } }
+    },
+    plugin: { paletteState: { headingLevel: { enabled: true } } },
+    levelBusy: false,
+    lastSourceText: null,
+    readSource: async () => current,
+    findEditorView: () => ({ editor }),
+    renderPreview: async () => {},
+    renderSettings: () => {}
+  };
+  ctx.writeMarkdown = cf.PreviewView.prototype.writeMarkdown;
+  const oldError = console.error;
+  console.error = () => {};
+  try {
+    await cf.PreviewView.prototype.applyLevelOp.call(ctx, { kind: "shift", delta: -1 });
+  } finally {
+    console.error = oldError;
+  }
+  assert.equal(attempts, 1);
+  assert.equal(current, "## 一\n");
+  assert.equal(ctx.lastSourceText, null);
+  assert.equal(ctx.levelBusy, false);
+  assert.equal(setCursorCalls, 0);
+  assert.equal(setSelectionsCalls, 0);
+  assert.ok(notices.slice(before).some((n) => String(n.message).includes("写入失败，原文未改")));
+
+  fail = false;
+  await cf.PreviewView.prototype.applyLevelOp.call(ctx, { kind: "shift", delta: -1 });
+  assert.equal(attempts, 2);
+  assert.equal(current, "# 一\n");
+  assert.equal(ctx.lastSourceText, "# 一\n");
+  assert.equal(ctx.levelBusy, false);
 });

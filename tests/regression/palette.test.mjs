@@ -600,3 +600,103 @@ test("D-04/M11: 编辑器通道写前检测只读文件，不改缓冲区、不�
   assert.equal(ctx.lastSourceText, "# 一\n");
   assert.equal(ctx.levelBusy, false);
 });
+
+test("D-04/V20i: vault.process 写失败后徽标与 lastSourceText 不变、不弹成功提示并可重试", async () => {
+  let store = "## 一\n";
+  let fail = true;
+  let processCalls = 0;
+  let renders = 0;
+  let settings = 0;
+  const file = { extension: "md", path: "v20i-badge.md" };
+  const notices = obsidianStub.Notice.instances;
+  const before = notices.length;
+  const ctx = {
+    file,
+    app: {
+      workspace: { getActiveFile: () => file },
+      vault: {
+        process: async (_f, cb) => {
+          processCalls += 1;
+          if (fail) throw new Error("disk full");
+          store = cb(store);
+        }
+      }
+    },
+    plugin: { paletteState: { headingLevel: { enabled: true } } },
+    levelBusy: false,
+    lastSourceText: "## 一\n",
+    readSource: async () => store,
+    findEditorView: () => null,
+    renderPreview: async () => { renders += 1; },
+    renderSettings: () => { settings += 1; }
+  };
+  ctx.writeMarkdown = cf.PreviewView.prototype.writeMarkdown;
+  const oldError = console.error;
+  console.error = () => {};
+  try {
+    await cf.PreviewView.prototype.applyLevelOp.call(ctx, { kind: "shift", delta: -1 });
+  } finally {
+    console.error = oldError;
+  }
+  assert.equal(processCalls, 1);
+  assert.equal(store, "## 一\n");
+  assert.equal(ctx.lastSourceText, "## 一\n", "失败后徽标基准必须保持原值");
+  assert.equal(ctx.levelBusy, false);
+  assert.equal(renders, 0);
+  assert.equal(settings, 0);
+  const failedNotices = notices.slice(before).map((n) => String(n.message));
+  assert.ok(failedNotices.some((m) => m.includes("写入失败，原文未改")));
+  assert.equal(failedNotices.some((m) => m.includes("已调整")), false);
+
+  fail = false;
+  await cf.PreviewView.prototype.applyLevelOp.call(ctx, { kind: "shift", delta: -1 });
+  assert.equal(processCalls, 2);
+  assert.equal(store, "# 一\n");
+  assert.equal(ctx.lastSourceText, "# 一\n");
+  assert.equal(ctx.levelBusy, false);
+  assert.equal(renders, 1);
+  assert.equal(settings, 1);
+});
+
+test("P2-10/D-04: 慢速 vault.read 未返回时连点只读取一次并保持锁", async () => {
+  let resolveRead;
+  let readCalls = 0;
+  const writes = [];
+  const pending = new Promise((resolve) => { resolveRead = resolve; });
+  const file = { extension: "md", path: "slow-read.md" };
+  const ctx = {
+    file,
+    app: {
+      workspace: { getActiveFile: () => file },
+      vault: {
+        read: () => {
+          readCalls += 1;
+          return pending;
+        },
+        process: async () => { throw new Error("不应走 vault.process"); }
+      }
+    },
+    plugin: { paletteState: { headingLevel: { enabled: true } } },
+    levelBusy: false,
+    lastSourceText: null,
+    findEditorView: () => null,
+    renderPreview: async () => {},
+    renderSettings: () => {},
+    writeMarkdown: async (_f, markdown) => {
+      writes.push(markdown);
+      return { applied: true, markdown };
+    }
+  };
+  ctx.readSource = cf.PreviewView.prototype.readSource;
+  const op = { kind: "shift", delta: -1 };
+  const first = cf.PreviewView.prototype.applyLevelOp.call(ctx, op);
+  const second = cf.PreviewView.prototype.applyLevelOp.call(ctx, op);
+  assert.equal(ctx.levelBusy, true);
+  assert.equal(readCalls, 1, "第二次点击必须在锁上被丢弃，不得进入慢速读取");
+  resolveRead("## 一\n");
+  await Promise.all([first, second]);
+  assert.equal(readCalls, 1);
+  assert.deepEqual(writes, ["# 一\n"]);
+  assert.equal(ctx.lastSourceText, "# 一\n");
+  assert.equal(ctx.levelBusy, false);
+});

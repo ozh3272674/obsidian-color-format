@@ -69,15 +69,16 @@ export const INTERNAL_SYMBOLS = [
   "ReviewModal", "PreviewView", "ColorFormatPlugin", "FormatSettingTab", "StatusProgress", "FloatingBehavior", "PaletteStore", "ReportModal",
 ];
 
-/** 加载 main.js，返回 { ...内部符号 }。每次调用重新编译，互不干扰。 */
-export function loadMain(symbols = INTERNAL_SYMBOLS) {
-  const filename = path.join(root, "main.js");
+/** 加载 esbuild 生成的测试导出包（由 npm run build / pretest 产出）。 */
+export function loadMain() {
+  const filename = path.join(root, ".build", "test-exports.cjs");
+  if (!fs.existsSync(filename)) {
+    throw new Error("缺少 .build/test-exports.cjs，请先运行 npm run build（或直接 npm test）");
+  }
   const src = fs.readFileSync(filename, "utf8");
-  const list = symbols.join(",");
-  const wrapped = `${src}\n;module.exports.__cf = { ${list} };\n`;
   const mod = new Module(filename);
   mod.filename = filename;
   mod.paths = Module._nodeModulePaths(root);
-  mod._compile(wrapped, filename);
-  return mod.exports.__cf;
+  mod._compile(src, filename);
+  return mod.exports;
 }

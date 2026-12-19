@@ -1,18 +1,22 @@
 {
   "name": "color-format",
   "version": "0.2.0",
-  "description": "AI 一键美化（color-format）· Obsidian 插件 · 重建仓库（阶段一：产物还原）",
+  "description": "AI 一键美化（color-format）· Obsidian 插件 · 重建仓库（阶段二：真 ES 模块 + 严格类型检查）",
   "main": "main.js",
   "private": true,
   "scripts": {
-    "build": "node tools/assemble.mjs && node tools/build.mjs",
-    "extract": "node tools/extract.mjs",
-    "verify": "node tools/verify.mjs",
-    "test": "node --test tests/smoke.test.mjs tests/behavior.test.mjs tests/regression/core.test.mjs tests/regression/cleanup-config.test.mjs tests/regression/palette.test.mjs tests/regression/pipeline.test.mjs",
+    "build": "node tools/build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "pretest": "node tools/build.mjs",
+    "test": "node --test tests/smoke.test.mjs tests/behavior.test.mjs tests/regression/core.test.mjs tests/regression/cleanup-config.test.mjs tests/regression/coverage.test.mjs tests/regression/palette.test.mjs tests/regression/pipeline.test.mjs",
     "docmap": "node tools/docmap.mjs"
   },
   "engines": {
     "node": ">=20"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "obsidian": "^1.16.0",
+    "typescript": "^6.0.3"
+  }
 }

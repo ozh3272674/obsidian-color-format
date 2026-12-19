@@ -7,39 +7,20 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import Module from "node:module";
-import path from "node:path";
-import fs from "node:fs";
-import { fileURLToPath } from "node:url";
+import { loadMain, obsidianStub as stub } from "./_harness.mjs";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(here, "..");
-
-const stub = await import("./stubs/obsidian.mjs");
-const cmStub = await import("./stubs/codemirror.mjs");
-const originalLoad = Module._load;
-Module._load = function (request, parent, isMain) {
-  if (request === "obsidian") return stub;
-  if (request.startsWith("@codemirror/")) return cmStub;
-  return originalLoad.call(this, request, parent, isMain);
-};
-
-globalThis.document ??= { createElement: () => stub.elementStub(), body: stub.elementStub() };
-globalThis.window ??= { setTimeout, clearTimeout };
-
-function loadBundleWithTestExports() {
-  const filename = path.join(root, "main.js");
-  const source = `${fs.readFileSync(filename, "utf8")}
-;module.exports.__cfTest = { looksLikeHeading, annotateHeadingLines, PreviewView, slice, applyTextChanges, validateStructure, normalizeHardBreakParagraphs, postProcess, headingSpaceInsertions };
-`;
-  const mod = new Module(filename);
-  mod.filename = filename;
-  mod.paths = Module._nodeModulePaths(root);
-  mod._compile(source, filename);
-  return mod.exports.__cfTest;
-}
-
-const { looksLikeHeading, annotateHeadingLines, PreviewView, slice, applyTextChanges, validateStructure, normalizeHardBreakParagraphs, postProcess, headingSpaceInsertions } = loadBundleWithTestExports();
+const cf = loadMain();
+const {
+  looksLikeHeading,
+  annotateHeadingLines,
+  PreviewView,
+  slice,
+  applyTextChanges,
+  validateStructure,
+  normalizeHardBreakParagraphs,
+  postProcess,
+  headingSpaceInsertions,
+} = cf;
 
 function deferred() {
   let resolve;

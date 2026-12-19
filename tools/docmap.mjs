@@ -1,59 +1,64 @@
-// 由 src/parts/order.json 生成 docs/模块地图.md（分块 → 原模块路径 → 行数）
+// 生成 docs/模块地图.md：扫描阶段二 src/ 下的真实 ES 模块。
 import fs from "node:fs";
 import path from "node:path";
 
 const root = process.cwd();
-const order = JSON.parse(fs.readFileSync(path.join(root, "src/parts/order.json"), "utf8"));
+const srcRoot = path.join(root, "src");
 
-const byModule = new Map();
-for (const p of order) {
-  const list = byModule.get(p.module) ?? [];
-  list.push(p);
-  byModule.set(p.module, list);
+function listTs(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) listTs(full, out);
+    else if (entry.isFile() && entry.name.endsWith(".ts")) out.push(full);
+  }
+  return out;
 }
 
-const totalLines = order.reduce((n, p) => n + p.lines, 0);
-const rows = order
-  .map(
-    (p) =>
-      `| ${String(p.index).padStart(3, "0")} | \`${p.module}\` | ${p.lines} | ${p.startLine} | \`${p.file}\` |`,
-  )
-  .join("\n");
+const files = listTs(srcRoot).sort();
+const rows = [];
+for (const file of files) {
+  const rel = path.relative(root, file).replace(/\\/g, "/");
+  const text = fs.readFileSync(file, "utf8");
+  const lines = text.split(/\r?\n/).length - (text.endsWith("\n") ? 1 : 0);
+  const deps = [];
+  for (const m of text.matchAll(/from\s+"(\.[^"]+)"/g)) {
+    const target = path.posix.normalize(path.posix.join(path.posix.dirname(rel), m[1])) + ".ts";
+    if (!deps.includes(target)) deps.push(target);
+  }
+  let exportsCount = 0;
+  for (const m of text.matchAll(/export\s*\{([^}]+)\}/g)) {
+    exportsCount += m[1].split(",").map((s) => s.trim()).filter(Boolean).length;
+  }
+  if (/export\s+default\b/.test(text)) exportsCount += 1;
+  rows.push({ rel, lines, deps, exportsCount });
+}
 
-const dupes = [...byModule.entries()].filter(([, v]) => v.length > 1);
+const totalLines = rows.reduce((n, r) => n + r.lines, 0);
+const out = `# 模块地图（阶段二 · 真实 ES 模块）
 
-const md = `# 模块地图（从构建产物还原）
+> 自动生成，请勿手改。重新生成：\`npm run docmap\`
+> 当前源码为 \`src/\` 下 **${rows.length}** 个真实 ES 模块（共 ${totalLines} 行）；阶段一的 53 个产物分块已合并为这 49 个模块并补全 \`import\` / \`export\`。
 
-> 自动生成，请勿手改。重新生成：\`node tools/docmap.mjs\`
-> 来源：部署产物 \`main.js\`（325,022 B / 7,440 行，sha256 \`7b6eeeff9f53f147\`），esbuild 未压缩、保留 53 个 \`// src/<path>\` 标记。
+## 模块清单（按路径排序）
 
-- 分块总数：**${order.length}**
-- 去重后的模块数：**${byModule.size}**
-- 分块源码合计：**${totalLines}** 行
+| 模块 | 行数 | 内部依赖数 | 导出符号数 |
+|---|---:|---:|---:|
+${rows.map((r) => `| \`${r.rel}\` | ${r.lines} | ${r.deps.length} | ${r.exportsCount} |`).join("\n")}
 
-## 分块清单（按产物中的顺序）
+## 内部依赖
 
-| 序号 | 原模块路径 | 行数 | 产物起始行 | 源文件 |
-|---|---|---|---|---|
-${rows}
-
-## 被切成多块的模块
-
-${dupes.length === 0 ? "无" : dupes.map(([m, v]) => `- \`${m}\`：${v.map((x) => `${String(x.index).padStart(3, "0")}（${x.lines} 行）`).join(" + ")}`).join("\n")}
-
-这些是 esbuild 因循环依赖或初始化顺序把同一模块拆成多段（多为「导出表声明」+「实现体」两段）。阶段二把它们合并回单文件时必须保持段序，否则初始化顺序改变。
-
-## 按目录归类
-
-${[...new Set(order.map((p) => p.module.replace(/^src\//, "").split("/")[0]))]
-  .map((dir) => {
-    const list = order.filter((p) => p.module.replace(/^src\//, "").startsWith(dir + "/"));
-    const lines = list.reduce((n, p) => n + p.lines, 0);
-    return `- \`src/${dir}/\`：${list.length} 块 / ${lines} 行`;
-  })
+${rows
+  .filter((r) => r.deps.length > 0)
+  .map((r) => `- \`${r.rel}\` → ${r.deps.map((d) => `\`${d}\``).join("、")}`)
   .join("\n")}
-`;
 
-fs.mkdirSync(path.join(root, "docs"), { recursive: true });
-fs.writeFileSync(path.join(root, "docs", "模块地图.md"), md, "utf8");
-console.log(`docs/模块地图.md 已生成：${order.length} 块 / ${byModule.size} 模块 / ${totalLines} 行`);
+## 阶段一合并记录
+
+- \`src/main.ts\`：原 \`001-main.ts\`（CJS 导出脚手架）+ \`053-main.ts\`（实现体）→ 合并，删除 \`__export\` / \`__toCommonJS\` 与 \`module.exports\` 脚手架，改为 \`export default ColorFormatPlugin\`。
+- \`src/settings/tab.ts\`：原 \`006\`（\`import_obsidian\` 声明）+ \`018\` → 合并，重复的 \`require("obsidian")\` 改为唯一 \`import * as obsidian from "obsidian"\`。
+- \`src/ui/reviewModal.ts\`：原 \`041\`（\`import_obsidian5\` 声明）+ \`044\` → 合并。
+- \`src/palette/previewView.ts\`：原 \`049\`（\`import_obsidian6\` 声明）+ \`051\` → 合并。
+- 原 \`src/prelude.ts\` 的 CJS 工具函数不再需要，已删除。
+`;
+fs.writeFileSync(path.join(root, "docs", "模块地图.md"), out, "utf8");
+console.log(`docs/模块地图.md 已生成：${rows.length} 个模块 / ${totalLines} 行`);

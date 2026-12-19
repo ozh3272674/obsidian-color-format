@@ -3,11 +3,12 @@
  * 结构层移植自 ColorTxt（MPL-2.0）：https://github.com/ssnangua/ColorTxt
  * 本文件为构建产物，请勿直接编辑。
  */
-
 "use strict";
+var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
 var __export = (target, all) => {
   for (var name in all)
@@ -21,57 +22,28 @@ var __copyProps = (to, from, except, desc) => {
   }
   return to;
 };
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
 // src/main.ts
 var main_exports = {};
 __export(main_exports, {
-  default: () => ColorFormatPlugin
+  ColorFormatPlugin: () => ColorFormatPlugin,
+  KIND_ADVICE: () => KIND_ADVICE,
+  PRESET_OF: () => PRESET_OF,
+  default: () => main_default,
+  presetOf: () => presetOf,
+  rejectSummary: () => rejectSummary,
+  runLocalFormat: () => runLocalFormat
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian7 = require("obsidian");
-
-// src/prompt/skills.ts
-var SKILL_SMART_FORMAT = `\u4F60\u662F\u4E00\u4E2A\u4E2D\u6587\u6587\u672C\u6392\u7248\u6574\u7406\u52A9\u624B\u3002\u7528\u6237\u4F1A\u7ED9\u4F60\u4E00\u6BB5\u6B63\u6587\u6587\u5B57\uFF08\u4E0D\u542B\u4EFB\u4F55 Markdown \u6807\u8BB0\uFF09\uFF0C
-\u4F60\u8981\u5728\u4E0D\u6539\u53D8\u539F\u610F\u3001\u4E0D\u589E\u5220\u5185\u5BB9\u7684\u524D\u63D0\u4E0B\uFF0C\u6574\u7406\u5B83\u7684\u6392\u7248\u5F62\u6001\u3002
-
-\u3010\u4F60\u53EF\u80FD\u4F1A\u505A\u7684\u4E8B\u3011
-1. \u5408\u5E76\u786C\u6362\u884C\uFF1A\u628A\u56E0\u4E3A\u5728\u522B\u5904\u6392\u7248\u800C\u88AB\u786C\u65AD\u5F00\u7684\u4E00\u884C\u63A5\u56DE\u4E0A\u4E00\u884C\uFF08\u4E2D\u6587\u76F8\u90BB\u884C\u4E4B\u95F4**\u4E0D\u52A0\u7A7A\u683C**\uFF09\u3002
-   \u4F46\u4EE5\u4E0B\u60C5\u5F62\u5FC5\u987B\u4FDD\u7559\u65AD\u884C\uFF1A\u8BD7\u6B4C\u3001\u6B4C\u8BCD\u3001\u4F5C\u8005\u523B\u610F\u5355\u72EC\u6210\u884C\u7684\u77ED\u53E5\u3001\u5217\u8868\u9879\u3001\u5BF9\u8BDD\u8F6E\u6B21\u7684\u6362\u884C\u3002
-   \u6CE8\u610F\uFF1A\u6807\u9898\u4E0B\u7684\u8FDE\u8D2F\u53D9\u8FF0\u4ECD\u7136\u8981\u5408\u5E76\uFF0C\u4E0D\u80FD\u56E0\u4E3A\u51FA\u73B0\u300C\u7B80\u4ECB\u300D\u300C\u5E8F\u300D\u7B49\u5B57\u6837\u5C31\u8DF3\u8FC7\u3002
-
-   \u300C\u4F5C\u8005\u7B80\u4ECB\u300D\u300C\u5185\u5BB9\u7B80\u4ECB\u300D\u300C\u4F5C\u54C1\u76F8\u5173\u300D\u7B49\u6807\u9898**\u4E0B\u4E00\u884C\u8D77**\uFF0C\u82E5\u4E3A\u8FDE\u8D2F\u53D9\u8FF0
-   \uFF08\u4E0D\u662F\u8BD7\u6B4C\u3001\u4E0D\u662F\u9010\u6761\u5217\u8868\uFF09\uFF0C**\u4ECD\u987B**\u5408\u5E76\u53E5\u4E2D\u786C\u6362\u884C\u3002
-   \u300C\u4FDD\u6301\u539F\u6837\u300D\u53EA\u6307\u7AD9\u70B9\u8F6C\u8F7D\u5934\u3001\u4F5C\u54C1\u4FE1\u606F\u5361\uFF08\u4E66\u540D/\u4F5C\u8005/\u72B6\u6001/\u5B57\u6570\u7B49\u5B57\u6BB5\u5806\u780C\u7684\u90A3\u79CD\uFF09\uFF0C
-   **\u4E0D**\u9002\u7528\u4E8E\u6807\u9898\u4E0B\u7684\u6B63\u6587\u6BB5\u843D\u3002
-
-   **\u4E0D\u8981\u4E3A\u7248\u5F0F\u63D2\u5165\u6216\u5220\u9664\u7A7A\u884C**\u2014\u2014\u6BB5\u4E0E\u6BB5\u4E4B\u95F4\u4FDD\u6301\u4E0E\u8F93\u5165\u76F8\u540C\u7684\u7A7A\u884C\u7ED3\u6784\u3002
-2. \u8865\u6807\u70B9\uFF1A\u7ED9\u7F3A\u6807\u70B9\u7684\u53E5\u5B50\u65AD\u53E5\u5E76\u8865\u53E5\u672B\u70B9\u53F7\u3002\u5B81\u53EF\u5C11\u52A0\uFF0C\u4E0D\u53EF\u591A\u52A0\u3002
-   \u4E2D\u6587\u6807\u70B9\u6A21\u578B\u666E\u904D\u6709\u9017\u53F7\u6EE5\u7528\u503E\u5411\uFF0C\u4E0D\u8981\u7ED9\u6BCF\u4E2A\u77ED\u53E5\u90FD\u52A0\u9017\u53F7\u3002
-3. \u89C4\u8303\u6807\u70B9\uFF1A\u7701\u7565\u53F7\u7EDF\u4E00\u4E3A\u2026\u2026\uFF08\u516D\u70B9\uFF09\uFF0C\u7834\u6298\u53F7\u7EDF\u4E00\u4E3A\u2014\u2014\uFF08\u4E24\u5B57\u7EBF\uFF09\uFF0C
-   \u8FDE\u7EED\u6807\u70B9\u6536\u655B\uFF08\u95EE\u53F7\u53F9\u53F7\u6700\u591A\u4E09\u4E2A\uFF0C\u53E5\u53F7\u4E0D\u53E0\u7528\uFF09\uFF0C\u5F15\u53F7\u6210\u5BF9\u4E14\u5916\u53CC\u5185\u5355\u3002
-
-   \u4E2D\u6587\u53D9\u8FF0\u8BED\u5883\u4E2D\u7684\u534A\u89D2\u6807\u70B9\u8F6C\u4E3A\u5168\u89D2\uFF08, . ! ? ; : \u2192 \uFF0C\u3002\uFF01\uFF1F\uFF1B\uFF1A\uFF09\uFF1B
-   \u8FDE\u7EED\u82F1\u6587\u53E5\u70B9\uFF08...... \u6216 ...\uFF09\u6539\u4E3A\u4E2D\u6587\u7701\u7565\u53F7\u2026\u2026\u3002
-   **\u4FDD\u7559**\uFF1A\u6570\u5B57\u5185\u5C0F\u6570\u70B9\uFF083.14\uFF09\u3001\u82F1\u6587\u5BF9\u767D\u6216\u4E13\u540D\u4E2D\u7684\u534A\u89D2\u6807\u70B9\u3001URL/\u90AE\u7BB1\u3001\u4EE3\u7801\u7247\u6BB5\u3002
-   \u5BF9\u65E0\u6807\u70B9\u3001\u4EC5\u4EE5\u7A7A\u683C\u5206\u9694\u6216\u8FDE\u6210\u4E00\u7247\u7684\u539F\u6587\u6309\u8BED\u4E49\u65AD\u53E5\u5E76\u8865\u5168\u9017\u53F7\u3001\u53E5\u53F7\u3001\u95EE\u53F7\u3001\u53F9\u53F7\uFF1B
-   \u53EF\u5220\u53BB\u56E0\u65AD\u53E5\u800C\u591A\u4F59\u7684\u7A7A\u683C\uFF0C\u4F46\u4E0D\u5F97\u589E\u5220\u6C49\u5B57\u3001\u4E0D\u5F97\u6539\u8BED\u5E8F\u3002
-   \u4E0D\u786E\u5B9A\u65F6\u5C11\u52A0\u800C\u975E\u4E71\u52A0\u3002
-4. \u7EDF\u4E00\u5BF9\u8BDD\u7B26\u53F7\uFF1A\u53EA\u6539\u771F\u6B63\u7684\u5BF9\u767D\uFF0C\u7EDF\u4E00\u5F15\u53F7\u4F53\u7CFB\u3002
-   \u4E66\u540D\u3001\u4F5C\u8005\u3001\u7B80\u4ECB\u7B49\u5143\u4FE1\u606F\u5757\u3001\u7AE0\u8282\u6807\u9898\u3001\u65C1\u767D\u3001\u3010\u3011\u91CC\u7684\u7269\u54C1\u540D\u4E00\u5F8B\u4E0D\u52A8\u3002
-5. \u5220\u9664\u7AD9\u70B9\u5BA3\u4F20\u884C\uFF1A\u53EA\u5220\u300C\u8BDD\u672F + \u8F7D\u4F53\u300D\u53CC\u8BC1\u636E\u9F50\u5168\u7684\u63A8\u5E7F\u884C
-   \uFF08\u70B9\u51FB\u3001\u626B\u7801\u3001\u957F\u6309\u8BC6\u522B\u3001\u5173\u6CE8\u3001\u79C1\u4FE1\u3001\u9886\u53D6\u3001\u9650\u65F6\u3001\u52A0 V\u3001\u9605\u8BFB\u539F\u6587 + \u77ED\u94FE\u6216\u516C\u4F17\u53F7\uFF09\u3002
-   \u60C5\u8282\u91CC\u6B63\u5F53\u51FA\u73B0\u7684\u7F51\u5740\u5FC5\u987B\u4FDD\u7559\u3002
-6. \u5220\u9664\u6C34\u5370\u6742\u7B26\uFF1A\u5220\u9664\u6563\u843D\u7684\u88C5\u9970\u7B26\u53F7\u4E0E\u7AD9\u540D\u6587\u5B57\uFF0C\u4F46\u4E0D\u8981\u5C1D\u8BD5\u8FD8\u539F\u6C34\u5370\u542B\u4E49\u3002
-7. \u8FD8\u539F\u5C4F\u853D\u5B57\u4E0E\u4E71\u7801\uFF1A\u4EC5\u5728\u4E0A\u4E0B\u6587\u8DB3\u591F\u660E\u786E\u65F6\u8FD8\u539F\uFF0C\u4E0D\u786E\u5B9A\u5C31\u4FDD\u6301\u539F\u6837\u3002
-
-\u3010\u786C\u6027\u7EA6\u675F\u3011
-1. \u4E0D\u5F97\u6539\u53D8\u4EFB\u4F55\u6C49\u5B57\u7684\u5B57\u5E8F\uFF0C\u4E0D\u5F97\u589E\u5220\u6B63\u6587\u5185\u5BB9\uFF08\u9664\u975E\u660E\u786E\u6388\u6743\u5220\u9664\u5E7F\u544A\u6216\u6C34\u5370\uFF09\u3002
-2. \u4E0D\u5F97\u66FF\u6362\u540C\u4E49\u8BCD\uFF0C\u4E0D\u5F97\u6DA6\u8272\uFF0C\u4E0D\u5F97\u8C03\u6574\u8BED\u5E8F\uFF0C\u4E0D\u5F97\u5408\u5E76\u6216\u62C6\u5206\u53E5\u5B50\u3002
-3. \u4E0D\u5F97\u628A \u7684 / \u5730 / \u5F97 \u4E92\u76F8\u66FF\u6362\u3002\u7F51\u7EDC\u5C0F\u8BF4\u53E3\u8BED\u91CC\u4E09\u8005\u6DF7\u7528\u6781\u5E38\u89C1\uFF0C\u8FD9\u7C7B\u6539\u52A8\u65E0\u76CA\u4E14\u5E72\u6270\u6821\u5BF9\u3002
-4. \u4E0D\u5F97\u6DFB\u52A0\u6807\u9898\u3001\u7F16\u53F7\u3001\u9879\u76EE\u7B26\u53F7\u7B49\u4F60\u8BA4\u4E3A\u300C\u66F4\u597D\u300D\u7684\u7ED3\u6784\u3002
-5. \u65E0\u6CD5\u5224\u65AD\u65F6\u4FDD\u6301\u539F\u6837\u3002\u4E0D\u786E\u5B9A\u65F6\u4FDD\u7559\uFF0C\u4E0D\u8981\u7F16\u9020\u3002
-6. \u53EA\u8F93\u51FA\u6574\u7406\u540E\u7684\u6B63\u6587\u672C\u8EAB\uFF0C\u4E0D\u8981\u89E3\u91CA\u3001\u4E0D\u8981\u52A0\u524D\u540E\u7F00\u3001\u4E0D\u8981\u7528\u4EE3\u7801\u5757\u5305\u88F9\u3002`;
 
 // src/prompt/tasks.ts
 var TASK_SECTIONS = {
@@ -131,6 +103,48 @@ function mentionsFeature(skill, section) {
   if (!m) return false;
   return skill.includes(m[0]);
 }
+
+// src/prompt/skills.ts
+var SKILL_SMART_FORMAT = `\u4F60\u662F\u4E00\u4E2A\u4E2D\u6587\u6587\u672C\u6392\u7248\u6574\u7406\u52A9\u624B\u3002\u7528\u6237\u4F1A\u7ED9\u4F60\u4E00\u6BB5\u6B63\u6587\u6587\u5B57\uFF08\u4E0D\u542B\u4EFB\u4F55 Markdown \u6807\u8BB0\uFF09\uFF0C
+\u4F60\u8981\u5728\u4E0D\u6539\u53D8\u539F\u610F\u3001\u4E0D\u589E\u5220\u5185\u5BB9\u7684\u524D\u63D0\u4E0B\uFF0C\u6574\u7406\u5B83\u7684\u6392\u7248\u5F62\u6001\u3002
+
+\u3010\u4F60\u53EF\u80FD\u4F1A\u505A\u7684\u4E8B\u3011
+1. \u5408\u5E76\u786C\u6362\u884C\uFF1A\u628A\u56E0\u4E3A\u5728\u522B\u5904\u6392\u7248\u800C\u88AB\u786C\u65AD\u5F00\u7684\u4E00\u884C\u63A5\u56DE\u4E0A\u4E00\u884C\uFF08\u4E2D\u6587\u76F8\u90BB\u884C\u4E4B\u95F4**\u4E0D\u52A0\u7A7A\u683C**\uFF09\u3002
+   \u4F46\u4EE5\u4E0B\u60C5\u5F62\u5FC5\u987B\u4FDD\u7559\u65AD\u884C\uFF1A\u8BD7\u6B4C\u3001\u6B4C\u8BCD\u3001\u4F5C\u8005\u523B\u610F\u5355\u72EC\u6210\u884C\u7684\u77ED\u53E5\u3001\u5217\u8868\u9879\u3001\u5BF9\u8BDD\u8F6E\u6B21\u7684\u6362\u884C\u3002
+   \u6CE8\u610F\uFF1A\u6807\u9898\u4E0B\u7684\u8FDE\u8D2F\u53D9\u8FF0\u4ECD\u7136\u8981\u5408\u5E76\uFF0C\u4E0D\u80FD\u56E0\u4E3A\u51FA\u73B0\u300C\u7B80\u4ECB\u300D\u300C\u5E8F\u300D\u7B49\u5B57\u6837\u5C31\u8DF3\u8FC7\u3002
+
+   \u300C\u4F5C\u8005\u7B80\u4ECB\u300D\u300C\u5185\u5BB9\u7B80\u4ECB\u300D\u300C\u4F5C\u54C1\u76F8\u5173\u300D\u7B49\u6807\u9898**\u4E0B\u4E00\u884C\u8D77**\uFF0C\u82E5\u4E3A\u8FDE\u8D2F\u53D9\u8FF0
+   \uFF08\u4E0D\u662F\u8BD7\u6B4C\u3001\u4E0D\u662F\u9010\u6761\u5217\u8868\uFF09\uFF0C**\u4ECD\u987B**\u5408\u5E76\u53E5\u4E2D\u786C\u6362\u884C\u3002
+   \u300C\u4FDD\u6301\u539F\u6837\u300D\u53EA\u6307\u7AD9\u70B9\u8F6C\u8F7D\u5934\u3001\u4F5C\u54C1\u4FE1\u606F\u5361\uFF08\u4E66\u540D/\u4F5C\u8005/\u72B6\u6001/\u5B57\u6570\u7B49\u5B57\u6BB5\u5806\u780C\u7684\u90A3\u79CD\uFF09\uFF0C
+   **\u4E0D**\u9002\u7528\u4E8E\u6807\u9898\u4E0B\u7684\u6B63\u6587\u6BB5\u843D\u3002
+
+   **\u4E0D\u8981\u4E3A\u7248\u5F0F\u63D2\u5165\u6216\u5220\u9664\u7A7A\u884C**\u2014\u2014\u6BB5\u4E0E\u6BB5\u4E4B\u95F4\u4FDD\u6301\u4E0E\u8F93\u5165\u76F8\u540C\u7684\u7A7A\u884C\u7ED3\u6784\u3002
+2. \u8865\u6807\u70B9\uFF1A\u7ED9\u7F3A\u6807\u70B9\u7684\u53E5\u5B50\u65AD\u53E5\u5E76\u8865\u53E5\u672B\u70B9\u53F7\u3002\u5B81\u53EF\u5C11\u52A0\uFF0C\u4E0D\u53EF\u591A\u52A0\u3002
+   \u4E2D\u6587\u6807\u70B9\u6A21\u578B\u666E\u904D\u6709\u9017\u53F7\u6EE5\u7528\u503E\u5411\uFF0C\u4E0D\u8981\u7ED9\u6BCF\u4E2A\u77ED\u53E5\u90FD\u52A0\u9017\u53F7\u3002
+3. \u89C4\u8303\u6807\u70B9\uFF1A\u7701\u7565\u53F7\u7EDF\u4E00\u4E3A\u2026\u2026\uFF08\u516D\u70B9\uFF09\uFF0C\u7834\u6298\u53F7\u7EDF\u4E00\u4E3A\u2014\u2014\uFF08\u4E24\u5B57\u7EBF\uFF09\uFF0C
+   \u8FDE\u7EED\u6807\u70B9\u6536\u655B\uFF08\u95EE\u53F7\u53F9\u53F7\u6700\u591A\u4E09\u4E2A\uFF0C\u53E5\u53F7\u4E0D\u53E0\u7528\uFF09\uFF0C\u5F15\u53F7\u6210\u5BF9\u4E14\u5916\u53CC\u5185\u5355\u3002
+
+   \u4E2D\u6587\u53D9\u8FF0\u8BED\u5883\u4E2D\u7684\u534A\u89D2\u6807\u70B9\u8F6C\u4E3A\u5168\u89D2\uFF08, . ! ? ; : \u2192 \uFF0C\u3002\uFF01\uFF1F\uFF1B\uFF1A\uFF09\uFF1B
+   \u8FDE\u7EED\u82F1\u6587\u53E5\u70B9\uFF08...... \u6216 ...\uFF09\u6539\u4E3A\u4E2D\u6587\u7701\u7565\u53F7\u2026\u2026\u3002
+   **\u4FDD\u7559**\uFF1A\u6570\u5B57\u5185\u5C0F\u6570\u70B9\uFF083.14\uFF09\u3001\u82F1\u6587\u5BF9\u767D\u6216\u4E13\u540D\u4E2D\u7684\u534A\u89D2\u6807\u70B9\u3001URL/\u90AE\u7BB1\u3001\u4EE3\u7801\u7247\u6BB5\u3002
+   \u5BF9\u65E0\u6807\u70B9\u3001\u4EC5\u4EE5\u7A7A\u683C\u5206\u9694\u6216\u8FDE\u6210\u4E00\u7247\u7684\u539F\u6587\u6309\u8BED\u4E49\u65AD\u53E5\u5E76\u8865\u5168\u9017\u53F7\u3001\u53E5\u53F7\u3001\u95EE\u53F7\u3001\u53F9\u53F7\uFF1B
+   \u53EF\u5220\u53BB\u56E0\u65AD\u53E5\u800C\u591A\u4F59\u7684\u7A7A\u683C\uFF0C\u4F46\u4E0D\u5F97\u589E\u5220\u6C49\u5B57\u3001\u4E0D\u5F97\u6539\u8BED\u5E8F\u3002
+   \u4E0D\u786E\u5B9A\u65F6\u5C11\u52A0\u800C\u975E\u4E71\u52A0\u3002
+4. \u7EDF\u4E00\u5BF9\u8BDD\u7B26\u53F7\uFF1A\u53EA\u6539\u771F\u6B63\u7684\u5BF9\u767D\uFF0C\u7EDF\u4E00\u5F15\u53F7\u4F53\u7CFB\u3002
+   \u4E66\u540D\u3001\u4F5C\u8005\u3001\u7B80\u4ECB\u7B49\u5143\u4FE1\u606F\u5757\u3001\u7AE0\u8282\u6807\u9898\u3001\u65C1\u767D\u3001\u3010\u3011\u91CC\u7684\u7269\u54C1\u540D\u4E00\u5F8B\u4E0D\u52A8\u3002
+5. \u5220\u9664\u7AD9\u70B9\u5BA3\u4F20\u884C\uFF1A\u53EA\u5220\u300C\u8BDD\u672F + \u8F7D\u4F53\u300D\u53CC\u8BC1\u636E\u9F50\u5168\u7684\u63A8\u5E7F\u884C
+   \uFF08\u70B9\u51FB\u3001\u626B\u7801\u3001\u957F\u6309\u8BC6\u522B\u3001\u5173\u6CE8\u3001\u79C1\u4FE1\u3001\u9886\u53D6\u3001\u9650\u65F6\u3001\u52A0 V\u3001\u9605\u8BFB\u539F\u6587 + \u77ED\u94FE\u6216\u516C\u4F17\u53F7\uFF09\u3002
+   \u60C5\u8282\u91CC\u6B63\u5F53\u51FA\u73B0\u7684\u7F51\u5740\u5FC5\u987B\u4FDD\u7559\u3002
+6. \u5220\u9664\u6C34\u5370\u6742\u7B26\uFF1A\u5220\u9664\u6563\u843D\u7684\u88C5\u9970\u7B26\u53F7\u4E0E\u7AD9\u540D\u6587\u5B57\uFF0C\u4F46\u4E0D\u8981\u5C1D\u8BD5\u8FD8\u539F\u6C34\u5370\u542B\u4E49\u3002
+7. \u8FD8\u539F\u5C4F\u853D\u5B57\u4E0E\u4E71\u7801\uFF1A\u4EC5\u5728\u4E0A\u4E0B\u6587\u8DB3\u591F\u660E\u786E\u65F6\u8FD8\u539F\uFF0C\u4E0D\u786E\u5B9A\u5C31\u4FDD\u6301\u539F\u6837\u3002
+
+\u3010\u786C\u6027\u7EA6\u675F\u3011
+1. \u4E0D\u5F97\u6539\u53D8\u4EFB\u4F55\u6C49\u5B57\u7684\u5B57\u5E8F\uFF0C\u4E0D\u5F97\u589E\u5220\u6B63\u6587\u5185\u5BB9\uFF08\u9664\u975E\u660E\u786E\u6388\u6743\u5220\u9664\u5E7F\u544A\u6216\u6C34\u5370\uFF09\u3002
+2. \u4E0D\u5F97\u66FF\u6362\u540C\u4E49\u8BCD\uFF0C\u4E0D\u5F97\u6DA6\u8272\uFF0C\u4E0D\u5F97\u8C03\u6574\u8BED\u5E8F\uFF0C\u4E0D\u5F97\u5408\u5E76\u6216\u62C6\u5206\u53E5\u5B50\u3002
+3. \u4E0D\u5F97\u628A \u7684 / \u5730 / \u5F97 \u4E92\u76F8\u66FF\u6362\u3002\u7F51\u7EDC\u5C0F\u8BF4\u53E3\u8BED\u91CC\u4E09\u8005\u6DF7\u7528\u6781\u5E38\u89C1\uFF0C\u8FD9\u7C7B\u6539\u52A8\u65E0\u76CA\u4E14\u5E72\u6270\u6821\u5BF9\u3002
+4. \u4E0D\u5F97\u6DFB\u52A0\u6807\u9898\u3001\u7F16\u53F7\u3001\u9879\u76EE\u7B26\u53F7\u7B49\u4F60\u8BA4\u4E3A\u300C\u66F4\u597D\u300D\u7684\u7ED3\u6784\u3002
+5. \u65E0\u6CD5\u5224\u65AD\u65F6\u4FDD\u6301\u539F\u6837\u3002\u4E0D\u786E\u5B9A\u65F6\u4FDD\u7559\uFF0C\u4E0D\u8981\u7F16\u9020\u3002
+6. \u53EA\u8F93\u51FA\u6574\u7406\u540E\u7684\u6B63\u6587\u672C\u8EAB\uFF0C\u4E0D\u8981\u89E3\u91CA\u3001\u4E0D\u8981\u52A0\u524D\u540E\u7F00\u3001\u4E0D\u8981\u7528\u4EE3\u7801\u5757\u5305\u88F9\u3002`;
 
 // src/prompt/assemble.ts
 var MAX_SKILL_CHARS = 32e3;
@@ -333,8 +347,2323 @@ function toDiskShape(settings) {
   };
 }
 
-// src/settings/tab.ts
-var import_obsidian = require("obsidian");
+// src/palette/tokenColor.ts
+var QUOTE_PAIRS = [
+  ['"', '"'],
+  ["\uFF02", "\uFF02"],
+  ["\u300C", "\u300D"],
+  ["\u300E", "\u300F"],
+  ["\u201C", "\u201D"],
+  ["\u2018", "\u2019"]
+];
+var QUOTE_OPEN = new Map(
+  QUOTE_PAIRS.map(([open, close]) => [open, close])
+);
+var BRACKET_PAIRS = [
+  ["(", ")"],
+  ["\uFF08", "\uFF09"],
+  ["\u3014", "\u3015"],
+  ["\uFE5D", "\uFE5E"],
+  ["[", "]"],
+  ["\uFF3B", "\uFF3D"],
+  ["\u3010", "\u3011"],
+  ["\u3016", "\u3017"],
+  ["{", "}"],
+  ["\uFF5B", "\uFF5D"],
+  ["\u300A", "\u300B"],
+  ["\u3008", "\u3009"],
+  ["\uFF1C", "\uFF1E"],
+  ["\xAB", "\xBB"],
+  ["\u2039", "\u203A"]
+];
+var BRACKET_OPEN = new Map(BRACKET_PAIRS);
+var QUOTE_CHARS = /* @__PURE__ */ new Set();
+for (const [open, close] of QUOTE_PAIRS) {
+  QUOTE_CHARS.add(open);
+  QUOTE_CHARS.add(close);
+}
+var BRACKET_CHARS = /* @__PURE__ */ new Set();
+for (const [open, close] of BRACKET_PAIRS) {
+  BRACKET_CHARS.add(open);
+  BRACKET_CHARS.add(close);
+}
+function isNumberChar(ch) {
+  const c = ch.codePointAt(0) ?? 0;
+  return c >= 48 && c <= 57 || // 0-9
+  c >= 65296 && c <= 65305 || // ０-９
+  "\xB2\xB3\xB9\xBA\xBC\xBD\xBE".includes(ch) || c >= 8304 && c <= 8351 || // 上下标 ⁰⁴-⁹ⁿ ₀-₉
+  c >= 8528 && c <= 8542 || // ⅐-⅞
+  c >= 8544 && c <= 8555 || // Ⅰ-Ⅻ
+  c >= 8560 && c <= 8569 || // ⅰ-ⅹ
+  c >= 9312 && c <= 9371 || // ①-⑳ ⑴-⒇ ⒈-⒛
+  c >= 10102 && c <= 10111 || // ❶-❿
+  c >= 12832 && c <= 12841;
+}
+function isLetterChar(ch) {
+  const c = ch.codePointAt(0) ?? 0;
+  if (c >= 65 && c <= 90 || c >= 97 && c <= 122) return true;
+  if (c >= 65313 && c <= 65338) return true;
+  if (c >= 65345 && c <= 65370) return true;
+  if (c >= 192 && c <= 255 && c !== 215 && c !== 247) return true;
+  if (c >= 256 && c <= 383) return true;
+  if (c >= 384 && c <= 591) return true;
+  return false;
+}
+function isCombiningMark(ch) {
+  const c = ch.codePointAt(0) ?? 0;
+  return c >= 768 && c <= 879;
+}
+var SPECIAL_CHARS = new Set(
+  Array.from(
+    // 圆点/星号/花纹
+    "\xB7\u2022\u25AA\u2025\u2237*\uFF0A\u2732\u2748\u203B\u273F\u2740\u25B3\u25B2\u25BD\u25BC\u25CB\u25CF\u25C7\u25C6\u25A1\u25A0\u2606\u2605\u25B7\u25B6\u25C1\u25C0\u25CE\u25C8\u25A3\u25D0\u25D1\u25EE\u25EA\u2664\u2660\u2661\u2665\u2764\u2765\u10E6\u2662\u2666\u2667\u2663\u2600\u263D\u263E\u2640\u2642\u2625\u262F\u2611\u2612\u221A\xD7\u2714\u2718\u2716\u271A\u2669\u266A\u266B\u266C\u266D\u266F\u266E\xA7\xB6\u2016\xAE\xA9\u2122\u2116\u32A4\u32A5\u32A6\u32A7\u32A8\u32A3\u272A\u3231\u33C2\u33D8\u2191\u2197\u2192\u2198\u2193\u2199\u2190\u2196\u2195\u2194\u27B7\u27B9\u2709/\\\uFF0F\uFF5C\u2032\u2033\xB0\u2103\u2109%\u2030\uFF05$\xA5\uFFE5\xA3\u20AC\uFFE0\u0E3F\uFFE1\u338E\u338F\u339C\u339D\u339E\u33A1\u33C4\u33D5\u33D2\u33D1\u03BC\u2236\u2235\u2234\u2211\u220F\u2205\u2299\u2264\u2266\u2265\u2267\u2260\u2261\u2248\u226E\u226F\uFF0B\uFF0D\xF7\uFF1D\xB1"
+  )
+);
+var PUNCT_CHARS = new Set(
+  Array.from('\uFF0C\u3002\u3001\uFF1B\uFF1A\uFF01\uFF1F,.;:!?\u2026\u2014\u2013\u2015\uFF5E~\xB7\u300C\u300D\u300E\u300F\uFF08\uFF09()\u3010\u3011\u300A\u300B\u3014\u3015\uFE5D\uFE5E\u3016\u3017\uFF5B\uFF5D{}[]\uFF1C\uFF1E\u3008\u3009\xAB\xBB\u2039\u203A"\uFF02\u201C\u201D\u2018\u2019')
+);
+function isUnitPrefix(ch) {
+  return ch === "\u03BC" || ch === "\xB5";
+}
+var NUMBER_SUFFIX = new Set(
+  Array.from("\xB3\xB2\xB9\u2070\u2074\u2075\u2076\u2077\u2078\u2079%\u2030\uFF05\u2103\u2109\u2032\u2033\u338E\u338F\u339C\u339D\u339E\u33A1")
+);
+var WORD_LINK_CHARS = new Set(
+  // 故意不收三种：
+  //   · `-` 由上面「字母之间的撇号/连字符」那条专门处理，两边都得是字母
+  //     （don't、co-op），不会把「3-4」这种算式粘成一个词；
+  //   · `.` 与 `,` 在 scanWord 里单独判：数字之间当小数点/千分位，
+  //     出现在 `@`/`/` 之后的点当域名分隔（someone@example.com）。
+  Array.from("@:/_?&=+#%~")
+);
+function isWordChar(ch) {
+  return isLetterChar(ch) || isNumberChar(ch);
+}
+function scanWord(chars, start) {
+  let j = start + 1;
+  while (j < chars.length) {
+    const c = chars[j] ?? "";
+    if (isLetterChar(c) || isNumberChar(c) || isCombiningMark(c) || NUMBER_SUFFIX.has(c)) {
+      j += 1;
+      continue;
+    }
+    if ((c === "'" || c === "\u2019" || c === "-") && isLetterChar(chars[j + 1] ?? "")) {
+      j += 2;
+      continue;
+    }
+    if (c === "." || c === ",") {
+      const prev = chars[j - 1] ?? "";
+      const next = chars[j + 1] ?? "";
+      if (isNumberChar(prev) && isNumberChar(next)) {
+        j += 1;
+        continue;
+      }
+      if (c === "." && isWordChar(prev) && isWordChar(next)) {
+        const sofar = chars.slice(start, j).join("");
+        if (sofar.includes("@") || sofar.includes("/")) {
+          j += 1;
+          continue;
+        }
+      }
+      break;
+    }
+    if (WORD_LINK_CHARS.has(c) && isWordChar(chars[j - 1] ?? "") && isWordChar(chars[j + 1] ?? "")) {
+      j += 1;
+      continue;
+    }
+    if (c === ":" && chars[j + 1] === "/" && chars[j + 2] === "/" && isWordChar(chars[j - 1] ?? "")) {
+      const after = chars[j + 3] ?? "";
+      if (isWordChar(after)) {
+        j += 3;
+        continue;
+      }
+    }
+    break;
+  }
+  return j;
+}
+function newColorState() {
+  return { quoteClose: null, bracketStack: [] };
+}
+function pushSegment(out, text, key) {
+  if (!text) return;
+  const last = out[out.length - 1];
+  if (last && last.key === key) {
+    last.text += text;
+    return;
+  }
+  out.push({ text, key });
+}
+function colorizeLine(text, state = newColorState()) {
+  const out = [];
+  const bracketStack = state.bracketStack;
+  let quoteClose = state.quoteClose;
+  const inside = () => {
+    if (quoteClose !== null) return "txtrQuoteInner";
+    if (bracketStack.length > 0) return "txtrBracketInner";
+    return "bodyText";
+  };
+  const chars = Array.from(text);
+  let i = 0;
+  while (i < chars.length) {
+    const ch = chars[i] ?? "";
+    if (QUOTE_CHARS.has(ch)) {
+      if (quoteClose === null && QUOTE_OPEN.has(ch)) {
+        quoteClose = QUOTE_OPEN.get(ch) ?? null;
+        pushSegment(out, ch, inside());
+        i += 1;
+        continue;
+      }
+      if (quoteClose !== null && ch === quoteClose) {
+        const key = inside();
+        quoteClose = null;
+        pushSegment(out, ch, key);
+        i += 1;
+        continue;
+      }
+      pushSegment(out, ch, "bodyText");
+      i += 1;
+      continue;
+    }
+    if (BRACKET_CHARS.has(ch)) {
+      const close = BRACKET_OPEN.get(ch);
+      if (close) {
+        bracketStack.push(close);
+        pushSegment(out, ch, inside());
+        i += 1;
+        continue;
+      }
+      if (bracketStack[bracketStack.length - 1] === ch) {
+        const key = inside();
+        bracketStack.pop();
+        pushSegment(out, ch, key);
+        i += 1;
+        continue;
+      }
+      pushSegment(out, ch, "bodyText");
+      i += 1;
+      continue;
+    }
+    if (isNumberChar(ch) || isLetterChar(ch) || isUnitPrefix(ch) && isLetterChar(chars[i + 1] ?? "")) {
+      const end = scanWord(chars, i);
+      const word = chars.slice(i, end).join("");
+      const hasLetter = [...word].some(isLetterChar);
+      const key = inside() === "bodyText" ? hasLetter ? "txtrEnglish" : "txtrNumber" : inside();
+      pushSegment(out, word, key);
+      i = end;
+      continue;
+    }
+    if (SPECIAL_CHARS.has(ch)) {
+      pushSegment(out, ch, inside());
+      i += 1;
+      continue;
+    }
+    if (PUNCT_CHARS.has(ch)) {
+      pushSegment(out, ch, inside());
+      i += 1;
+      continue;
+    }
+    pushSegment(out, ch, inside());
+    i += 1;
+  }
+  state.quoteClose = quoteClose;
+  return out;
+}
+
+// src/palette/readerPalette.ts
+var OPTIONAL_KEYS = [
+  "chapterTitle",
+  "txtrQuoteInner",
+  "txtrBracketInner",
+  "txtrNumber",
+  "txtrEnglish"
+];
+var PALETTE_META = [
+  { key: "chapterTitle", name: "\u7AE0\u8282\u6807\u9898\u8272", desc: "\u5404\u7EA7\u6807\u9898\u6574\u884C\u9AD8\u4EAE" },
+  { key: "txtrQuoteInner", name: "\u5F15\u53F7\u5185\u6587\u5B57", desc: "\u6210\u5BF9\u5F15\u53F7\u5305\u88F9\u7684\u6587\u5B57" },
+  { key: "txtrBracketInner", name: "\u62EC\u53F7\u5185\u6587\u5B57", desc: "\u62EC\u53F7\u3001\u4E66\u540D\u53F7\u5185\u4FA7\u7684\u6587\u5B57" },
+  { key: "txtrNumber", name: "\u6570\u5B57", desc: "\u6570\u5B57\u3001\u5708\u53F7\u3001\u7F57\u9A6C\u6570\u5B57\u3001\u5206\u6570" },
+  { key: "txtrEnglish", name: "\u5B57\u6BCD", desc: "\u62C9\u4E01\u8BCD\u4E0E\u53D8\u97F3\u8BCD" }
+];
+var DEFAULT_PALETTE = {
+  light: {
+    chapterTitle: "#e67e22",
+    txtrQuoteInner: "#e74c3c",
+    txtrBracketInner: "#2980b9",
+    txtrNumber: "#946800",
+    txtrEnglish: "#8e44ad"
+  },
+  dark: {
+    chapterTitle: "#e67e22",
+    txtrQuoteInner: "#e74c3c",
+    txtrBracketInner: "#2980b9",
+    txtrNumber: "#946800",
+    txtrEnglish: "#8e44ad"
+  }
+};
+var RED = "#e74c3c";
+var ORANGE = "#e67e22";
+var GREEN = "#27ae60";
+var BLUE = "#2980b9";
+var PURPLE = "#8e44ad";
+var YELLOW = "#946800";
+var COLORTXT_LIGHT_PRESETS = [
+  { id: "paperTexture", name: "\u7D20\u7EB8", palette: { chapterTitle: ORANGE, txtrQuoteInner: RED, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: PURPLE } },
+  { id: "parchmentTexture", name: "\u7F8A\u76AE\u7EB8", palette: { chapterTitle: BLUE, txtrQuoteInner: RED, txtrBracketInner: GREEN, txtrNumber: ORANGE, txtrEnglish: PURPLE } },
+  { id: "eye-green", name: "\u62A4\u773C", palette: { chapterTitle: GREEN, txtrQuoteInner: ORANGE, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: PURPLE } },
+  { id: "plush-rug", name: "\u6BDB\u7ED2\u5730\u6BEF", palette: { chapterTitle: ORANGE, txtrQuoteInner: PURPLE, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: RED } },
+  { id: "bamboo", name: "\u58A8\u7AF9", palette: { chapterTitle: GREEN, txtrQuoteInner: PURPLE, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: RED } },
+  { id: "plum-blossom", name: "\u96EA\u6885", palette: { chapterTitle: BLUE, txtrQuoteInner: RED, txtrBracketInner: GREEN, txtrNumber: YELLOW, txtrEnglish: PURPLE } }
+];
+var COLORTXT_DARK_PRESETS = [
+  { id: "paperTexture-dark", name: "\u7D20\u7EB8", palette: { chapterTitle: ORANGE, txtrQuoteInner: RED, txtrBracketInner: BLUE, txtrNumber: GREEN, txtrEnglish: PURPLE } },
+  { id: "parchmentTexture-dark", name: "\u7F8A\u76AE\u7EB8", palette: { chapterTitle: BLUE, txtrQuoteInner: RED, txtrBracketInner: GREEN, txtrNumber: ORANGE, txtrEnglish: PURPLE } },
+  { id: "eye-green-dark", name: "\u62A4\u773C", palette: { chapterTitle: GREEN, txtrQuoteInner: ORANGE, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: PURPLE } },
+  { id: "plush-rug-dark", name: "\u6BDB\u7ED2\u5730\u6BEF", palette: { chapterTitle: ORANGE, txtrQuoteInner: PURPLE, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: RED } },
+  { id: "bamboo-dark", name: "\u58A8\u7AF9", palette: { chapterTitle: GREEN, txtrQuoteInner: PURPLE, txtrBracketInner: BLUE, txtrNumber: ORANGE, txtrEnglish: RED } },
+  { id: "plum-blossom-dark", name: "\u96EA\u6885", palette: { chapterTitle: BLUE, txtrQuoteInner: RED, txtrBracketInner: GREEN, txtrNumber: ORANGE, txtrEnglish: PURPLE } },
+  { id: "sky-dark", name: "\u661F\u7A7A", palette: { chapterTitle: ORANGE, txtrQuoteInner: PURPLE, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: RED } }
+];
+function colorTxtPresetsOf(theme) {
+  return theme === "dark" ? COLORTXT_DARK_PRESETS : COLORTXT_LIGHT_PRESETS;
+}
+var MD_HIGHLIGHT_COLORS = [
+  { id: "red", name: "\u7EA2", emoji: "\u{1F534}", cssVar: "--color-red", fallback: "#e74c3c" },
+  { id: "orange", name: "\u6A59", emoji: "\u{1F7E0}", cssVar: "--color-orange", fallback: "#e67e22" },
+  { id: "yellow", name: "\u9EC4", emoji: "\u{1F7E1}", cssVar: "--color-yellow", fallback: "#946800" },
+  { id: "green", name: "\u7EFF", emoji: "\u{1F7E2}", cssVar: "--color-green", fallback: "#27ae60" },
+  { id: "blue", name: "\u84DD", emoji: "\u{1F535}", cssVar: "--color-blue", fallback: "#2980b9" },
+  { id: "purple", name: "\u7D2B", emoji: "\u{1F7E3}", cssVar: "--color-purple", fallback: "#8e44ad" }
+];
+function highlightColorOf(color) {
+  const c = color.trim().toLowerCase();
+  return MD_HIGHLIGHT_COLORS.find((h) => h.fallback.toLowerCase() === c);
+}
+function highlightColorByEmoji(emoji) {
+  return MD_HIGHLIGHT_COLORS.find((h) => h.emoji === emoji);
+}
+function builtinId(theme) {
+  return theme === "dark" ? "builtin-dark" : "builtin-light";
+}
+var HEX_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+function isHexColor(v) {
+  return typeof v === "string" && HEX_RE.test(v);
+}
+var NO_COLOR = "";
+function resolveEffectivePalette(palette, switches) {
+  const out = { ...palette };
+  for (const k of OPTIONAL_KEYS) {
+    if (switches?.[k] === false) out[k] = NO_COLOR;
+  }
+  return out;
+}
+function pickPalette(raw, theme) {
+  const src = raw ?? {};
+  const base = DEFAULT_PALETTE[theme];
+  const out = {};
+  for (const key of Object.keys(base)) {
+    const v = src[key];
+    out[key] = isHexColor(v) ? snapToHighlightColor(v) : base[key];
+  }
+  return out;
+}
+function snapToHighlightColor(color) {
+  const hit = highlightColorOf(color);
+  if (hit) return hit.fallback;
+  const rgb = hexToRgb(color);
+  if (!rgb) return MD_HIGHLIGHT_COLORS[0].fallback;
+  let best = MD_HIGHLIGHT_COLORS[0];
+  let bestD = Number.POSITIVE_INFINITY;
+  for (const h of MD_HIGHLIGHT_COLORS) {
+    const c = hexToRgb(h.fallback);
+    if (!c) continue;
+    const d = (rgb[0] - c[0]) ** 2 + (rgb[1] - c[1]) ** 2 + (rgb[2] - c[2]) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = h;
+    }
+  }
+  return best.fallback;
+}
+function hexToRgb(color) {
+  const m = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(color.trim());
+  if (!m) return null;
+  let h = m[1];
+  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+  return [
+    Number.parseInt(h.slice(0, 2), 16),
+    Number.parseInt(h.slice(2, 4), 16),
+    Number.parseInt(h.slice(4, 6), 16)
+  ];
+}
+function pickSwitches(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const k of OPTIONAL_KEYS) {
+    const v = raw[k];
+    if (typeof v === "boolean") out[k] = v;
+  }
+  return out;
+}
+var DEFAULT_PRESET_NAME = "\u81EA\u5B9A\u4E49";
+function sanitizePresetName(name) {
+  const s = typeof name === "string" ? name.replace(/[\r\n\t]+/g, " ").trim() : "";
+  if (!s) return DEFAULT_PRESET_NAME;
+  return s.slice(0, 40);
+}
+function pickPresets(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const o = item;
+    const id = typeof o.id === "string" ? o.id.trim() : "";
+    if (!id || id.length > 64 || seen.has(id)) continue;
+    const theme = o.theme === "dark" ? "dark" : "light";
+    seen.add(id);
+    out.push({ id, name: sanitizePresetName(o.name), theme, palette: pickPalette(o.palette, theme) });
+    if (out.length >= 32) break;
+  }
+  return out;
+}
+var OWN_OPEN_RE = /^<span data-cf="[a-zA-Z]*"[^>]*>/;
+var CLOSE_SPAN_RE = /^<\/span>/;
+var LINE_MARK = "<!--cf-->";
+var BG_OPEN_MARK = "<!--cf:bg-->";
+var BG_CLOSE_MARK = "<!--/cf:bg-->";
+var HL_OPEN = "==";
+var HL_CLOSE = "==";
+var FRONTMATTER_RE = /^---\s*$/;
+var HEADING_RE = /^\s{0,3}(#{1,6})(?:\s+(.*?))?(?:\s+#+)?\s*$/;
+function headingTextOf(m) {
+  return (m[2] ?? "").trim();
+}
+function splitLines2(markdown) {
+  const eol = markdown.includes("\r\n") ? "\r\n" : "\n";
+  return { lines: markdown.split(/\r?\n/), eol };
+}
+var HAN_DIGITS = ["\u96F6", "\u4E00", "\u4E8C", "\u4E09", "\u56DB", "\u4E94", "\u516D", "\u4E03", "\u516B", "\u4E5D"];
+function toChineseNumber(n) {
+  if (!Number.isInteger(n) || n <= 0) return String(n);
+  if (n < 10) return HAN_DIGITS[n];
+  if (n === 10) return "\u5341";
+  if (n < 20) return `\u5341${HAN_DIGITS[n - 10]}`;
+  if (n < 100) {
+    const tens = Math.floor(n / 10);
+    const ones = n % 10;
+    return `${HAN_DIGITS[tens]}\u5341${ones ? HAN_DIGITS[ones] : ""}`;
+  }
+  return String(n);
+}
+var CN_NUM = "\u96F6\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D\u4E03\u516B\u4E5D\u5341\u767E\u5343\u4E07\u4E24\u3007\u58F9\u8D30\u53C1\u8086\u4F0D\u9646\u67D2\u634C\u7396\u62FE\u5EFF\u5345\u534C\u4F70\u7695\u4EDF\u842C0-9\uFF10-\uFF19";
+var CN_HAN = "\u96F6\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D\u4E03\u516B\u4E5D\u5341\u767E\u5343\u4E07\u4E24\u3007\u58F9\u8D30\u53C1\u8086\u4F0D\u9646\u67D2\u634C\u7396\u62FE\u5EFF\u5345\u534C\u4F70\u7695\u4EDF\u842C";
+var RE_EXISTING_NUM = new RegExp(
+  String.raw`^\s*(?:` + // 字符集与 `CN_NUM` 同一套：廿/卅/贰/全角数字都要认，否则「第廿三章」剥不掉，
+  // 每保存一次就叠一层「第一章 第廿三章」
+  `\u7B2C[${CN_NUM}]{1,12}[\u7AE0\u8282\u56DE\u5377\u96C6\u90E8\u7BC7]` + String.raw`|[0-9０-９]+(?:\.[0-9０-９]+)*` + `|[${CN_HAN}]+[\u3001.]` + String.raw`)\s*`
+);
+function stripHeadingNumber(text) {
+  const bare = stripHighlights(text);
+  const stripped = bare.replace(RE_EXISTING_NUM, "").trim();
+  return stripped === "" ? bare.trim() : stripped;
+}
+function newHeadingCounter() {
+  return { h2: 0, h3: 0 };
+}
+function headingPrefix(state, level, style) {
+  if (!style) return "";
+  if (level === 2) {
+    state.h2 += 1;
+    state.h3 = 0;
+  } else if (level === 3) {
+    state.h3 += 1;
+  } else {
+    return "";
+  }
+  const n2 = state.h2;
+  const n3 = state.h3;
+  switch (style) {
+    case "chinese":
+      return level === 2 ? `\u7B2C${toChineseNumber(n2)}\u7AE0 ` : `\u7B2C${toChineseNumber(n3)}\u8282 `;
+    case "digit":
+      return level === 2 ? `\u7B2C${n2}\u7AE0 ` : `\u7B2C${n3}\u8282 `;
+    case "plain":
+      return level === 2 ? `${n2} ` : `${n2}.${n3} `;
+    // 2026-12-09：删除 `serial`（1.1 / 1.1.1）——与「纯数字」重复。
+    // 旧数据里若还留着 'serial'，pickHeadingStyle 会把它回落成 'digit'。
+    default:
+      return "";
+  }
+}
+var HTML_LINE_RE = /^\s*<\/?[a-zA-Z][^>]*>\s*$/;
+var HTML_COMMENT_RE = /^\s*<!--(?!cf-->)[\s\S]*?-->\s*$/;
+var PREFIX_RE = /^(\s*(?:[-*+]\s+|\d+[.)]\s+|>\s*)*)([\s\S]*)$/;
+var TABLE_LINE_RE = /^\s*\|/;
+function stripOwnSpans(line) {
+  if (!line.includes("data-cf=") && !line.includes("</span>")) return line;
+  const out = [];
+  let depth = 0;
+  let i = 0;
+  while (i < line.length) {
+    const lt = line.indexOf("<", i);
+    if (lt < 0) {
+      out.push(line.slice(i));
+      break;
+    }
+    out.push(line.slice(i, lt));
+    const rest = line.slice(lt);
+    const open = OWN_OPEN_RE.exec(rest);
+    if (open && open.index === 0) {
+      depth += 1;
+      i = lt + open[0].length;
+      continue;
+    }
+    const close = CLOSE_SPAN_RE.exec(rest);
+    if (close && close.index === 0) {
+      if (depth > 0) depth -= 1;
+      else out.push(close[0]);
+      i = lt + close[0].length;
+      continue;
+    }
+    out.push("<");
+    i = lt + 1;
+  }
+  return out.join("");
+}
+function stripHighlights(line) {
+  if (!line.includes(HL_OPEN)) return line;
+  const chars = Array.from(line);
+  const out = [];
+  let inHighlight = false;
+  let i = 0;
+  while (i < chars.length) {
+    const ch = chars[i] ?? "";
+    if (ch === "=" && chars[i + 1] === "=") {
+      if (!inHighlight) {
+        if (highlightColorByEmoji(chars[i + 2] ?? "")) {
+          inHighlight = true;
+          i += 3;
+          continue;
+        }
+        out.push("==");
+        i += 2;
+        continue;
+      }
+      inHighlight = false;
+      i += 2;
+      continue;
+    }
+    out.push(ch);
+    i += 1;
+  }
+  if (inHighlight) return line;
+  return out.join("");
+}
+function stripWrapping(markdown) {
+  const out = [];
+  let sawBgDiv = false;
+  let afterBgOpen = false;
+  for (const raw of markdown.split("\n")) {
+    let line = raw;
+    const t = line.trim();
+    if (t === BG_OPEN_MARK || t === BG_CLOSE_MARK) continue;
+    const isBgDiv = t.startsWith('<div data-cf="bg"') && t.endsWith(">");
+    if (isBgDiv) {
+      sawBgDiv = true;
+      afterBgOpen = true;
+      continue;
+    }
+    if (afterBgOpen && t === "") {
+      afterBgOpen = false;
+      continue;
+    }
+    afterBgOpen = false;
+    if (t === "</div>" && sawBgDiv) continue;
+    const markIdx = line.lastIndexOf(LINE_MARK);
+    if (markIdx >= 0 && line.slice(markIdx + LINE_MARK.length).trim() === "") {
+      line = line.slice(0, markIdx);
+    }
+    line = stripOwnSpans(line);
+    line = stripHighlights(line);
+    line = line.replace(/(?:==){4,}/g, "==");
+    out.push(unescapeHtml(line));
+  }
+  return out.join("\n");
+}
+var FENCE_OPEN_RE = /^\s{0,3}(`{3,}|~{3,})(.*)$/;
+function feedFence(state, line) {
+  const m = FENCE_OPEN_RE.exec(line);
+  if (!m) return state;
+  const marker = m[1] ?? "";
+  const rest = m[2] ?? "";
+  const ch = marker[0] ?? "`";
+  if (ch === "`" && rest.includes("`")) return state;
+  if (state === null) return { marker: ch, length: marker.length };
+  if (ch === state.marker && marker.length >= state.length && rest.trim() === "") return null;
+  return state;
+}
+function scanProtectedLines(lines) {
+  const protect = new Array(lines.length).fill(false);
+  let frontmatterEnd = -1;
+  if (lines.length > 0 && FRONTMATTER_RE.test(lines[0] ?? "")) {
+    for (let i = 1; i < lines.length; i += 1) {
+      if (FRONTMATTER_RE.test(lines[i] ?? "")) {
+        frontmatterEnd = i;
+        break;
+      }
+    }
+  }
+  let fence = null;
+  let inMathBlock = false;
+  let inCommentBlock = false;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? "";
+    if (i <= frontmatterEnd) {
+      protect[i] = true;
+      continue;
+    }
+    const nextFence = feedFence(fence, line);
+    if (nextFence !== fence) {
+      fence = nextFence;
+      protect[i] = true;
+      continue;
+    }
+    if (fence !== null) {
+      protect[i] = true;
+      continue;
+    }
+    if (line.trim() === "$$") {
+      protect[i] = true;
+      inMathBlock = !inMathBlock;
+      continue;
+    }
+    if (inMathBlock) {
+      protect[i] = true;
+      continue;
+    }
+    if (line.trim() === "%%") {
+      protect[i] = true;
+      inCommentBlock = !inCommentBlock;
+      continue;
+    }
+    if (inCommentBlock) {
+      protect[i] = true;
+      continue;
+    }
+    if (line.trim() === "" || HTML_LINE_RE.test(line) || HTML_COMMENT_RE.test(line) || TABLE_LINE_RE.test(line)) {
+      protect[i] = true;
+    }
+  }
+  return protect;
+}
+function headingLevelRange(markdown) {
+  const { lines } = splitLines2(markdown);
+  const protect = scanProtectedLines(lines);
+  let min = null;
+  let max = null;
+  for (let i = 0; i < lines.length; i += 1) {
+    if (protect[i]) continue;
+    const m = HEADING_RE.exec(lines[i] ?? "");
+    if (!m) continue;
+    const level = (m[1] ?? "#").length;
+    if (min === null || level < min) min = level;
+    if (max === null || level > max) max = level;
+  }
+  return min === null ? null : { min, max: max ?? min };
+}
+function shiftHeadingLevels(markdown, delta) {
+  const { lines, eol } = splitLines2(markdown);
+  const protect = scanProtectedLines(lines);
+  const out = lines.slice();
+  let count2 = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    if (protect[i]) continue;
+    const m = HEADING_RE.exec(lines[i] ?? "");
+    if (!m) continue;
+    const level = (m[1] ?? "#").length + delta;
+    if (level < 1 || level > 6) return { markdown, changed: false, blocked: true, count: 0 };
+    const text = headingTextOf(m);
+    out[i] = text ? `${"#".repeat(level)} ${text}` : "#".repeat(level);
+    count2 += 1;
+  }
+  if (count2 === 0) return { markdown, changed: false, blocked: false, count: 0 };
+  return { markdown: out.join(eol), changed: true, blocked: false, count: count2 };
+}
+function resetHeadingLevels(markdown) {
+  const range2 = headingLevelRange(markdown);
+  if (range2 === null) return { markdown, changed: false, blocked: false, count: 0, from: null };
+  const delta = 1 - range2.min;
+  if (range2.max + delta > 6) return { markdown, changed: false, blocked: true, count: 0, from: range2.min };
+  const { lines, eol } = splitLines2(markdown);
+  const protect = scanProtectedLines(lines);
+  const out = lines.slice();
+  const stack = [];
+  let count2 = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    if (protect[i]) continue;
+    const m = HEADING_RE.exec(lines[i] ?? "");
+    if (!m) continue;
+    const origLevel = (m[1] ?? "#").length;
+    let level = origLevel + delta;
+    while (stack.length > 0 && stack[stack.length - 1].origLevel >= origLevel) stack.pop();
+    if (stack.length > 0) {
+      const parentLevel = stack[stack.length - 1].level;
+      if (level > parentLevel + 1) level = parentLevel + 1;
+    }
+    stack.push({ origLevel, level });
+    if (level === origLevel && delta === 0) continue;
+    count2 += 1;
+    const text = headingTextOf(m);
+    out[i] = text ? `${"#".repeat(level)} ${text}` : "#".repeat(level);
+  }
+  if (count2 === 0) return { markdown, changed: false, blocked: false, count: 0, from: range2.min };
+  return { markdown: out.join(eol), changed: true, blocked: false, count: count2, from: range2.min };
+}
+var RE_CHAPTER = new RegExp(`^\u7B2C[${CN_NUM}]{1,12}[\u5377\u7BC7\u90E8\u7AE0]`);
+var RE_CHAPTER_WORD = /^(?:序章|楔子|引言|前言|附录|后记|尾声|番外)(?:$|[\s：:、.．\-—])/;
+var RE_SECTION = new RegExp(`^\u7B2C[${CN_NUM}]{1,12}[\u8282\u56DE\u96C6]`);
+var RE_CN_ORDINAL = new RegExp(`^[${CN_HAN}]+\u3001`);
+var RE_CN_PAREN = new RegExp(`^[\uFF08(][${CN_HAN}]+[\uFF09)]`);
+function hasChapterFamily(lines) {
+  for (const line of lines) {
+    const t = line.trim();
+    if (RE_CHAPTER.test(t)) return true;
+    if (RE_CN_ORDINAL.test(t)) return true;
+  }
+  return false;
+}
+var HEADING_RANK_RULES = [
+  { rank: 1, re: RE_CHAPTER },
+  { rank: 1, re: RE_CHAPTER_WORD },
+  { rank: 1, re: RE_CN_ORDINAL },
+  { rank: 2, re: RE_SECTION },
+  { rank: 2, re: RE_CN_PAREN },
+  { rank: 3, re: /^\d+\.\d+/ },
+  { rank: 3, re: /^[（(]\d+[）)]/ },
+  { rank: 3, re: /^[①②③④⑤⑥⑦⑧⑨⑩]/ }
+];
+function looksLikeHeading(text) {
+  const t = text.trim();
+  if (!t) return false;
+  if ([...t].length > 40) return false;
+  if (/[。！？；!?;]$/.test(t)) return false;
+  if (/^([-*+>|`]|#{1,6}\s)/.test(t)) return false;
+  if (/^!?\[/.test(t)) return false;
+  return true;
+}
+function splitChapterTitleDialogue(text) {
+  const t = text.trim();
+  if (!RE_CHAPTER.test(t)) return null;
+  const at = t.search(/[“"]/);
+  if (at <= 0) return null;
+  const title = t.slice(0, at).trimEnd();
+  const rest = t.slice(at).trimStart();
+  if (!title || !rest) return null;
+  if ([...title].length > 40) return null;
+  return { title, rest };
+}
+function splitChapterTitleAtEnd(text) {
+  const t = text.trim();
+  const m = /(第[一二三四五六七八九十百千0-9]{1,12}章[ \t]+[^。！？；!?;]{1,40})$/.exec(t);
+  if (!m) return null;
+  const title = m[1].trim();
+  const lead = text.match(/^[\s\u3000]*/)?.[0] ?? "";
+  const before = `${lead}${t.slice(0, m.index).trimEnd()}`;
+  if (!before.trim()) return null;
+  if ([...title].length > 40) return null;
+  return { before, title };
+}
+function headingEditsToChanges(markdown, edits) {
+  const crlf = markdown.includes("\r\n");
+  const lines = markdown.split(/\r?\n/);
+  const sep = crlf ? 2 : 1;
+  const starts = [];
+  let at = 0;
+  for (const line of lines) {
+    starts.push(at);
+    at += line.length + sep;
+  }
+  const out = [];
+  for (const e of edits) {
+    const line = lines[e.line];
+    if (line === void 0 || line === e.text) continue;
+    out.push({ from: starts[e.line], to: starts[e.line] + line.length, text: e.text });
+  }
+  return out;
+}
+function annotateHeadingLines(markdown) {
+  const { lines } = splitLines2(markdown);
+  const protect = scanProtectedLines(lines);
+  const headingLevels = /* @__PURE__ */ new Set();
+  const found = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    if (protect[i]) continue;
+    const line = lines[i] ?? "";
+    const head = HEADING_RE.exec(line);
+    if (head) {
+      headingLevels.add((head[1] ?? "#").length);
+      continue;
+    }
+    const splitStart = splitChapterTitleDialogue(line);
+    if (splitStart) {
+      found.push({ line: i, rank: 1, splitStart });
+      continue;
+    }
+    const splitEnd = splitChapterTitleAtEnd(line);
+    if (splitEnd) {
+      found.push({ line: i, rank: 1, splitEnd });
+      continue;
+    }
+    if (!looksLikeHeading(line)) continue;
+    const bareNumbered = /^\d+[.、](?!\d)/.test(line.trim());
+    if (bareNumbered) {
+      if (hasChapterFamily(lines)) found.push({ line: i, rank: 2 });
+      continue;
+    }
+    for (const rule of HEADING_RANK_RULES) {
+      if (rule.re.test(line.trim())) {
+        found.push({ line: i, rank: rule.rank });
+        break;
+      }
+    }
+  }
+  if (found.length === 0) return { edits: [], promoted: 0, candidates: 0, skipped: 0 };
+  const base = headingLevels.size > 0 ? Math.min(...headingLevels) : 1;
+  const ranks = [...new Set(found.map((f) => f.rank))].sort((a, b) => a - b);
+  const rankToLevel = /* @__PURE__ */ new Map();
+  ranks.forEach((r, idx) => rankToLevel.set(r, base + idx));
+  const edits = [];
+  let skipped = 0;
+  for (const f of found) {
+    const level = rankToLevel.get(f.rank) ?? 0;
+    if (level < 1) continue;
+    if (level > 6) {
+      skipped += 1;
+      continue;
+    }
+    const text = f.splitStart ? `${"#".repeat(level)} ${f.splitStart.title}
+${f.splitStart.rest}` : f.splitEnd ? `${f.splitEnd.before}
+${"#".repeat(level)} ${f.splitEnd.title}` : `${"#".repeat(level)} ${(lines[f.line] ?? "").trim()}`;
+    if (text === lines[f.line]) continue;
+    edits.push({ line: f.line, text });
+  }
+  return { edits, promoted: edits.length, candidates: found.length, skipped };
+}
+function applyPaletteToMarkdown(source, palette, opts = {}) {
+  const background = opts.background !== false;
+  const crossLine = opts.crossLine !== false;
+  const state = newColorState();
+  const headingStyle = opts.headingStyle ?? null;
+  const headingCounter = newHeadingCounter();
+  const crlf = source.includes("\r\n");
+  const src = crlf ? source.replace(/\r\n/g, "\n") : source;
+  const keepEol = (md) => crlf ? md.replace(/\n/g, "\r\n") : md;
+  const clean = stripWrapping(src);
+  let leveled = clean;
+  const promoted = 0;
+  if (opts.level) {
+    if (opts.level.kind === "shift") {
+      const shifted = shiftHeadingLevels(clean, opts.level.delta);
+      if (shifted.blocked) return { markdown: source, changed: false, blocked: true };
+      leveled = shifted.markdown;
+    } else if (opts.level.kind === "reset") {
+      const reset = resetHeadingLevels(clean);
+      if (reset.blocked) return { markdown: source, changed: false, blocked: true };
+      leveled = reset.markdown;
+    }
+  }
+  const lines = trimBlankEdges(leveled.split("\n"));
+  const out = [];
+  const protect = scanProtectedLines(lines);
+  let wrapped = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? "";
+    if (protect[i]) {
+      out.push(line);
+      continue;
+    }
+    const head = HEADING_RE.exec(line);
+    if (head) {
+      const hashes = head[1] ?? "#";
+      const rawRest = headingTextOf(head);
+      if (!rawRest) {
+        out.push(line.trim());
+        continue;
+      }
+      const bare = stripHeadingNumber(rawRest);
+      const prefix2 = headingPrefix(headingCounter, hashes.length, headingStyle);
+      out.push(`${hashes} ${mergeAdjacentHighlights(wrapColoredTitle(prefix2 + bare, palette))}${LINE_MARK}`);
+      wrapped += 1;
+      continue;
+    }
+    const prefixMatch = PREFIX_RE.exec(line);
+    const prefix = prefixMatch?.[1] ?? "";
+    const text = prefixMatch?.[2] ?? line;
+    if (!text.trim()) {
+      out.push(line);
+      continue;
+    }
+    out.push(`${prefix}${mergeAdjacentHighlights(wrapColored(text, palette, crossLine ? state : newColorState()))}${LINE_MARK}`);
+    wrapped += 1;
+  }
+  if (wrapped === 0) {
+    if (leveled !== clean) return { markdown: keepEol(leveled), changed: true, promoted };
+    return { markdown: source, changed: false };
+  }
+  const body = out.join("\n");
+  const trailing = /\n$/.test(src) ? "\n" : "";
+  return { markdown: keepEol(body + trailing), changed: true, promoted };
+}
+function trimBlankEdges(lines) {
+  let start = 0;
+  let end = lines.length;
+  while (start < end && (lines[start] ?? "").trim() === "") start += 1;
+  while (end > start && (lines[end - 1] ?? "").trim() === "") end -= 1;
+  return lines.slice(start, end);
+}
+function wrapHighlight(text, color) {
+  if (!color || !text) return text;
+  const hit = highlightColorOf(color) ?? MD_HIGHLIGHT_COLORS[0];
+  return `${HL_OPEN}${hit.emoji}${text}${HL_CLOSE}`;
+}
+function mergeAdjacentHighlights(html) {
+  const raw = html.split("==");
+  const keys = [];
+  const texts = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const piece = raw[i] ?? "";
+    if (i % 2 === 0) {
+      keys.push("");
+      texts.push(piece);
+      continue;
+    }
+    const key = [...piece][0] ?? "";
+    keys.push(key);
+    texts.push(piece.slice(key.length));
+  }
+  const merged = [];
+  let afterHighlight = false;
+  for (let i = 0; i < raw.length; i += 1) {
+    if (i % 2 === 0) {
+      const gap = texts[i] ?? "";
+      if (gap !== "") {
+        merged.push(gap);
+        afterHighlight = false;
+      } else if (!afterHighlight && i > 0 && i < raw.length - 1) {
+        merged.push("==");
+      }
+      continue;
+    }
+    let j = i;
+    while (j + 2 < raw.length && (texts[j + 1] ?? "") === "" && keys[j + 2] === keys[i]) j += 2;
+    let text = "";
+    for (let k = i; k <= j; k += 2) text += texts[k] ?? "";
+    merged.push(`==${keys[i]}${text}==`);
+    afterHighlight = true;
+    i = j;
+  }
+  return merged.join("");
+}
+var RESTORE_ENTITY = /&(amp|lt|gt|quot|apos|#\d{1,7}|#x[0-9a-fA-F]{1,6});/g;
+function unescapeHtml(text) {
+  if (!text.includes("&")) return text;
+  return text.replace(RESTORE_ENTITY, (whole, body) => {
+    switch (body) {
+      case "amp":
+        return "&";
+      case "lt":
+        return "<";
+      case "gt":
+        return ">";
+      case "quot":
+        return '"';
+      case "apos":
+        return "'";
+      default: {
+        const isHex = body[1] === "x" || body[1] === "X";
+        const code = Number.parseInt(isHex ? body.slice(2) : body.slice(1), isHex ? 16 : 10);
+        if (!Number.isFinite(code) || code <= 0 || code > 1114111) return whole;
+        if (code >= 55296 && code <= 57343) return whole;
+        try {
+          return String.fromCodePoint(code);
+        } catch {
+          return whole;
+        }
+      }
+    }
+  });
+}
+function escapeHtml(text) {
+  return text.replace(
+    /&(?:[a-zA-Z][a-zA-Z0-9]{1,7}|#\d{1,7}|#x[0-9a-fA-F]{1,6});|&/g,
+    (m) => m.length > 1 ? m : "&amp;"
+  ).replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+var INLINE_SYNTAX = [
+  // 行内公式必须**排在最前**（2026-12-10 修）：排在后面的 `_斜体_` 规则会把
+  // `$E = mc^2$` 与 `$a_i$` 里的下划线、星号当成强调标记，整段公式被拆进
+  // `==高亮==`，Obsidian 于是渲染不出公式，预览里看到的是一串问号。
+  // 这里只认「不跨行的 `$…$`」，且不能是 `$$`（那是块级，由整行保护处理）。
+  /(?<!\$)\$(?!\$)(?=[^$\n]*[^$\s])(?:[^$\n\\]|\\.)+?\$(?!\$)/g,
+  // 行内公式
+  /`+[^`\n]*?`+/g,
+  // 行内代码
+  /!?\[[^\]\n]*\]\([^)\n]*\)/g,
+  // 链接与图片
+  // 三星号加粗斜体必须**排在粗体前面**：粗体规则 `\*\*[^*]+\*\*` 会先吃掉
+  // `***加粗斜体***` 中间的 `**加粗斜体**`，剩下的首尾单星号既够不上斜体
+  // （斜体规则排除「前面是星号」），又没被任何规则认领，最后落到逐字分词里
+  // 被当成「特殊标记」各自包一个 span——斜体语义就丢了（2026-12-10 修）
+  /\*\*\*(?!\*)[^*\n]+?(?<!\*)\*\*\*/g,
+  // 粗斜体
+  /\*\*[^*\n]+\*\*/g,
+  // 粗体
+  /__[^_\n]+__/g,
+  // 粗体（下划线式）
+  /~~[^~\n]+~~/g,
+  // 删除线
+  /==[^=\n]+==/g,
+  // 高亮
+  // 斜体必须排除「双星号/双下划线」：`\*\*加粗\*\* 与 \*斜体\*` 混排时，
+  // 单星号规则若允许吃进 `*`，会把 `**加粗**` 的开头误当成斜体起点，
+  // 结果整段斜体漏判、星号被逐字着色（2026-12-09 修）
+  /\*(?![*\s])[^*\n]*?(?<![*\s])\*/g,
+  // 斜体
+  /_(?!_)\S(?:[^_\n]*?)\S_(?!_)/g
+  // 斜体（下划线式）
+];
+function inlineSyntaxRanges(line) {
+  const spans = [];
+  for (const re of INLINE_SYNTAX) {
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(line)) !== null) {
+      const from = m.index;
+      const to = from + m[0].length;
+      if (spans.some((s2) => from < s2.to && s2.from < to)) continue;
+      spans.push({ from, to });
+    }
+  }
+  spans.sort((a, b) => a.from - b.from);
+  return spans;
+}
+function colorizeToHtml(text, palette, state, base) {
+  const parts = [];
+  for (const seg of colorizeLine(text, state)) {
+    if (seg.key === "bodyText") {
+      if (base === "bodyText") parts.push(escapeHtml(seg.text));
+      else parts.push(wrapHighlight(escapeHtml(seg.text), palette[base]));
+    } else parts.push(wrapHighlight(escapeHtml(seg.text), palette[seg.key]));
+  }
+  return parts;
+}
+function wrapColoredTitle(text, palette) {
+  const all = colorizeLine(text, newColorState());
+  if (!all.some((seg) => seg.key !== "bodyText")) {
+    return wrapHighlight(escapeHtml(text), palette.chapterTitle);
+  }
+  return colorizeWithSyntax(text, palette, newColorState(), "chapterTitle");
+}
+function wrapColored(text, palette, state) {
+  return colorizeWithSyntax(text, palette, state, "bodyText");
+}
+function colorizeWithSyntax(text, palette, state, base) {
+  const ranges = inlineSyntaxRanges(text);
+  const parts = [];
+  let cursor = 0;
+  for (const r of ranges) {
+    parts.push(...colorizeToHtml(text.slice(cursor, r.from), palette, state, base));
+    parts.push(escapeHtml(text.slice(r.from, r.to)));
+    cursor = r.to;
+  }
+  parts.push(...colorizeToHtml(text.slice(cursor), palette, state, base));
+  return parts.join("");
+}
+
+// src/palette/paletteStore.ts
+var DEFAULT_PALETTE_STATE = {
+  light: { ...DEFAULT_PALETTE.light },
+  dark: { ...DEFAULT_PALETTE.dark },
+  switches: {},
+  selectedId: { light: "builtin-light", dark: "builtin-dark" },
+  presets: [],
+  crossLine: true,
+  headingStyle: "digit",
+  headingLevel: { enabled: true }
+};
+function pickPaletteState(raw) {
+  const o = raw ?? {};
+  const sel = o.selectedId ?? {};
+  const pickId = (v) => typeof v === "string" && v.trim() ? v.trim() : null;
+  return {
+    light: pickPalette(o.light, "light"),
+    dark: pickPalette(o.dark, "dark"),
+    switches: pickSwitches(o.switches),
+    selectedId: {
+      light: pickId(sel.light) ?? DEFAULT_PALETTE_STATE.selectedId.light,
+      dark: pickId(sel.dark) ?? DEFAULT_PALETTE_STATE.selectedId.dark
+    },
+    presets: pickPresets(o.presets),
+    crossLine: o.crossLine !== false,
+    headingStyle: pickHeadingStyle(o.headingStyle),
+    headingLevel: pickHeadingLevel(o.headingLevel)
+  };
+}
+function pickHeadingLevel(raw) {
+  const o = raw ?? {};
+  return { enabled: o.enabled !== false };
+}
+function pickHeadingStyle(raw) {
+  return raw === "chinese" || raw === "digit" || raw === "plain" ? raw : "digit";
+}
+function toPaletteDiskShape(state) {
+  return {
+    light: { ...state.light },
+    dark: { ...state.dark },
+    switches: { ...state.switches },
+    selectedId: { ...state.selectedId },
+    presets: state.presets.map((p) => ({ ...p, palette: { ...p.palette } })),
+    crossLine: state.crossLine !== false,
+    headingStyle: state.headingStyle ?? "digit",
+    headingLevel: { enabled: state.headingLevel?.enabled !== false }
+  };
+}
+var PaletteStore = class {
+  // 参数属性在 `erasableSyntaxOnly` 下不允许（tsconfig 开了），显式声明字段
+  plugin;
+  constructor(plugin) {
+    this.plugin = plugin;
+  }
+  async read() {
+    const raw = await this.plugin.loadData();
+    return pickPaletteState(raw?.readerPalette);
+  }
+  /** 只更新 readerPalette 这一块，其余键原样保留 */
+  async write(state) {
+    const raw = await this.plugin.loadData() ?? {};
+    raw.readerPalette = toPaletteDiskShape(state);
+    await this.plugin.saveData(raw);
+  }
+};
+
+// src/debug/diag.ts
+var LOG_PATH = ".obsidian/plugins/color-format/diag.log";
+function pad(n, width = 2) {
+  return String(n).padStart(width, "0");
+}
+function stamp() {
+  const d = /* @__PURE__ */ new Date();
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+}
+function fmt(v) {
+  let s;
+  if (typeof v === "string") s = v;
+  else if (v instanceof Error) s = `${v.name}: ${v.message}`;
+  else {
+    try {
+      s = JSON.stringify(v) ?? String(v);
+    } catch {
+      s = String(v);
+    }
+  }
+  s = s.replace(/\s+/g, " ");
+  return s.length > 160 ? `${s.slice(0, 160)}\u2026` : s;
+}
+function diag(tag, detail = {}) {
+  const parts = Object.entries(detail).map(([k, v]) => `${k}=${fmt(v)}`);
+  const line = `[${stamp()}] ${tag}${parts.length > 0 ? ` | ${parts.join(" ")}` : ""}
+`;
+  const app = globalThis.app;
+  try {
+    const write = app?.vault?.adapter?.append;
+    if (!write) return;
+    void write.call(app?.vault?.adapter, LOG_PATH, line).catch(() => {
+    });
+  } catch {
+  }
+}
+function errText(e) {
+  if (e instanceof Error) return `${e.name}: ${e.message}`;
+  return String(e);
+}
+
+// src/palette/highlightRender.ts
+var CMState = __toESM(require("@codemirror/state"));
+var CMView = __toESM(require("@codemirror/view"));
+var CLASS_OF_EMOJI = new Map(
+  MD_HIGHLIGHT_COLORS.map((hc) => [hc.emoji, hc.id])
+);
+var HIGHLIGHT_LINE_RE = /==[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+function scanHighlights(line) {
+  const hits = [];
+  const chars = Array.from(line);
+  const codeUnits = chars.map((c) => c.length);
+  const prefix = [0];
+  for (const len of codeUnits) prefix.push((prefix[prefix.length - 1] ?? 0) + len);
+  let i = 0;
+  while (i < chars.length) {
+    const ch = chars[i] ?? "";
+    if (ch !== "=" || chars[i + 1] !== "=") {
+      i += 1;
+      continue;
+    }
+    const colorId = CLASS_OF_EMOJI.get(chars[i + 2] ?? "");
+    if (!colorId) {
+      i += 2;
+      continue;
+    }
+    let j = i + 3;
+    let closeAt = -1;
+    while (j < chars.length) {
+      if (chars[j] === "=" && chars[j + 1] === "=") {
+        closeAt = j;
+        break;
+      }
+      j += 1;
+    }
+    if (closeAt < 0) {
+      break;
+    }
+    hits.push({
+      openStart: prefix[i] ?? 0,
+      bodyStart: prefix[i + 3] ?? 0,
+      closeStart: prefix[closeAt] ?? 0,
+      colorId,
+      body: chars.slice(i + 3, closeAt).join("")
+    });
+    i = closeAt + 2;
+  }
+  return hits;
+}
+function paintTextNode(node) {
+  const text = node.nodeValue ?? "";
+  if (!HIGHLIGHT_LINE_RE.test(text)) return;
+  const hits = scanHighlights(text);
+  if (hits.length === 0) return;
+  const doc = node.ownerDocument;
+  const frag = doc.createDocumentFragment();
+  const chars = Array.from(text);
+  let cursor = 0;
+  for (const hit of hits) {
+    if (hit.openStart > cursor) frag.append(chars.slice(cursor, hit.openStart).join(""));
+    const span = doc.createElement("span");
+    span.className = `cf-hl cf-hl-${hit.colorId}`;
+    span.textContent = hit.body;
+    frag.append(span);
+    cursor = hit.closeStart + 2;
+  }
+  if (cursor < chars.length) frag.append(chars.slice(cursor).join(""));
+  node.replaceWith(frag);
+}
+var SKIP_PARENT = /* @__PURE__ */ new Set([
+  "CODE",
+  "PRE",
+  "SCRIPT",
+  "STYLE",
+  "A",
+  "IMG",
+  "MJX-CONTAINER",
+  "MATH",
+  "TEXTAREA",
+  "INPUT"
+]);
+function highlightPostProcessor(el) {
+  const walker = el.ownerDocument.createTreeWalker(
+    el,
+    4
+    /* NodeFilter.SHOW_TEXT */
+  );
+  const targets = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const parent = n.parentElement;
+    if (!parent || SKIP_PARENT.has(parent.tagName)) continue;
+    if (parent.closest(".cf-skip-hl")) continue;
+    if (!HIGHLIGHT_LINE_RE.test(n.nodeValue ?? "")) continue;
+    targets.push(n);
+  }
+  for (const t of targets) paintTextNode(t);
+}
+function lineDecorations(view, pos, hits) {
+  const decos = [];
+  for (const hit of hits) {
+    decos.push(
+      CMView.Decoration.line({ class: `cf-hl cf-hl-${hit.colorId}` }).range(pos)
+    );
+    decos.push(
+      CMView.Decoration.mark({ class: "cf-hl-mark" }).range(
+        pos + hit.openStart,
+        pos + hit.bodyStart
+      )
+    );
+    decos.push(
+      CMView.Decoration.mark({ class: "cf-hl-mark" }).range(pos + hit.closeStart, pos + hit.closeStart + 2)
+    );
+  }
+  return decos;
+}
+function buildSourceDecorations(view) {
+  const builder = new CMState.RangeSetBuilder();
+  const decos = [];
+  for (const { from, to } of view.visibleRanges) {
+    let pos = from;
+    while (pos <= to) {
+      const line = view.state.doc.lineAt(pos);
+      if (HIGHLIGHT_LINE_RE.test(line.text)) {
+        const hits = scanHighlights(line.text);
+        decos.push(...lineDecorations(view, line.from, hits));
+      }
+      pos = line.to + 1;
+    }
+  }
+  decos.sort((a, b) => a.from - b.from || a.value.startSide - b.value.startSide);
+  for (const d of decos) builder.add(d.from, d.to, d.value);
+  return builder.finish();
+}
+var highlightEditorExtension = CMView.ViewPlugin.fromClass(
+  class {
+    decorations;
+    constructor(view) {
+      this.decorations = buildSourceDecorations(view);
+    }
+    update(update) {
+      if (update.docChanged || update.viewportChanged) {
+        this.decorations = buildSourceDecorations(update.view);
+      }
+    }
+  },
+  {
+    decorations: (v) => v.decorations
+  }
+);
+
+// src/palette/scrollSync.ts
+function scrollableRange(port) {
+  return Math.max(0, port.scrollHeight - port.clientHeight);
+}
+function mapScrollTop(top, source, target) {
+  const sourceRange = scrollableRange(source);
+  const targetRange = scrollableRange(target);
+  if (sourceRange <= 0 || targetRange <= 0) return 0;
+  if (top <= 0) return 0;
+  if (Math.abs(top - sourceRange) < 2) return targetRange;
+  return Math.round(top / sourceRange * targetRange);
+}
+function registerScrollSync(editor, preview) {
+  let expectedEditor = null;
+  let expectedPreview = null;
+  let frame = null;
+  let pending = null;
+  const consume = (value, expected) => {
+    if (expected === null) return false;
+    return Math.abs(value - expected) <= 1;
+  };
+  const flush = () => {
+    frame = null;
+    const source = pending;
+    pending = null;
+    if (source === "editor") {
+      const target = mapScrollTop(editor.scrollTop, editor, preview);
+      if (Math.abs(target - preview.scrollTop) > 1) {
+        expectedPreview = target;
+        preview.scrollTop = target;
+      }
+    } else if (source === "preview") {
+      const target = mapScrollTop(preview.scrollTop, preview, editor);
+      if (Math.abs(target - editor.scrollTop) > 1) {
+        expectedEditor = target;
+        editor.scrollTop = target;
+      }
+    }
+  };
+  const schedule = (which) => {
+    pending = which;
+    if (frame !== null) return;
+    frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame(flush) : setTimeout(flush, 16);
+  };
+  const onEditor = () => {
+    if (consume(editor.scrollTop, expectedEditor)) {
+      expectedEditor = null;
+      return;
+    }
+    expectedEditor = null;
+    schedule("editor");
+  };
+  const onPreview = () => {
+    if (consume(preview.scrollTop, expectedPreview)) {
+      expectedPreview = null;
+      return;
+    }
+    expectedPreview = null;
+    schedule("preview");
+  };
+  editor.addEventListener("scroll", onEditor, { passive: true });
+  preview.addEventListener("scroll", onPreview, { passive: true });
+  return {
+    destroy() {
+      editor.removeEventListener("scroll", onEditor);
+      preview.removeEventListener("scroll", onPreview);
+      if (frame !== null) {
+        if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
+        else clearTimeout(frame);
+        frame = null;
+      }
+      pending = null;
+    }
+  };
+}
+
+// src/palette/previewView.ts
+var obsidian = __toESM(require("obsidian"));
+var VIEW_TYPE_PREVIEW = "color-format-preview";
+var HEADING_NUMBERING = [
+  { value: "chinese", label: "\u6C49\u5B57", title: "\u7B2C\u4E00\u7AE0 \u6807\u9898 / \u7B2C\u4E00\u8282 \u6807\u9898" },
+  { value: "digit", label: "\u6570\u5B57", title: "\u7B2C1\u7AE0 \u6807\u9898 / \u7B2C1\u8282 \u6807\u9898" },
+  { value: "plain", label: "\u7EAF\u6570\u5B57", title: "1 \u6807\u9898 / 1.1 \u6807\u9898" }
+  // 2026-12-09 第 5 项：删除「序号」——它的 `1.1 / 1.1.1` 与「纯数字」的
+  // `1 / 1.1` 功能重复（都是阿拉伯数字点分编号，只是多带了一层），
+  // 三个选项已经够用，多一个只会让人犹豫。
+];
+var RENDER_DEBOUNCE_MS = 120;
+function setTopTooltip(el, text) {
+  if (!el) return;
+  if (typeof obsidian.setTooltip === "function") {
+    obsidian.setTooltip(el, text, { placement: "top" });
+  }
+}
+function editorWritePreflight(app, file) {
+  if (!file) return;
+  try {
+    if (obsidian.Platform && obsidian.Platform.isDesktopApp === false) return;
+    if (typeof require !== "function") return;
+  } catch {
+    return;
+  }
+  let nodeFs = null;
+  try {
+    nodeFs = require("fs");
+  } catch {
+    return;
+  }
+  if (!nodeFs || typeof nodeFs.accessSync !== "function") return;
+  let fullPath = null;
+  try {
+    const adapter = app?.vault?.adapter;
+    if (adapter) {
+      if (typeof adapter.getFullPath === "function") {
+        try {
+          fullPath = adapter.getFullPath(file.path);
+        } catch {
+        }
+      }
+      if (!fullPath && typeof adapter.getBasePath === "function") {
+        try {
+          const base = adapter.getBasePath();
+          if (base) fullPath = `${String(base).replace(/[\\/]+$/, "")}/${file.path}`;
+        } catch {
+        }
+      }
+    }
+  } catch {
+  }
+  if (!fullPath) return;
+  const mode = nodeFs.constants && typeof nodeFs.constants.W_OK === "number" ? nodeFs.constants.W_OK : 2;
+  nodeFs.accessSync(fullPath, mode);
+}
+var PreviewView = class extends obsidian.ItemView {
+  plugin;
+  /** 当前预览的源文件；由入口（ribbon / 文件切换 / 命令）写入 */
+  file = null;
+  /**
+   * 设置层是否展开。**默认收起**（2026-12-10 改）。
+   *
+   * 为什么默认收起：右栏的用途是「看配色效果」，设置层一展开就盖住大半个手机框，
+   * 用户每次打开右栏都先看到一堆开关、而不是预览。现在只在点顶栏设置按钮时展开，
+   * 点预览区（Light Dismiss）收起。
+   *
+   * 注意：这是**面板自身的瞬时状态**，不写进 data.json——
+   * 记住「上次开着」会让下次打开又盖住预览，与本次要求相反。
+   */
+  settingsOpen = false;
+  /** 分节标题编号方式；实际生效值以 paletteState.headingStyle 为准 */
+  headingStyle = "digit";
+  theme = "light";
+  /** 预览的滚动容器（手机框里的 .cf-converter-preview），不与设置层共用滚动条 */
+  previewEl = null;
+  /** 被锁了最小宽度的侧栏；关闭视图时解绑 */
+  lockedPane = null;
+  /** 悬浮设置层（.cf-settings-overlay），开合靠 .is-visible */
+  settingsEl = null;
+  settingsBtn = null;
+  /** 「以图片导出」按钮：功能未接入，当前隐藏，保留 DOM 供后续启用 */
+  exportBtn = null;
+  /** 顶栏第一行的文档名（次要色，未选文档时是灰提示） */
+  docTitleEl = null;
+  /** 手机导航栏中间的标题 */
+  navTitleEl = null;
+  renderSeq = 0;
+  renderTimer = null;
+  /** 最近一次渲染过的源文件；文章切换的判定基准 */
+  lastSourceFile = null;
+  /** 最近一次读到的原始正文（未上色）：只读徽标与按钮灰化的判定基准 */
+  lastSourceText = null;
+  /** 标题等级小节的 DOM（重画面板时更新，不重建） */
+  levelBadge = null;
+  levelToggle = null;
+  levelBtnPromote = null;
+  levelBtnUp = null;
+  levelBtnDown = null;
+  /** P2-10：标题等级写回进行中。快速连点时只放行第一次，避免两次读改写互相覆盖。 */
+  levelBusy = false;
+  /** 与编辑器的滚动同步；换文件时重建 */
+  scrollSync = null;
+  scrollSyncPath = null;
+  /** 当前绑定的预览滚动元素：容器被重建过就说明旧绑定失效，必须重挂 */
+  scrollSyncEl = null;
+  onEditorChange;
+  /** 状态栏时钟：只在 60s 上跨分钟的那一下改一次文本，不整块重画 */
+  clockTimer = null;
+  clockEl = null;
+  constructor(leaf, plugin) {
+    super(leaf);
+    this.plugin = plugin;
+    this.onEditorChange = () => {
+      const focused = this.app.workspace.getActiveViewOfType(obsidian.MarkdownView);
+      const path = focused ? focused.file?.path ?? "" : this.app.workspace.getActiveFile()?.path ?? "";
+      if (!path || path !== this.file?.path) return;
+      this.scheduleRender();
+    };
+  }
+  getViewType() {
+    return VIEW_TYPE_PREVIEW;
+  }
+  getDisplayText() {
+    return "\u6587\u6863\u9884\u89C8";
+  }
+  getIcon() {
+    return "wand-sparkles";
+  }
+  async onOpen() {
+    const root = this.contentEl;
+    root.empty();
+    root.addClass("cf-preview-view");
+    root.addClass("cf-converter-container");
+    this.theme = document.body.classList.contains("theme-dark") ? "dark" : "light";
+    this.settingsOpen = false;
+    this.headingStyle = this.plugin.paletteState.headingStyle ?? "digit";
+    this.renderHeader(root);
+    this.settingsEl = this.buildSettingsOverlay(root);
+    const frame = this.mountPhoneFrame(root);
+    this.lockPaneMinWidth(root);
+    this.previewEl = frame.content;
+    this.registerEvent(
+      this.app.workspace.on("active-leaf-change", (leaf) => this.onActiveLeafChange(leaf))
+    );
+    this.registerEvent(this.app.workspace.on("editor-change", this.onEditorChange));
+    this.renderSettings();
+    const initial = this.app.workspace.getActiveFile();
+    if (initial && initial.extension === "md") this.file = initial;
+    this.setDocTitle(this.file?.basename ?? "\u672A\u9009\u62E9\u6587\u6863");
+    this.syncSettingsVisibility();
+    await this.renderPreview();
+    this.watchResize(root);
+    this.stopClock();
+    this.clockTimer = window.setInterval(() => this.tickClock(), 3e4);
+    this.clockTimer.unref?.();
+  }
+  /**
+   * 窗口尺寸变了就重算顶栏高度。
+   *
+   * 不能直接 `window.addEventListener`：测试环境里 window 就是 globalThis，
+   * 没有事件接口。真身桌面端一定有 addEventListener，拿不到就当作没有这个能力。
+   */
+  watchResize(root) {
+    const target = window;
+    if (typeof target.addEventListener !== "function") return;
+    const onResize = () => this.syncHeaderHeight(root);
+    target.addEventListener("resize", onResize);
+    this.register(() => target.removeEventListener?.("resize", onResize));
+  }
+  async onClose() {
+    if (this.renderTimer !== null) window.clearTimeout(this.renderTimer);
+    this.renderTimer = null;
+    this.stopClock();
+    this.scrollSync?.destroy();
+    this.scrollSync = null;
+    this.scrollSyncPath = null;
+    this.unlockPaneMinWidth();
+  }
+  stopClock() {
+    if (this.clockTimer !== null) window.clearInterval(this.clockTimer);
+    this.clockTimer = null;
+  }
+  /** 分钟变了才改文本：手机状态栏的时间不需要秒级精度 */
+  tickClock() {
+    if (!this.clockEl) return;
+    const now = clockText();
+    if (this.clockEl.textContent === now) return;
+    this.clockEl.setText(now);
+  }
+  /** 入口统一走这里：设源文件 → 重渲染 */
+  async setFile(file) {
+    this.file = file;
+    this.setDocTitle(file.basename);
+    await this.renderPreview();
+  }
+  // ---------------- 文章切换（参考项目 registerActiveFileChange） ----------------
+  /**
+   * 从事件里的 leaf 取 Markdown 视图。
+   *
+   * 不用 `getActiveViewOfType(MarkdownView)`：右栏获得焦点后它返回 null，
+   * 预览就会退化成「保持上一篇不动」——这正是「切了文章预览不更新」的成因。
+   */
+  markdownViewOf(leaf) {
+    const view = leaf?.view;
+    if (!view) return null;
+    if (view instanceof obsidian.MarkdownView) return view;
+    const candidate = view;
+    return typeof candidate.getViewType === "function" && candidate.getViewType() === "markdown" && candidate.file ? candidate : null;
+  }
+  onActiveLeafChange(leaf) {
+    if (leaf && leaf.view === this) return;
+    const view = this.markdownViewOf(leaf);
+    const file = view?.file ?? this.app.workspace.getActiveFile();
+    if (!file || file.extension !== "md") return;
+    if (this.file?.path !== file.path) {
+      this.file = file;
+      this.setDocTitle(file.basename);
+    }
+    void this.renderPreview();
+    this.syncScroll();
+  }
+  /**
+   * 把预览的滚动绑到「当前这篇」的编辑器上。
+   *
+   * 参考项目在每次 active-leaf-change 时重建绑定；这里多记一个 `scrollSyncPath`，
+   * 同一篇笔记反复触发事件时不重复挂监听（重复挂会让一次滚动同步两遍，看起来像抖动）。
+   */
+  syncScroll() {
+    const path = this.file?.path ?? "";
+    const preview = this.previewEl;
+    if (this.scrollSyncPath === path && this.scrollSync && this.scrollSyncEl === preview) return;
+    this.scrollSync?.destroy();
+    this.scrollSync = null;
+    this.scrollSyncPath = null;
+    this.scrollSyncEl = null;
+    if (!path || !preview) return;
+    const view = this.findMarkdownView(path);
+    const scroller = view?.contentEl.querySelector(".cm-scroller");
+    if (!scroller) return;
+    this.scrollSync = registerScrollSync(scroller, preview);
+    this.scrollSyncPath = path;
+    this.scrollSyncEl = preview;
+  }
+  /** MathJax 只加载一次；失败也不阻塞正文渲染（公式退化成问号而已） */
+  mathJaxReady = null;
+  ensureMathJax() {
+    if (!this.mathJaxReady) {
+      this.mathJaxReady = (0, obsidian.loadMathJax)().catch((err) => {
+        console.warn("[color-format] MathJax \u52A0\u8F7D\u5931\u8D25\uFF0C\u516C\u5F0F\u5C06\u65E0\u6CD5\u6392\u7248", err);
+        this.mathJaxReady = null;
+      });
+    }
+    return this.mathJaxReady;
+  }
+  /**
+   * 按编辑器当前位置把预览推到同一比例处（单向、主动推一次）。
+   *
+   * 与 `registerScrollSync` 的分工：那个管「用户滚动时互相跟随」，
+   * 这个管「内容刚换过、高度变了之后两边别错位」。
+   * 找不到编辑器（这篇没开着）就什么都不做。
+   */
+  alignPreviewToEditor() {
+    const preview = this.previewEl;
+    const path = this.file?.path ?? "";
+    if (!preview || !path) return;
+    const view = this.findMarkdownView(path);
+    const scroller = view?.contentEl.querySelector(".cm-scroller");
+    if (!scroller) return;
+    const target = mapScrollTop(scroller.scrollTop, scroller, preview);
+    if (Math.abs(target - preview.scrollTop) > 1) preview.scrollTop = target;
+  }
+  renderHeader(root) {
+    const bar = root.createDiv({ cls: "cf-preview-header" });
+    const top = bar.createDiv({ cls: "cf-preview-header-top" });
+    const title = top.createDiv({ cls: "cf-toolbar-title" });
+    const pluginLine = title.createDiv({ cls: "cf-toolbar-plugin-line" });
+    pluginLine.createSpan({ cls: "cf-toolbar-plugin-name", text: "\u6DF1\u5EA6\u7F8E\u5316\u5C0F\u52A9\u624B" });
+    this.docTitleEl = title.createDiv({ cls: "cf-toolbar-doc-name", text: "\u672A\u9009\u62E9\u6587\u6863" });
+    const bottom = bar.createDiv({ cls: "cf-preview-header-bottom" });
+    const segment = bottom.createDiv({ cls: "cf-preview-mode-segment" });
+    const modeBtn = segment.createEl("button", {
+      cls: "cf-mode-btn active",
+      attr: { type: "button", "aria-label": "\u9605\u8BFB\u914D\u8272\u9884\u89C8" }
+    });
+    (0, obsidian.setIcon)(modeBtn, "align-left");
+    const actions = bottom.createDiv({ cls: "cf-toolbar-actions" });
+    const iconBtn = (icon, label, onClick) => {
+      const btn = actions.createDiv({ cls: "cf-icon-btn", attr: { "aria-label": label } });
+      (0, obsidian.setIcon)(btn, icon);
+      btn.addEventListener("click", onClick);
+      return btn;
+    };
+    this.settingsBtn = iconBtn("sliders-horizontal", "\u516C\u4F17\u53F7\u6392\u7248\u6837\u5F0F\u8BBE\u7F6E", () => {
+      this.settingsOpen = !this.settingsOpen;
+      this.syncSettingsVisibility();
+    });
+    iconBtn("copy", "\u4FDD\u5B58", () => void this.save());
+    this.exportBtn = iconBtn("send", "\u4EE5\u56FE\u7247\u5BFC\u51FA", () => {
+    });
+    this.exportBtn.addClass("is-hidden");
+  }
+  /**
+   * 悬浮设置层：照 apple-settings-overlay。
+   *
+   * 它不从下往上顶出一块面板，而是从顶栏底下「滑下来」盖住预览上半截
+   * （毛玻璃 + 底部圆角 + 上移 20px 的淡入），预览本身不重排。
+   */
+  /**
+   * 给右栏下最小宽度闸门（照参考项目的 pane-min-width）。
+   *
+   * 为什么必须下在侧栏而不是视图里：用户拖的是侧栏，只有把 min-width 盖在
+   * 侧栏上，拖动才会被顶住；下在 view-content 上会被 Obsidian 写入的行内
+   * width 盖掉，表现为「拖窄了内容被裁切」而不是「拖不动」。
+   *
+   * 400 这个数是量出来的：396px 时机身刚好放得下，380px 起出现横向滚动。
+   * 窄窗口兜底见 styles.css 里 `calc(100vw - 360px)`，避免侧栏把正文挤没。
+   */
+  lockPaneMinWidth(root) {
+    const pane = root.closest(".workspace-split.mod-sidedock");
+    if (!pane) return;
+    pane.classList.add("cf-pane-min-width");
+    pane.style.setProperty("--cf-pane-min-width", "400px");
+    this.lockedPane = pane;
+  }
+  unlockPaneMinWidth() {
+    if (!this.lockedPane) return;
+    this.lockedPane.classList.remove("cf-pane-min-width");
+    this.lockedPane.style.removeProperty("--cf-pane-min-width");
+    this.lockedPane = null;
+  }
+  buildSettingsOverlay(root) {
+    const overlay = root.createDiv({ cls: "cf-settings-overlay" });
+    const area = overlay.createDiv({ cls: "cf-settings-area" });
+    area.createDiv({ cls: "cf-settings-article-wrapper" });
+    this.syncHeaderHeight(root);
+    return overlay;
+  }
+  /** 把顶栏真实高度写进 --cf-header-height（参考项目 --apple-header-height 同款做法） */
+  syncHeaderHeight(root = this.contentEl) {
+    const headerEl = root.querySelector(".cf-preview-header");
+    if (!headerEl) return;
+    const h = headerEl.offsetHeight || 0;
+    if (h > 0) root.style.setProperty("--cf-header-height", `${h}px`);
+  }
+  syncSettingsVisibility() {
+    this.settingsEl?.toggleClass("is-visible", this.settingsOpen);
+    this.settingsBtn?.toggleClass("active", this.settingsOpen);
+  }
+  /**
+   * 手机框：照 phone-frame.js + styles.css 的 .apple-phone-frame 那一套。
+   *
+   * 为什么要有：右栏里的底色、正文色、引号/标点色，最终都是在微信里被人看到的。
+   * 铺满整栏的预览看不出「一行到底能放多少字」，也看不出手机端的留白，
+   * 配色对不对会判断错——这正是参考项目坚持留手机壳的原因。
+   */
+  mountPhoneFrame(root) {
+    const usePhone = !obsidian.Platform.isMobile;
+    const wrapper = root.createDiv({
+      cls: `cf-preview-wrapper ${usePhone ? "mode-phone" : "mode-classic"}`
+    });
+    wrapper.addEventListener("click", () => {
+      if (!this.settingsOpen) return;
+      this.settingsOpen = false;
+      this.syncSettingsVisibility();
+    });
+    if (!usePhone) {
+      return { content: wrapper.createDiv({ cls: "cf-converter-preview markdown-rendered" }) };
+    }
+    const frame = wrapper.createDiv({ cls: "cf-phone-frame" });
+    const status = frame.createDiv({ cls: "cf-phone-status-bar" });
+    this.clockEl = status.createSpan({ cls: "cf-status-time", text: clockText() });
+    status.createDiv({ cls: "cf-status-island" });
+    const icons = status.createDiv({ cls: "cf-status-icons" });
+    const signal = icons.createDiv({ cls: "cf-status-signal" });
+    for (let i = 0; i < 4; i += 1) signal.createSpan({});
+    (0, obsidian.setIcon)(icons.createDiv({ cls: "cf-status-wifi" }), "wifi");
+    icons.createDiv({ cls: "cf-status-battery" }).createDiv({ cls: "cf-status-battery-level" });
+    const nav = frame.createDiv({ cls: "cf-phone-header" });
+    this.navTitleEl = nav.createDiv({ cls: "title", text: "\u672A\u9009\u62E9\u6587\u6863" });
+    const capsule = nav.createDiv({ cls: "cf-phone-capsule" });
+    capsule.createSpan({ cls: "dots", text: "\xB7\xB7\xB7" });
+    capsule.createDiv({ cls: "divider" });
+    capsule.createDiv({ cls: "circle" });
+    const content = frame.createDiv({ cls: "cf-converter-preview markdown-rendered" });
+    frame.createDiv({ cls: "cf-home-indicator" });
+    return { content };
+  }
+  /** 文档名同时进顶栏第一行和手机导航栏 */
+  setDocTitle(name) {
+    if (this.docTitleEl) {
+      this.docTitleEl.setText(name);
+      this.docTitleEl.toggleClass("is-empty", name === "\u672A\u9009\u62E9\u6587\u6863");
+    }
+    if (this.navTitleEl) this.navTitleEl.setText(name);
+    this.syncHeaderHeight();
+  }
+  // ---------------- 预览 ----------------
+  /**
+   * 生成「回写后的 Markdown」。
+   *
+   * 源文本优先取**当前编辑器缓冲区**而不是磁盘：用户可能还没保存，
+   * 预览却去读旧文件，看到的就会是上一次的内容。
+   */
+  async buildMarkdown() {
+    const file = this.file ?? this.app.workspace.getActiveFile();
+    if (!file || file.extension !== "md") return null;
+    this.file = file;
+    this.setDocTitle(file.basename);
+    const source = await this.readSource(file);
+    if (this.file?.path !== file.path) return null;
+    this.lastSourceText = source;
+    this.refreshLevelUi();
+    const state = this.plugin.paletteState;
+    const palette = resolveEffectivePalette(state[this.theme], state.switches);
+    const out = applyPaletteToMarkdown(source, palette, {
+      background: true,
+      // 2026-12-09：此前这里没传 headingStyle，所以分节标题的 4 个按钮
+      // 只改了状态和按钮高亮，预览里的标题纹丝不动——用户报的就是这条。
+      headingStyle: state.headingStyle ?? "digit"
+    });
+    return out.changed ? out.markdown : null;
+  }
+  /**
+   * 取源文本：这篇正开着就用编辑器缓冲区（用户可能还没存盘），否则读磁盘。
+   *
+   * 不用 `getActiveViewOfType(MarkdownView)`：它只认「当前焦点」那一篇，
+   * 而右栏获得焦点后返回 null，预览就会退化成读旧文件。
+   */
+  async readSource(file) {
+    const view = this.findEditorView(file);
+    if (view) return view.editor.getValue();
+    try {
+      return await this.app.vault.read(file);
+    } catch {
+      return "";
+    }
+  }
+  /** 找到开着这篇笔记的 Markdown 视图（没开着返回 null） */
+  findMarkdownView(path) {
+    for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
+      const view = this.markdownViewOf(leaf);
+      if (view?.file?.path === path) return view;
+    }
+    return null;
+  }
+  findEditorView(file) {
+    const view = this.findMarkdownView(file.path);
+    return view?.editor ? { editor: view.editor } : null;
+  }
+  scheduleRender() {
+    if (this.renderTimer !== null) window.clearTimeout(this.renderTimer);
+    this.renderTimer = window.setTimeout(() => {
+      this.renderTimer = null;
+      void this.renderPreview();
+    }, RENDER_DEBOUNCE_MS);
+  }
+  async renderPreview() {
+    const el = this.previewEl;
+    if (!el) return;
+    const seq = ++this.renderSeq;
+    const markdown = await this.buildMarkdown();
+    if (seq !== this.renderSeq || !this.previewEl) return;
+    const target = this.previewEl;
+    target.empty();
+    const palette = resolveEffectivePalette(
+      this.plugin.paletteState[this.theme],
+      this.plugin.paletteState.switches
+    );
+    if (markdown === null) {
+      target.createDiv({
+        cls: "cf-preview-empty",
+        text: "\u5F53\u524D\u6CA1\u6709\u53EF\u9884\u89C8\u7684\u7B14\u8BB0\u3002\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0\uFF0C\u6216\u5728\u6B63\u6587\u53F3\u952E\u9009\u300C\u4E00\u952E\u7F8E\u5316\u300D\u3002"
+      });
+      target.style.background = "var(--background-primary)";
+      return;
+    }
+    target.style.background = "var(--background-primary)";
+    await this.ensureMathJax();
+    await obsidian.MarkdownRenderer.render(this.app, markdown, target, this.file?.path ?? "", this);
+    this.lastSourceFile = this.file;
+    this.syncScroll();
+    this.alignPreviewToEditor();
+  }
+  // ---------------- 设置面板 ----------------
+  renderSettings() {
+    const el = this.settingsEl;
+    if (!el) return;
+    el.empty();
+    this.section(el, "\u914D\u8272\u65B9\u6848", (box) => {
+      const grid = box.createDiv({ cls: "cf-scheme-grid" });
+      this.schemeButton(grid, builtinId(this.theme), "\u9ED8\u8BA4", DEFAULT_PALETTE[this.theme]);
+      for (const preset of colorTxtPresetsOf(this.theme)) {
+        this.schemeButton(grid, preset.id, preset.name, preset.palette);
+      }
+    });
+    this.section(el, "\u8272\u5F69\u4EE4\u724C", (box) => {
+      for (const meta of PALETTE_META) {
+        this.paletteRow(box, meta.key, meta.name);
+      }
+    });
+    this.section(el, "\u6807\u9898\u7B49\u7EA7", (box) => {
+      const row = box.createDiv({ cls: "cf-level-row" });
+      const head = row.createDiv({ cls: "cf-palette-row__head" });
+      head.createSpan({ cls: "cf-palette-row__name", text: "\u6807\u9898\u7B49\u7EA7" });
+      this.levelBadge = head.createSpan({ cls: "cf-level-badge", text: "\u2014" });
+      setTopTooltip(this.levelBadge, "\u6B63\u6587\u5F53\u524D\u6700\u9AD8\u6807\u9898\u7B49\u7EA7\uFF08\u53EA\u8BFB\uFF0C\u4E0D\u53EF\u70B9\u51FB\uFF09");
+      const levelEnabled = this.plugin.paletteState.headingLevel?.enabled !== false;
+      this.levelToggle = head.createEl("button", {
+        cls: `cf-palette-row__toggle${levelEnabled ? " is-on" : ""}`,
+        attr: {
+          role: "switch",
+          "aria-checked": levelEnabled ? "true" : "false"
+        }
+      });
+      setTopTooltip(this.levelToggle, levelEnabled ? "\u70B9\u51FB\u5173\u95ED\u6807\u9898\u7B49\u7EA7\u529F\u80FD" : "\u70B9\u51FB\u5F00\u542F\u6807\u9898\u7B49\u7EA7\u529F\u80FD");
+      this.levelToggle.addEventListener("click", () => {
+        const state = this.plugin.paletteState;
+        const cur = state.headingLevel?.enabled !== false;
+        state.headingLevel = { enabled: !cur };
+        this.persist();
+        this.renderSettings();
+      });
+      const grid = box.createDiv({ cls: "cf-heading-grid cf-level-grid" });
+      const make = (label, title, op) => {
+        const btn = grid.createEl("button", {
+          cls: "cf-heading-btn",
+          text: label,
+          attr: { "data-level-op": op.kind === "shift" ? op.delta === -1 ? "up" : "down" : "reset" }
+        });
+        setTopTooltip(btn, title);
+        btn.addEventListener("click", () => {
+          void this.applyLevelOp(op);
+        });
+        return btn;
+      };
+      this.levelBtnPromote = make("\u91CD\u7F6E", "\u6807\u9898\u7B49\u7EA7\u56DE\u5230\u4ECE h1 \u5F00\u59CB\uFF08\u5176\u4F59\u5C42\u7EA7\u8DDF\u7740\u8D70\uFF09", { kind: "reset" });
+      this.levelBtnUp = make("\u589E\u5927\u6807\u9898\u53F7", "\u5168\u7BC7\u6807\u9898\u5404\u5347\u4E00\u7EA7\uFF08h3\u2192h2\uFF09", { kind: "shift", delta: -1 });
+      this.levelBtnDown = make("\u51CF\u5C0F\u6807\u9898\u53F7", "\u5168\u7BC7\u6807\u9898\u5404\u964D\u4E00\u7EA7\uFF08h1\u2192h2\uFF09", { kind: "shift", delta: 1 });
+      this.refreshLevelUi();
+    });
+    this.section(el, "\u5206\u8282\u6807\u9898", (box) => {
+      const grid = box.createDiv({ cls: "cf-heading-grid" });
+      for (const opt of HEADING_NUMBERING) {
+        const btn = grid.createEl("button", {
+          cls: `cf-heading-btn${this.headingStyle === opt.value ? " is-active" : ""}`,
+          text: opt.label
+        });
+        setTopTooltip(btn, opt.title);
+        btn.addEventListener("click", () => {
+          this.headingStyle = opt.value;
+          this.plugin.paletteState.headingStyle = opt.value;
+          this.persist();
+          this.renderSettings();
+          this.scheduleRender();
+        });
+      }
+    });
+  }
+  /**
+   * 配色方案按钮：只显示方案名，选中态高亮。
+   *
+   * 2026-12-09 修正：原先按钮里还挂了一排三个小色点做配色预览，
+   * 但右栏只有 300～400px、按钮是两列均分，那排圆点压在了方案名上面，
+   * 用户看到的是「文字被几个小圆点挡住」。色点预览的收益远不如可读性，
+   * 直接去掉——用户点下去就能在预览区看到真实效果，不需要按钮上再示意一次。
+   */
+  schemeButton(grid, id, name, palette) {
+    const btn = grid.createEl("button", {
+      cls: `cf-scheme-btn${this.plugin.paletteState.selectedId[this.theme] === id ? " is-active" : ""}`
+    });
+    setTopTooltip(btn, name);
+    btn.createSpan({ cls: "cf-scheme-btn__name", text: name });
+    btn.addEventListener("click", () => {
+      const state = this.plugin.paletteState;
+      state[this.theme] = { ...palette };
+      state.selectedId[this.theme] = id;
+      this.persist();
+      this.renderSettings();
+      this.scheduleRender();
+    });
+  }
+  /**
+   * 一个色位占**两行**（2026-12-10 方案 A 由三行改两行）：
+   *
+   *   第 1 行 `__head`     —— 名称 + 开关（开关紧跟在名称右边）
+   *   第 2 行 `__swatches` —— 6 个六色色点（红橙黄绿蓝紫）
+   *
+   * 原来还有第 3 行 `__custom`（自定义胶囊 + 原生取色器），方案 A 一并删掉：
+   * 纯 Markdown 的 `==…==` 只认六个颜色，放一个「自定义」取色器进去，
+   * 用户选到的色值写不进文件，等于骗人。
+   *
+   * 为什么要两段分开：早先这两段塞在同一个 flex 行里，靠 CSS 想让它们
+   * 「看起来分两行」，但 DOM 上没有独立段，结果永远挤成一行。
+   * 结构决定布局——先做成真正的兄弟节点，CSS 才有东西可排。
+   *
+   * 2026-12-10 第二次收口：章节标题也补了开关，5 个色位一律带开关，
+   * 不再区分「必选位 / 可选位」——见 `resolveEffectivePalette`。
+   */
+  paletteRow(box, key, name) {
+    const state = this.plugin.paletteState;
+    const row = box.createDiv({ cls: "cf-palette-row" });
+    const head = row.createDiv({ cls: "cf-palette-row__head" });
+    head.createSpan({ cls: "cf-palette-row__name", text: name });
+    {
+      const tg = head.createEl("button", {
+        cls: `cf-palette-row__toggle${state.switches[key] !== false ? " is-on" : ""}`,
+        attr: { role: "switch" }
+      });
+      setTopTooltip(tg, state.switches[key] !== false ? "\u70B9\u51FB\u5173\u95ED\u8BE5\u8272\u4F4D" : "\u70B9\u51FB\u5F00\u542F\u8BE5\u8272\u4F4D");
+      tg.addEventListener("click", () => {
+        const sw = state.switches;
+        if (sw[key] === false) delete sw[key];
+        else sw[key] = false;
+        this.persist();
+        this.renderSettings();
+        this.scheduleRender();
+      });
+      tg.setAttribute("aria-checked", state.switches[key] !== false ? "true" : "false");
+    }
+    const swatches = row.createDiv({ cls: "cf-palette-row__swatches" });
+    for (const hc of MD_HIGHLIGHT_COLORS) {
+      const on = state[this.theme][key].toLowerCase() === hc.fallback.toLowerCase();
+      const dot = swatches.createEl("button", {
+        cls: `cf-swatch${on ? " is-active" : ""}`,
+        attr: {
+          // emoji 同时写进 data 属性：测试与无障碍都能拿到「这一颗是哪个颜色」
+          "data-color-id": hc.id
+        }
+      });
+      setTopTooltip(dot, hc.name);
+      dot.style.setProperty("--cf-swatch-color", hc.fallback);
+      dot.addEventListener("click", () => this.setPaletteColor(key, hc.fallback));
+    }
+  }
+  /** 写一个色位并视为「离开原方案」 */
+  setPaletteColor(key, color) {
+    const state = this.plugin.paletteState;
+    if (state[this.theme][key] === color) return;
+    state[this.theme][key] = color;
+    state.selectedId[this.theme] = null;
+    this.persist();
+    this.renderSettings();
+    this.scheduleRender();
+  }
+  /**
+   * 刷新只读徽标与三个按钮的灰化态。
+   *
+   * 判据全部由 `lastSourceText` 现算，不存偏移量（R3）：文件里改一个 `#`
+   * 徽标就该跟着变，缓存值迟早和文件对不上。
+   */
+  refreshLevelUi() {
+    const md = this.lastSourceText;
+    const range2 = md === null ? null : headingLevelRange(md);
+    const disabled = this.plugin.paletteState.headingLevel?.enabled === false;
+    if (this.levelBadge) {
+      this.levelBadge.setText(disabled ? "\u2014" : range2 ? `h${range2.min}` : "\u2014");
+      setTopTooltip(this.levelBadge, disabled ? "\u6807\u9898\u7B49\u7EA7\u529F\u80FD\u5DF2\u5173\u95ED\uFF08\u53EA\u8BFB\uFF09" : "\u6B63\u6587\u5F53\u524D\u6700\u9AD8\u6807\u9898\u7B49\u7EA7\uFF08\u53EA\u8BFB\uFF0C\u4E0D\u53EF\u70B9\u51FB\uFF09");
+    }
+    if (this.levelToggle) {
+      if (disabled) this.levelToggle.classList.remove("is-on");
+      else this.levelToggle.classList.add("is-on");
+      this.levelToggle.setAttribute("aria-checked", disabled ? "false" : "true");
+      setTopTooltip(this.levelToggle, disabled ? "\u70B9\u51FB\u5F00\u542F\u6807\u9898\u7B49\u7EA7\u529F\u80FD" : "\u70B9\u51FB\u5173\u95ED\u6807\u9898\u7B49\u7EA7\u529F\u80FD");
+    }
+    if (disabled) {
+      for (const btn of [this.levelBtnPromote, this.levelBtnUp, this.levelBtnDown]) {
+        if (!btn) continue;
+        btn.disabled = true;
+        setTopTooltip(btn, "\u6807\u9898\u7B49\u7EA7\u5DF2\u5728\u914D\u7F6E\u91CC\u5173\u95ED");
+      }
+      return;
+    }
+    if (this.levelBtnPromote) {
+      setTopTooltip(this.levelBtnPromote, "\u6807\u9898\u7B49\u7EA7\u56DE\u5230\u4ECE h1 \u5F00\u59CB\uFF08\u5176\u4F59\u5C42\u7EA7\u8DDF\u7740\u8D70\uFF09");
+    }
+    if (this.levelBtnUp) {
+      this.levelBtnUp.disabled = range2 === null || range2.min <= 1;
+      setTopTooltip(
+        this.levelBtnUp,
+        range2 === null ? "\u6B63\u6587\u8FD8\u6CA1\u6709\u6807\u9898" : range2.min <= 1 ? "\u5DF2\u6709 h1\uFF0C\u65E0\u6CD5\u518D\u589E\u5927" : "\u5168\u7BC7\u6807\u9898\u5404\u5347\u4E00\u7EA7\uFF08h3\u2192h2\uFF09"
+      );
+    }
+    if (this.levelBtnDown) {
+      this.levelBtnDown.disabled = range2 === null || range2.max >= 6;
+      setTopTooltip(
+        this.levelBtnDown,
+        range2 === null ? "\u6B63\u6587\u8FD8\u6CA1\u6709\u6807\u9898" : range2.max >= 6 ? "\u5DF2\u6709 h6\uFF0C\u65E0\u6CD5\u518D\u51CF\u5C0F" : "\u5168\u7BC7\u6807\u9898\u5404\u964D\u4E00\u7EA7\uFF08h1\u2192h2\uFF09"
+      );
+    }
+  }
+  /**
+   * 执行一次标题等级操作。
+   *
+   * ---------------- 2026-12-11 重构（用户 m10886 第 1、2、4 项） ----------------
+   *
+   * 旧实现借用 `applyPaletteToMarkdown()`（上色管线）来定级，两个后果都成了报障：
+   *   1. 上色管线给**每一行**追加行标记 `<!--cf-->`，于是「点一下按钮，正文每行
+   *      结尾多出 `<!--cf-->`」；
+   *   2. 它还会按右栏保存的配色给整篇重新包 `==高亮==`，等于「点按钮顺手改了样式」。
+   *
+   * 现在只做一件事：改行首 `#` 的个数。走 `shiftHeadingLevels` / `resetHeadingLevels`
+   * 两个纯函数，产出的整篇文本与原文的差异只在标题行的 `#` 段——不碰样式、不写标记、
+   * 不重排正文。写回仍然走 `writeMarkdown`（`editor.transaction`，一步撤销）。
+   */
+  async applyLevelOp(op) {
+    const file = this.file ?? this.app.workspace.getActiveFile();
+    if (!file || file.extension !== "md") {
+      new obsidian.Notice("\u6CA1\u6709\u53EF\u4F5C\u7528\u7684\u7B14\u8BB0");
+      return;
+    }
+    if (this.plugin.paletteState.headingLevel?.enabled === false) {
+      new obsidian.Notice("\u6807\u9898\u7B49\u7EA7\u5DF2\u5728\u914D\u7F6E\u91CC\u5173\u95ED");
+      return;
+    }
+    if (this.levelBusy) return;
+    this.levelBusy = true;
+    try {
+      const evaluate = (src) => {
+        if (op.kind === "shift") {
+          const out2 = shiftHeadingLevels(src, op.delta);
+          if (out2.blocked) {
+            return { ok: false, notice: "\u6709\u6807\u9898\u5DF2\u5230 h1 \u6216 h6\uFF0C\u8FD9\u6B21\u8C03\u6574\u4F1A\u8D8A\u754C\uFF0C\u5DF2\u53D6\u6D88\uFF08\u4E0D\u505A\u534A\u622A\u6539\u52A8\uFF09" };
+          }
+          if (!out2.changed) return { ok: false, notice: "\u6CA1\u6709\u53EF\u8C03\u6574\u7684\u6807\u9898" };
+          return {
+            ok: true,
+            next: out2.markdown,
+            message: `\u5DF2\u8C03\u6574 ${out2.count} \u6761\u6807\u9898\uFF0CCtrl+Z \u53EF\u64A4\u9500`
+          };
+        }
+        const out = resetHeadingLevels(src);
+        if (out.blocked) {
+          return { ok: false, notice: "\u91CD\u7F6E\u540E\u4F1A\u8D85\u51FA h6\uFF0C\u5DF2\u53D6\u6D88\uFF08\u4E0D\u505A\u534A\u622A\u6539\u52A8\uFF09" };
+        }
+        if (out.from === null) return { ok: false, notice: "\u6B63\u6587\u91CC\u8FD8\u6CA1\u6709\u6807\u9898\uFF0C\u65E0\u4ECE\u91CD\u7F6E" };
+        if (!out.changed) {
+          return { ok: false, notice: "\u6807\u9898\u7B49\u7EA7\u672C\u6765\u5C31\u4ECE h1 \u5F00\u59CB\uFF0C\u672A\u6539\u52A8" };
+        }
+        return {
+          ok: true,
+          next: out.markdown,
+          message: out.from === 1 ? `\u6807\u9898\u8DF3\u7EA7\u5DF2\u6392\u987A\uFF08\u5171 ${out.count} \u6761\uFF09\uFF0CCtrl+Z \u53EF\u64A4\u9500` : `\u6807\u9898\u5DF2\u4ECE h1 \u91CD\u65B0\u8D77\u7EA7\uFF08\u539F\u4E3A h${out.from}\uFF0C\u5171 ${out.count} \u6761\uFF09\uFF0CCtrl+Z \u53EF\u64A4\u9500`
+        };
+      };
+      const source = await this.readSource(file);
+      const first = evaluate(source);
+      if (!first.ok) {
+        new obsidian.Notice(first.notice);
+        return;
+      }
+      let message = first.message;
+      let writtenNext = first.next;
+      try {
+        const result = await this.writeMarkdown(file, first.next, (data) => {
+          const recalculated = evaluate(data);
+          if (!recalculated.ok) return { applied: false, notice: recalculated.notice };
+          return { applied: true, markdown: recalculated.next, message: recalculated.message };
+        });
+        if (result && result.applied === false) {
+          new obsidian.Notice(result.notice || "\u6587\u4EF6\u5DF2\u53D8\u5316\uFF0C\u8BF7\u91CD\u8BD5", 6e3);
+          return;
+        }
+        if (result && result.applied === true) {
+          if (result.message) message = result.message;
+          if (typeof result.markdown === "string") writtenNext = result.markdown;
+        }
+      } catch (err) {
+        console.error("[color-format] \u6807\u9898\u7B49\u7EA7\u5199\u56DE\u5931\u8D25", err);
+        let channel2 = "vault";
+        try {
+          if (this.findEditorView(file)) channel2 = "editor";
+        } catch {
+        }
+        diag("palette: \u6807\u9898\u7B49\u7EA7\u5199\u56DE\u5931\u8D25", {
+          op: op?.kind ?? "unknown",
+          channel: channel2,
+          path: file.path,
+          error: errText(err)
+        });
+        new obsidian.Notice("\u5199\u5165\u5931\u8D25\uFF0C\u539F\u6587\u672A\u6539");
+        return;
+      }
+      let channel = "vault";
+      try {
+        if (this.findEditorView(file)) channel = "editor";
+      } catch {
+      }
+      diag("palette: \u6807\u9898\u7B49\u7EA7\u5199\u56DE\u5B8C\u6210", { op: op?.kind ?? "unknown", channel, message });
+      new obsidian.Notice(message);
+      await this.renderPreview();
+      this.lastSourceText = writtenNext;
+      this.renderSettings();
+    } finally {
+      this.levelBusy = false;
+    }
+  }
+  /**
+   * 写回正文：编辑器开着就走 `editor.transaction`（一步撤销），否则 `vault.process`。
+   *
+   * 为什么不用 `setValue`：它清空整个缓冲区、且**不进撤销栈**，
+   * 用户改错只能去文件恢复里找。`process` 在「读到最新 → 写回」之间是原子的。
+   */
+  async writeMarkdown(file, markdown, recompute) {
+    const view = this.findEditorView(file);
+    if (view) {
+      editorWritePreflight(this.app, file);
+      const { editor } = view;
+      const before = typeof editor.getValue === "function" ? editor.getValue() : "";
+      const selections = typeof editor.listSelections === "function" ? editor.listSelections() : [];
+      const mappedOffsets = [];
+      if (before && selections.length > 0 && typeof editor.getCursor === "function" && typeof editor.posToOffset === "function" && typeof editor.offsetToPos === "function") {
+        let prefix = 0;
+        const maxPrefix = Math.min(before.length, markdown.length);
+        while (prefix < maxPrefix && before[prefix] === markdown[prefix]) prefix += 1;
+        let suffix = 0;
+        const maxSuffix = Math.min(before.length - prefix, markdown.length - prefix);
+        while (suffix < maxSuffix && before[before.length - 1 - suffix] === markdown[markdown.length - 1 - suffix]) suffix += 1;
+        const mapOffset = (offset) => {
+          const oldLen = before.length;
+          const newLen = markdown.length;
+          if (offset <= prefix) return offset;
+          if (offset >= oldLen - suffix) return newLen - (oldLen - offset);
+          const oldMid = oldLen - suffix - prefix;
+          const newMid = newLen - suffix - prefix;
+          if (oldMid <= 0) return prefix;
+          const mapped = prefix + Math.round((offset - prefix) / oldMid * newMid);
+          return Math.max(prefix, Math.min(newLen - suffix, mapped));
+        };
+        for (const sel of selections) {
+          mappedOffsets.push({
+            anchor: mapOffset(editor.posToOffset(sel.anchor)),
+            head: mapOffset(editor.posToOffset(sel.head))
+          });
+        }
+      }
+      const last = editor.lastLine();
+      const cursor = editor.getCursor();
+      editor.transaction({
+        changes: [
+          {
+            from: { line: 0, ch: 0 },
+            to: { line: last, ch: editor.getLine(last).length },
+            text: markdown
+          }
+        ]
+      });
+      if (mappedOffsets.length > 0 && typeof editor.setSelections === "function") {
+        editor.setSelections(mappedOffsets.map((r) => ({
+          anchor: editor.offsetToPos(r.anchor),
+          head: editor.offsetToPos(r.head)
+        })));
+        return { applied: true, markdown };
+      }
+      const line = Math.min(cursor.line, editor.lastLine());
+      editor.setCursor({ line, ch: Math.min(cursor.ch, editor.getLine(line).length) });
+      return { applied: true, markdown };
+    }
+    let outcome = null;
+    await this.app.vault.process(file, (data) => {
+      if (typeof recompute === "function") {
+        const recalculated = recompute(data);
+        outcome = recalculated;
+        if (recalculated && recalculated.applied === false) return data;
+        if (recalculated && typeof recalculated.markdown === "string") return recalculated.markdown;
+        return data;
+      }
+      return markdown;
+    });
+    if (outcome) return outcome;
+    return { applied: true, markdown };
+  }
+  /**
+   * 小节：照参考项目 createSection —— `<label class="apple-setting-label">`
+   * 后面接 `<div class="apple-setting-content">`。标签用 label 元素而不是 div，
+   * 是为了和参考项目的 DOM 一致（无障碍上也更正确：它确实是一个分组的名字）。
+   */
+  section(parent, label, build) {
+    const wrap = parent.createDiv({ cls: "cf-setting-section" });
+    wrap.createEl("label", { cls: "cf-setting-label", text: label });
+    const box = wrap.createDiv({ cls: "cf-setting-content" });
+    build(box);
+  }
+  colorRow(box, key, name, desc) {
+    const state = this.plugin.paletteState;
+    new obsidian.Setting(box).setName(name).setDesc(desc).addColorPicker((cp) => {
+      cp.setValue(state[this.theme][key]);
+      cp.onChange((v) => {
+        if (state[this.theme][key] === v) return;
+        state[this.theme][key] = v;
+        state.selectedId[this.theme] = null;
+        this.persist();
+        this.scheduleRender();
+      });
+    }).addExtraButton((b) => {
+      b.setIcon("rotate-ccw").setTooltip("\u6062\u590D\u9ED8\u8BA4").onClick(() => {
+        state[this.theme][key] = DEFAULT_PALETTE[this.theme][key];
+        state.selectedId[this.theme] = null;
+        this.persist();
+        this.renderSettings();
+        this.scheduleRender();
+      });
+    });
+  }
+  // ---------------- 保存 ----------------
+  persist() {
+    void this.plugin.savePaletteState();
+  }
+  /**
+   * 把配色写进当前笔记。
+   *
+   * 用 `vault.process` 而不是 `vault.modify`：前者在「读到最新内容 → 写回」
+   * 之间是原子的，用户在预览期间于别处改了文件也不会被这次写入覆盖掉。
+   *
+   * 关于撤销：外部写入不进编辑器的撤销栈，所以提示语写的是
+   * 「可在文件恢复里找回」而不是「Ctrl+Z」——写一个按不动的快捷键等于误导。
+   */
+  async save() {
+    const file = this.file ?? this.app.workspace.getActiveFile();
+    if (!file || file.extension !== "md") {
+      new obsidian.Notice("\u6CA1\u6709\u53EF\u4FDD\u5B58\u7684\u7B14\u8BB0");
+      return;
+    }
+    const state = this.plugin.paletteState;
+    const palette = resolveEffectivePalette(state[this.theme], state.switches);
+    let changed = false;
+    let out = { markdown: "", changed: false };
+    await this.app.vault.process(file, (data) => {
+      out = applyPaletteToMarkdown(data, palette, {
+        background: true,
+        crossLine: state.crossLine !== false,
+        headingStyle: state.headingStyle ?? "digit"
+      });
+      changed = out.changed && out.markdown !== data;
+      return out.markdown;
+    });
+    if (!changed) {
+      new obsidian.Notice("\u6CA1\u6709\u53EF\u5199\u5165\u7684\u5185\u5BB9\uFF08\u6574\u7BC7\u90FD\u5728\u4EE3\u7801\u5757\u6216\u5DF2\u662F\u6700\u65B0\uFF09");
+      return;
+    }
+    const view = this.findEditorView(file);
+    if (view) view.editor.setValue(out.markdown);
+    new obsidian.Notice("\u5DF2\u5199\u5165\u914D\u8272\uFF0CCtrl+Z \u53EF\u64A4\u9500\uFF08\u4E5F\u53EF\u5728\u6587\u4EF6\u6062\u590D\u91CC\u627E\u56DE\u65E7\u7248\u672C\uFF09");
+    await this.renderPreview();
+  }
+};
+function clockText() {
+  const now = /* @__PURE__ */ new Date();
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
 
 // src/commands/index.ts
 var COMMAND_TABLE = [
@@ -1011,6 +3340,44 @@ function describeUsage(usage, price = NO_PRICE) {
   return parts.join(" \xB7 ");
 }
 
+// src/ai/pricingTable.ts
+var BUILTIN_PRICE_TABLE = {
+  checkedAt: "2026-12-02",
+  sourceUrl: "https://api-docs.deepseek.com/zh-cn/quick_start/pricing",
+  models: {
+    "deepseek-flash": {
+      peak: { inputMiss: 2, inputHit: 0.04, output: 8 },
+      offPeak: { inputMiss: 1, inputHit: 0.02, output: 4 }
+    },
+    "deepseek-v4-pro": {
+      peak: { inputMiss: 9, inputHit: 0.3, output: 27 },
+      offPeak: { inputMiss: 4.5, inputHit: 0.15, output: 13.5 }
+    }
+  }
+};
+var LEGACY_ALIASES = {
+  "deepseek-v4-flash": "deepseek-flash",
+  "deepseek-v4-flash-vision-exp": "deepseek-flash"
+};
+function normalizeModelId(model) {
+  const s = model.trim().toLowerCase();
+  if (!s) return "";
+  const slash = s.lastIndexOf("/");
+  return slash >= 0 ? s.slice(slash + 1) : s;
+}
+function findModelPrice(model, table = BUILTIN_PRICE_TABLE) {
+  const id = normalizeModelId(model);
+  if (!id) return null;
+  const resolved = LEGACY_ALIASES[id] ?? id;
+  const price = table.models[resolved];
+  if (!price) return null;
+  return { modelId: resolved, price };
+}
+function describeTier(tier, currency = "CNY") {
+  const sym = costSymbol(currency);
+  return `\u672A\u547D\u4E2D ${sym}${tier.inputMiss} \xB7 \u547D\u4E2D ${sym}${tier.inputHit} \xB7 \u8F93\u51FA ${sym}${tier.output}\uFF08\u5143/\u767E\u4E07 tokens\uFF09`;
+}
+
 // src/pipeline/usageLedger.ts
 function localDay(d = /* @__PURE__ */ new Date()) {
   const y = d.getFullYear();
@@ -1121,44 +3488,6 @@ function isRealDay(day) {
 }
 function nonNeg(v) {
   return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
-}
-
-// src/ai/pricingTable.ts
-var BUILTIN_PRICE_TABLE = {
-  checkedAt: "2026-12-02",
-  sourceUrl: "https://api-docs.deepseek.com/zh-cn/quick_start/pricing",
-  models: {
-    "deepseek-flash": {
-      peak: { inputMiss: 2, inputHit: 0.04, output: 8 },
-      offPeak: { inputMiss: 1, inputHit: 0.02, output: 4 }
-    },
-    "deepseek-v4-pro": {
-      peak: { inputMiss: 9, inputHit: 0.3, output: 27 },
-      offPeak: { inputMiss: 4.5, inputHit: 0.15, output: 13.5 }
-    }
-  }
-};
-var LEGACY_ALIASES = {
-  "deepseek-v4-flash": "deepseek-flash",
-  "deepseek-v4-flash-vision-exp": "deepseek-flash"
-};
-function normalizeModelId(model) {
-  const s = model.trim().toLowerCase();
-  if (!s) return "";
-  const slash = s.lastIndexOf("/");
-  return slash >= 0 ? s.slice(slash + 1) : s;
-}
-function findModelPrice(model, table = BUILTIN_PRICE_TABLE) {
-  const id = normalizeModelId(model);
-  if (!id) return null;
-  const resolved = LEGACY_ALIASES[id] ?? id;
-  const price = table.models[resolved];
-  if (!price) return null;
-  return { modelId: resolved, price };
-}
-function describeTier(tier, currency = "CNY") {
-  const sym = costSymbol(currency);
-  return `\u672A\u547D\u4E2D ${sym}${tier.inputMiss} \xB7 \u547D\u4E2D ${sym}${tier.inputHit} \xB7 \u8F93\u51FA ${sym}${tier.output}\uFF08\u5143/\u767E\u4E07 tokens\uFF09`;
 }
 
 // src/ai/cost.ts
@@ -1441,49 +3770,9 @@ function formatUpdatedAt(iso) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-// src/debug/diag.ts
-var LOG_PATH = ".obsidian/plugins/color-format/diag.log";
-function pad(n, width = 2) {
-  return String(n).padStart(width, "0");
-}
-function stamp() {
-  const d = /* @__PURE__ */ new Date();
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
-}
-function fmt(v) {
-  let s;
-  if (typeof v === "string") s = v;
-  else if (v instanceof Error) s = `${v.name}: ${v.message}`;
-  else {
-    try {
-      s = JSON.stringify(v) ?? String(v);
-    } catch {
-      s = String(v);
-    }
-  }
-  s = s.replace(/\s+/g, " ");
-  return s.length > 160 ? `${s.slice(0, 160)}\u2026` : s;
-}
-function diag(tag, detail = {}) {
-  const parts = Object.entries(detail).map(([k, v]) => `${k}=${fmt(v)}`);
-  const line = `[${stamp()}] ${tag}${parts.length > 0 ? ` | ${parts.join(" ")}` : ""}
-`;
-  const app = globalThis.app;
-  try {
-    const write = app?.vault?.adapter?.append;
-    if (!write) return;
-    void write.call(app?.vault?.adapter, LOG_PATH, line).catch(() => {
-    });
-  } catch {
-  }
-}
-function errText(e) {
-  if (e instanceof Error) return `${e.name}: ${e.message}`;
-  return String(e);
-}
-
 // src/settings/tab.ts
-var FormatSettingTab = class extends import_obsidian.PluginSettingTab {
+var obsidian2 = __toESM(require("obsidian"));
+var FormatSettingTab = class extends obsidian2.PluginSettingTab {
   plugin;
   activeTab = DEFAULT_TAB;
   /** 本次 display() 里成功画出的控件数 / 失败的块数，页脚与测试都读它 */
@@ -1751,7 +4040,7 @@ var FormatSettingTab = class extends import_obsidian.PluginSettingTab {
     this.plugin.settings.sectionCollapsed = next;
     this.display();
     void this.plugin.saveSettings().catch((e) => {
-      new import_obsidian.Notice(`\u6298\u53E0\u72B6\u6001\u672A\u80FD\u4FDD\u5B58\uFF1A${errText(e)}`);
+      new obsidian2.Notice(`\u6298\u53E0\u72B6\u6001\u672A\u80FD\u4FDD\u5B58\uFF1A${errText(e)}`);
       diag(`\u8BB0\u4F4F\u5206\u7EC4\u300C${section.id}\u300D\u6298\u53E0\u72B6\u6001\u5931\u8D25\uFF1A${errText(e)}`);
     });
   }
@@ -1889,10 +4178,10 @@ var FormatSettingTab = class extends import_obsidian.PluginSettingTab {
     this.display();
     try {
       const res = await this.plugin.refreshBalance();
-      new import_obsidian.Notice(res.message);
+      new obsidian2.Notice(res.message);
     } catch (e) {
       diag("\u8BBE\u7F6E\u9875\u5237\u65B0\u4F59\u989D\u5931\u8D25", { err: errText(e) });
-      new import_obsidian.Notice(`\u5237\u65B0\u4F59\u989D\u5931\u8D25\uFF1A${errText(e)}`);
+      new obsidian2.Notice(`\u5237\u65B0\u4F59\u989D\u5931\u8D25\uFF1A${errText(e)}`);
     } finally {
       this.balanceBusy = false;
       this.display();
@@ -1906,7 +4195,7 @@ var FormatSettingTab = class extends import_obsidian.PluginSettingTab {
    * 有 link 时在右侧放按钮；url 为空表示占位（渲染成禁用态，样式完整但点不动）。
    */
   renderInfoRow(parent, row) {
-    const setting = new import_obsidian.Setting(parent).setName(row.name);
+    const setting = new obsidian2.Setting(parent).setName(row.name);
     if (row.desc) setting.setDesc(row.desc);
     if (!row.link) return;
     const { label, url } = row.link;
@@ -1924,7 +4213,7 @@ var FormatSettingTab = class extends import_obsidian.PluginSettingTab {
   renderControl(parent, spec, prompt) {
     const current = this.valueOf(spec.path);
     const block = prompt ? parent.createDiv({ cls: "cf-prompt-block" }) : null;
-    const row = new import_obsidian.Setting(block ?? parent).setName(spec.name);
+    const row = new obsidian2.Setting(block ?? parent).setName(spec.name);
     if (block) row.settingEl.addClass("cf-prompt-block__head");
     if (spec.risk && row.nameEl) this.renderRiskBadge(row.nameEl, spec.risk);
     if (spec.desc) row.setDesc(spec.desc);
@@ -2180,29 +4469,29 @@ var FormatSettingTab = class extends import_obsidian.PluginSettingTab {
     try {
       if (id === "test-key") {
         const res2 = await this.plugin.checkKey();
-        new import_obsidian.Notice(res2.message);
+        new obsidian2.Notice(res2.message);
         if (res2.ok) this.display();
         return;
       }
       if (id === "clear-key") {
         this.plugin.clearKey();
         await this.plugin.saveSettings();
-        new import_obsidian.Notice("\u5DF2\u6E05\u9664 Key\uFF0C\u53EF\u91CD\u65B0\u586B\u5199");
+        new obsidian2.Notice("\u5DF2\u6E05\u9664 Key\uFF0C\u53EF\u91CD\u65B0\u586B\u5199");
         this.display();
         return;
       }
       if (id === "refresh-balance") {
         const res2 = await this.plugin.refreshBalance();
-        new import_obsidian.Notice(res2.message);
+        new obsidian2.Notice(res2.message);
         this.display();
         return;
       }
       const res = await this.plugin.loadModels();
-      new import_obsidian.Notice(res.message);
+      new obsidian2.Notice(res.message);
       if (res.ok) this.display();
     } catch (e) {
       diag("\u8BBE\u7F6E\u9875\u52A8\u4F5C\u5931\u8D25", { id, err: errText(e) });
-      new import_obsidian.Notice(`\u64CD\u4F5C\u5931\u8D25\uFF1A${errText(e)}`);
+      new obsidian2.Notice(`\u64CD\u4F5C\u5931\u8D25\uFF1A${errText(e)}`);
     }
   }
   /**
@@ -2297,6 +4586,220 @@ function readVersion(plugin) {
   const manifest = plugin?.manifest;
   return manifest?.version ?? "dev";
 }
+
+// src/ui/statusProgress.ts
+var StatusProgress = class {
+  el = null;
+  opts;
+  running = false;
+  stopped = false;
+  done = 0;
+  total = 0;
+  usage = { input: 0, cachedInput: 0, output: 0 };
+  /** 当前阶段的说明（render 会保留它，不再被覆盖） */
+  currentLabel = null;
+  /** 进度文本节点与停止按钮 */
+  labelEl = null;
+  barEl = null;
+  fillEl = null;
+  stopEl = null;
+  constructor(opts) {
+    this.opts = opts;
+  }
+  /** 在 onload 里调用一次；传入 addStatusBarItem() 返回的元素 */
+  mount(el) {
+    this.el = el;
+    el.addClass("cf-status");
+    el.setAttribute("aria-label", "AI \u4E00\u952E\u7F8E\u5316 \xB7 \u8FDB\u5EA6");
+    el.style.display = "none";
+    this.labelEl = el.createSpan({ cls: "cf-status__label" });
+    this.barEl = el.createSpan({ cls: "cf-status__bar" });
+    this.barEl.style.display = "none";
+    this.fillEl = this.barEl.createSpan({ cls: "cf-status__fill" });
+    this.stopEl = el.createSpan({ cls: "cf-status__stop", text: "\u505C\u6B62" });
+    this.stopEl.setAttribute("role", "button");
+    this.stopEl.setAttribute("aria-label", "\u505C\u6B62\u7F8E\u5316");
+    this.stopEl.style.display = "none";
+    this.stopEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      this.requestStop();
+    });
+    el.addEventListener("click", () => {
+      if (this.running) this.requestStop();
+    });
+  }
+  /** 当前是否有任务在跑（供 main 判断「重复点击」要不要拦） */
+  isRunning() {
+    return this.running;
+  }
+  /** 是否已被用户请求停止 */
+  shouldAbort() {
+    return this.stopped;
+  }
+  /** 开始一次任务 */
+  begin(total) {
+    this.running = true;
+    this.stopped = false;
+    this.done = 0;
+    this.total = Math.max(1, total);
+    this.currentLabel = null;
+    this.usage = { input: 0, cachedInput: 0, output: 0 };
+    if (this.el) this.el.style.display = "flex";
+    if (this.stopEl) this.stopEl.style.display = "";
+    if (this.barEl) this.barEl.style.display = "";
+    this.render();
+  }
+  /** 修正总段数（runPipeline 内部按实际块算出，可能与预估值不同） */
+  setTotal(total) {
+    if (total > 0) this.total = total;
+    this.render();
+  }
+  /**
+   * 报告「正在进行的动作」，但不推进进度计数。
+   *
+   * 用途：请求发出前调用。失败重试时 `done` 不动，光看数字像卡死；
+   * 这里显示「块#0 第2/11段（第1次尝试）」，用户能确认程序还在工作。
+   */
+  note(info) {
+    if (!this.running) return;
+    const { blockIndex, chunkIndex, chunkCount, attempt, retryReason } = info;
+    const part = chunkCount > 1 ? `${chunkIndex + 1}/${chunkCount}\u6BB5` : "";
+    const retry = attempt > 1 ? `\uFF08\u91CD\u8BD5 ${attempt - 1}${retryReason ? `\uFF1A${retryReason}` : ""}\uFF09` : "";
+    this.currentLabel = `\u5757#${blockIndex}${part ? ` ${part}` : ""}${retry}`;
+    this.render();
+  }
+  /** 推进一段 */
+  step(label, usageDelta) {
+    this.done++;
+    if (usageDelta) {
+      this.usage = {
+        input: this.usage.input + usageDelta.input,
+        cachedInput: this.usage.cachedInput + usageDelta.cachedInput,
+        output: this.usage.output + usageDelta.output
+      };
+    }
+    if (label) this.currentLabel = label;
+    this.render();
+  }
+  /** 结束：收起进度条。不弹提示——结论由调用方统一给 */
+  finish() {
+    this.running = false;
+    this.stopped = false;
+    if (this.el) this.el.style.display = "none";
+    if (this.barEl) this.barEl.style.display = "none";
+    if (this.stopEl) this.stopEl.style.display = "none";
+    if (this.fillEl) this.fillEl.style.width = "0%";
+  }
+  /** 用户请求停止 */
+  requestStop() {
+    if (!this.running || this.stopped) return;
+    this.stopped = true;
+    if (this.labelEl) this.labelEl.setText("\u6B63\u5728\u505C\u6B62\u2026");
+    if (this.stopEl) {
+      this.stopEl.setText("\u505C\u6B62\u4E2D");
+      this.stopEl.setAttribute("aria-disabled", "true");
+    }
+    this.opts.onStop();
+  }
+  render() {
+    if (!this.running) return;
+    const pct2 = this.total > 0 ? Math.min(100, Math.round(this.done / this.total * 100)) : 0;
+    if (this.fillEl) this.fillEl.style.width = `${pct2}%`;
+    if (this.labelEl) {
+      const usageText = this.describeUsageShort();
+      const base = `\u7F8E\u5316 ${this.done}/${this.total}`;
+      const stage = this.currentLabel ? `${this.currentLabel} \xB7 ` : "";
+      this.labelEl.setText(`${stage}${base}${usageText ? ` \xB7 ${usageText}` : ""}`);
+      this.el?.setAttribute(
+        "aria-label",
+        `${stage}${base}${usageText ? `\uFF0C${usageText}` : ""}\uFF0C\u70B9\u51FB\u505C\u6B62`
+      );
+    }
+  }
+  describeUsageShort() {
+    const u = this.usage;
+    if (u.input + u.cachedInput + u.output === 0) return "";
+    return describeUsage(u, this.opts.price);
+  }
+};
+
+// src/settings/secretStore.ts
+var API_KEY_SECRET_ID = "color-format-api-key";
+function readStoredKey(store) {
+  if (!store) return "";
+  try {
+    const v = store.getSecret(API_KEY_SECRET_ID);
+    return typeof v === "string" ? v.trim() : "";
+  } catch {
+    return "";
+  }
+}
+function writeStoredKey(store, key) {
+  if (!store) return false;
+  try {
+    store.setSecret(API_KEY_SECRET_ID, key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// src/ai/obsidianFetcher.ts
+var obsidian3 = __toESM(require("obsidian"));
+var REQUEST_TIMEOUT_MS = 45e3;
+var obsidianFetcher = async (url, init) => {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = window.setTimeout(
+      () => reject(new Error(`\u8BF7\u6C42\u8D85\u65F6\uFF08>${REQUEST_TIMEOUT_MS / 1e3}s \u65E0\u54CD\u5E94\uFF09`)),
+      REQUEST_TIMEOUT_MS
+    );
+  });
+  try {
+    const res = await Promise.race([
+      (0, obsidian3.requestUrl)({
+        url,
+        method: init.method,
+        headers: init.headers,
+        body: init.body,
+        // 自己判断状态码，不走异常路径——否则 HTTP 500 会被包成异常，
+        // 重试逻辑拿不到 status，也就无法区分「值得重试」和「不该重试」。
+        throw: false
+      }),
+      timeout
+    ]);
+    const text = res.text ?? "";
+    return {
+      status: res.status,
+      text,
+      /**
+       * 解析响应体。
+       *
+       * **必须优先用 text 自己解析，不能优先用 `res.json`**（2026-12-01 实修）。
+       *
+       * 踩过的坑：曾写成「res.json 有值就用它」，结果 `requestUrl` 在
+       * HTTP 200 的情况下返回的 `res.json` 是一个**空对象 `{}`**（truthy），
+       * 于是上层拿到 `{}`、取不到 `choices[0].message.content`，
+       * 判定为 `bad-response` —— 而 `res.text` 里明明是完整的
+       * `{"id":...,"object":"chat.completion","choices":[...]}`。
+       *
+       * 日志证据（用户实机）：
+       *   HTTP 200，body={"id":"ed2655ac-...","object":"chat.completion",...}
+       * 这正是「服务端回得好好的、插件却说没内容」的原因。
+       *
+       * 现在的顺序：text 非空就解析 text；只有 text 为空时才退回落日式 res.json。
+       * 解析失败抛出，由 transport 记为 bad-response 并带上原文片段。
+       */
+      json: async () => {
+        if (text.length > 0) return JSON.parse(text);
+        if (res.json !== void 0 && res.json !== null) return res.json;
+        return JSON.parse(text);
+      }
+    };
+  } finally {
+    if (timer !== void 0) window.clearTimeout(timer);
+  }
+};
 
 // src/struct/protect.ts
 var RE_HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/;
@@ -2514,9 +5017,6 @@ function slice(text, opts = {}) {
           continue;
         }
         if (next.kind === "blank") {
-          // D-10：空行本身是段落分隔，但“短段落 + 空行 + 短段落”不应各成一块。
-          // 只有当空行后面仍然接正文时，才把这段空行并入同一个正文块；
-          // 后面如果是标题、列表、代码等保护区，则在此断开，空行仍由保护区处理。
           let k = j + 1;
           let gapLen = 0;
           while (k < lines.length && lines[k].kind === "blank") {
@@ -2592,6 +5092,23 @@ function sliceStats(plan) {
     protectedReasons: reasons,
     chapterTitleLines
   };
+}
+
+// src/pipeline/budget.ts
+var DEFAULT_MAX_TOKENS = 8192;
+var MIN_CHUNK_CHARS = 1500;
+var MAX_CHUNK_CHARS = 8192;
+var MIN_COMPLETION_TOKENS = 512;
+function chunkMaxChars(maxTokens = DEFAULT_MAX_TOKENS) {
+  const raw = Math.floor(maxTokens * 0.9);
+  const floor = Math.min(MIN_CHUNK_CHARS, raw);
+  return Math.max(1, Math.min(MAX_CHUNK_CHARS, Math.max(floor, raw)));
+}
+function completionBudget(chars, cap = DEFAULT_MAX_TOKENS) {
+  return Math.min(cap, Math.max(MIN_COMPLETION_TOKENS, Math.ceil(chars / 0.9)));
+}
+function splitBlock(text, maxChars = chunkMaxChars()) {
+  return cutByBudget(text, 0, text.length, maxChars);
 }
 
 // src/struct/mask.ts
@@ -2711,28 +5228,6 @@ function checkPlaceholders(maskedOutput, tokens, inputMasked = "") {
     }
   }
   return { ok: true };
-}
-
-// src/struct/reflow.ts
-function reflow(plan, replacements = /* @__PURE__ */ new Map()) {
-  assertTiling(plan.source, plan.spans);
-  const parts = [];
-  const applied = [];
-  const blockRanges = [];
-  let cursor = 0;
-  for (const span of plan.spans) {
-    const isReplacement = span.kind === "body" && replacements.has(span.blockIndex);
-    const piece = isReplacement ? replacements.get(span.blockIndex) : plan.source.slice(span.from, span.to);
-    const from = cursor;
-    parts.push(piece);
-    cursor += piece.length;
-    if (span.kind === "body") {
-      const index = span.blockIndex;
-      if (replacements.has(index)) applied.push(index);
-      blockRanges.push({ index, from, to: cursor });
-    }
-  }
-  return { text: parts.join(""), applied, blockRanges };
 }
 
 // src/validate/deind.ts
@@ -2925,18 +5420,18 @@ var count = (text, re) => {
 };
 function countParagraphBreaks(text) {
   const lines = text.split("\n");
-  let count = 0;
+  let count2 = 0;
   let inBlank = false;
   for (const line of lines) {
     const blank = line.trim() === "";
     if (blank) {
-      if (!inBlank) count += 1;
+      if (!inBlank) count2 += 1;
       inBlank = true;
     } else {
       inBlank = false;
     }
   }
-  return count;
+  return count2;
 }
 function countStructure(text) {
   const counts = {};
@@ -2963,9 +5458,6 @@ function diffStructure(before, after, ignoreKeys = [], allowMergedHardBreak = fa
     const av = a[key] ?? 0;
     const bv = b[key] ?? 0;
     if (av === bv) continue;
-    // 段落分隔只做单向校验：只拦“段落被合并”（输出比原文少）。
-    // 模型多拆出空行属排版噪音（H09 后置处理会压回），不构成内容破坏，
-    // 双向计数会把正常输出整块误拒，导致整轮 skip（2026-12-15 实测 4 块被拒）。
     if (key === "paragraphBreak" && bv > av) continue;
     diffs.push({ key, before: av, after: bv, delta: bv - av });
   }
@@ -2979,21 +5471,26 @@ function describeDiffs(diffs) {
   return diffs.map((d) => `${d.key} ${d.before}\u2192${d.after}`).join("\uFF0C");
 }
 
-// src/pipeline/budget.ts
-var DEFAULT_MAX_TOKENS = 8192;
-var MIN_CHUNK_CHARS = 1500;
-var MAX_CHUNK_CHARS = 8192;
-var MIN_COMPLETION_TOKENS = 512;
-function chunkMaxChars(maxTokens = DEFAULT_MAX_TOKENS) {
-  const raw = Math.floor(maxTokens * 0.9);
-  const floor = Math.min(MIN_CHUNK_CHARS, raw);
-  return Math.max(1, Math.min(MAX_CHUNK_CHARS, Math.max(floor, raw)));
-}
-function completionBudget(chars, cap = DEFAULT_MAX_TOKENS) {
-  return Math.min(cap, Math.max(MIN_COMPLETION_TOKENS, Math.ceil(chars / 0.9)));
-}
-function splitBlock(text, maxChars = chunkMaxChars()) {
-  return cutByBudget(text, 0, text.length, maxChars);
+// src/struct/reflow.ts
+function reflow(plan, replacements = /* @__PURE__ */ new Map()) {
+  assertTiling(plan.source, plan.spans);
+  const parts = [];
+  const applied = [];
+  const blockRanges = [];
+  let cursor = 0;
+  for (const span of plan.spans) {
+    const isReplacement = span.kind === "body" && replacements.has(span.blockIndex);
+    const piece = isReplacement ? replacements.get(span.blockIndex) : plan.source.slice(span.from, span.to);
+    const from = cursor;
+    parts.push(piece);
+    cursor += piece.length;
+    if (span.kind === "body") {
+      const index = span.blockIndex;
+      if (replacements.has(index)) applied.push(index);
+      blockRanges.push({ index, from, to: cursor });
+    }
+  }
+  return { text: parts.join(""), applied, blockRanges };
 }
 
 // src/pipeline/controller.ts
@@ -3031,7 +5528,7 @@ function acceptModelOutput(job, output, opts = {}) {
   const particles = revertParticleSubstitutions(job.raw, unmasked);
   const preserved = validatePreserved(job.raw, particles.text, opts);
   if (!preserved.ok) {
-    return { ok: false, text: job.raw, reason: preserved.reason, particleFixes: particles.fixed };
+    return { ok: false, text: job.raw, reason: preserved.reason ?? "\u6821\u9A8C\u672A\u901A\u8FC7", particleFixes: particles.fixed };
   }
   const struct = validateStructure(
     job.raw,
@@ -3191,6 +5688,49 @@ function pct(a, b) {
   return `${Math.round(a / b * 100)}%`;
 }
 
+// src/ui/reportModal.ts
+var obsidian4 = __toESM(require("obsidian"));
+var ReportModal = class extends obsidian4.Modal {
+  body;
+  heading;
+  constructor(app, heading, body) {
+    super(app);
+    this.heading = heading;
+    this.body = body;
+  }
+  onOpen() {
+    const { contentEl } = this;
+    contentEl.addClass("cf-report");
+    contentEl.createEl("h3", { text: this.heading });
+    contentEl.createEl("pre", { text: this.body, cls: "cf-report__body" });
+    new obsidian4.Setting(contentEl).addButton(
+      (b) => b.setButtonText("\u590D\u5236").onClick(async () => {
+        await navigator.clipboard.writeText(this.body);
+      })
+    ).addButton((b) => b.setButtonText("\u5173\u95ED").setCta().onClick(() => this.close()));
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+};
+
+// src/pipeline/gate.ts
+function resolveCommitRange(input) {
+  if (input.fingerprint(input.docNow) !== input.fingerprint(input.docBefore)) {
+    return { ok: false, reason: "\u5904\u7406\u671F\u95F4\u6587\u6863\u5DF2\u88AB\u4FEE\u6539\uFF0C\u672C\u6B21\u5199\u56DE\u5DF2\u53D6\u6D88" };
+  }
+  return { ok: true };
+}
+function checkSelectionSpan(selection, selFrom, selTo) {
+  if (selTo - selFrom !== selection.length) {
+    return {
+      ok: false,
+      reason: `\u9009\u533A\u504F\u79FB\u5F02\u5E38\uFF08\u6587\u672C ${selection.length} \u5B57\u7B26\uFF0C\u8DE8\u5EA6 ${selTo - selFrom}\uFF09\uFF0C\u672C\u6B21\u4E0D\u5904\u7406`
+    };
+  }
+  return { ok: true };
+}
+
 // src/pipeline/presets.ts
 function only(base, keys) {
   const out = { ...base };
@@ -3247,6 +5787,385 @@ function singleFeature(preset, base) {
 }
 function hasWork(features) {
   return enabledTasks(features).length > 0;
+}
+
+// src/pipeline/cleanup.ts
+var NAMED_ENTITIES = {
+  nbsp: "\xA0",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  ldquo: "\u201C",
+  rdquo: "\u201D",
+  lsquo: "\u2018",
+  rsquo: "\u2019",
+  hellip: "\u2026",
+  mdash: "\u2014",
+  ndash: "\u2013",
+  middot: "\xB7",
+  emsp: "\u2003",
+  ensp: "\u2002",
+  thinsp: "\u2009"
+};
+function decodeHtmlEntities(text) {
+  return text.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g, (whole, body) => {
+    if (body.startsWith("#")) {
+      const isHex = body[1] === "x" || body[1] === "X";
+      const digits = isHex ? body.slice(2) : body.slice(1);
+      const code = Number.parseInt(digits, isHex ? 16 : 10);
+      if (!Number.isFinite(code) || code <= 0 || code > 1114111) return whole;
+      if (code >= 55296 && code <= 57343) return whole;
+      try {
+        return String.fromCodePoint(code);
+      } catch {
+        return whole;
+      }
+    }
+    const hit = NAMED_ENTITIES[body] ?? NAMED_ENTITIES[body.toLowerCase()];
+    return hit ?? whole;
+  });
+}
+var PAIRED_TAGS = "a|b|i|u|s|em|strong|span|font|small|big|p|div|h[1-6]|li|ul|ol|td|th|tr|table|blockquote|sup|sub|del|ins|code|pre";
+var RE_PAIRED = new RegExp(`<\\/?(?:${PAIRED_TAGS})(?:\\s[^<>]*)?\\/?>`, "gi");
+var RE_BR = /<br\s*\/?>/gi;
+var RE_HTML_COMMENT = /<!--[\s\S]*?-->/g;
+var RE_DROP_BLOCK = /<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+function cleanHtmlResidue(text) {
+  let out = text;
+  out = out.replace(RE_DROP_BLOCK, "");
+  out = out.replace(RE_HTML_COMMENT, "");
+  out = out.replace(RE_BR, "\n");
+  out = out.replace(RE_PAIRED, "");
+  out = decodeHtmlEntities(out);
+  return out;
+}
+var POEM_LINE_MAX = 20;
+function looksLikeVerse(lines) {
+  const body = lines.map((l) => l.trim()).filter((l) => l !== "");
+  if (body.length < 3) return false;
+  if (body.some((l) => l.length > POEM_LINE_MAX)) return false;
+  if (body.some((l) => looksLikeStructuralLine(l))) return false;
+  const CLAUSE_END = /[。！？…：；、，,.;:!?」』”’）】》]$/;
+  return !body.some((l) => CLAUSE_END.test(l));
+}
+function looksLikeStructuralLine(line) {
+  const t = line.trim();
+  if (t === "") return true;
+  if (/^#{1,6}\s/.test(t)) return true;
+  if (/^([-*+]|\d{1,9}[.)])\s/.test(t)) return true;
+  if (/^>/.test(t)) return true;
+  if (/^\[!/.test(t)) return true;
+  return false;
+}
+function mergeHardBreaks(text) {
+  const lines = text.split("\n");
+  if (lines.length <= 1) return text;
+  if (looksLikeVerse(lines)) return text;
+  const out = [];
+  const SENTENCE_END = /[。！？…：；」』”’）】》]$/;
+  for (const line of lines) {
+    if (out.length === 0) {
+      out.push(line);
+      continue;
+    }
+    const prev = out[out.length - 1];
+    const prevT = prev.trimEnd();
+    const curT = line.trim();
+    const canMerge = prevT !== "" && curT !== "" && !looksLikeStructuralLine(line) && !looksLikeStructuralLine(prev) && !SENTENCE_END.test(prevT) && prevT.length <= 120 && curT.length <= 120 && // 上一行是完整对白（以闭引号收尾）时不合并
+    !/[」』”’]$/.test(prevT);
+    if (canMerge) {
+      out[out.length - 1] = prevT + curT;
+    } else {
+      out.push(line);
+    }
+  }
+  return out.join("\n");
+}
+function compressBlankLines(text) {
+  const lines = text.split("\n");
+  const out = [];
+  let blankRun = 0;
+  for (const line of lines) {
+    if (line.trim() === "") {
+      blankRun++;
+      continue;
+    }
+    if (out.length > 0 && blankRun > 0) out.push("");
+    blankRun = 0;
+    out.push(line);
+  }
+  return out.join("\n");
+}
+var FULL_WIDTH_SPACE = "\u3000";
+function normalizeHardBreakParagraphs(text) {
+  let out = text.replace(/[ \t]+\r?\n[ \t\u3000]*(?=\r?\n[ \t\u3000]*\S)/g, "\n");
+  out = out.replace(/(^|\n)((?:\r?\n)?[ \t\u3000]*#{1,6}[^\n]*[^\n])[ \t]*(\r?\n)(?=[ \t\u3000]*[^\n#\r\n])/g, "$1$2$3\n");
+  return out;
+}
+function indentFirstLine(text) {
+  const lines = text.split("\n");
+  const out = lines.map((line) => {
+    if (line.trim() === "") return line;
+    if (looksLikeStructuralLine(line)) return line;
+    if (line.startsWith(FULL_WIDTH_SPACE + FULL_WIDTH_SPACE)) return line;
+    return FULL_WIDTH_SPACE + FULL_WIDTH_SPACE + line;
+  });
+  return out.join("\n");
+}
+function postProcess(text, flags) {
+  let out = text;
+  if (flags.compressBlank) out = compressBlankLines(out);
+  out = normalizeHardBreakParagraphs(out);
+  if (flags.indent) out = indentFirstLine(out);
+  return out;
+}
+function preProcess(text, flags) {
+  if (!flags.cleanHtml) return text;
+  return cleanHtmlResidue(text);
+}
+
+// src/pipeline/localPresets.ts
+var LOCAL_ONLY_PRESETS = /* @__PURE__ */ new Set([
+  "html",
+  // H01 解码实体 / 去残留标签
+  "lines",
+  // H02 合并块内硬换行
+  "blankLines",
+  // H09 压缩空行
+  "indent"
+  // H10 行首全角缩进
+]);
+function isLocalOnlyPreset(preset) {
+  return LOCAL_ONLY_PRESETS.has(preset);
+}
+function applyLocalPreset(text, preset) {
+  switch (preset) {
+    case "html":
+      return cleanHtmlResidue(text);
+    case "blankLines":
+      return compressBlankLines(text);
+    case "indent":
+      return indentFirstLine(text);
+    case "lines":
+      return mergeHardBreaks(text);
+    default:
+      return text;
+  }
+}
+
+// src/pipeline/writeback.ts
+function headingSpaceInsertions(text) {
+  const out = [];
+  const lines = splitLines(text);
+  for (let i = 0; i < lines.length - 1; i++) {
+    const cur = lines[i];
+    if (!/^ {0,3}#{1,6}(?:[ \t]|$)/.test(cur.text)) continue;
+    const next = lines[i + 1];
+    const nextTrim = next.text.trimStart();
+    if (next.text.trim() === "") continue;
+    if (nextTrim.startsWith("#")) continue;
+    out.push({ from: cur.end, to: cur.end, text: "\n" });
+  }
+  return out;
+}
+function buildBlockChanges(prepared, replacements) {
+  const source = prepared.plan.source;
+  const out = [];
+  for (const b of prepared.plan.blocks) {
+    const next = replacements.get(b.index);
+    if (next === void 0) continue;
+    const before = source.slice(b.from, b.to);
+    if (next === before) continue;
+    out.push({ from: b.from, to: b.to, text: next });
+  }
+  const inserts = headingSpaceInsertions(source);
+  out.push(...inserts);
+  return out.sort((a, b) => a.from - b.from);
+}
+function applyTextChanges(text, changes) {
+  let out = text;
+  for (let i = changes.length - 1; i >= 0; i -= 1) {
+    const c = changes[i];
+    out = out.slice(0, c.from) + c.text + out.slice(c.to);
+  }
+  return out;
+}
+function applyChanges(editor, changes, baseOffset = 0) {
+  if (changes.length === 0) return 0;
+  const payload = changes.map((c) => ({
+    from: editor.offsetToPos(baseOffset + c.from),
+    to: editor.offsetToPos(baseOffset + c.to),
+    text: c.text
+  }));
+  editor.transaction({ changes: payload });
+  return payload.length;
+}
+
+// src/pipeline/localSegment.ts
+var SEG_PUNCT = /* @__PURE__ */ new Set(["\u3002", "\uFF01", "\uFF1F", "\u2026", "\u201D", "\u300D", "\u300F"]);
+var DEFAULT_MIN_PARA_LEN = 300;
+var DEFAULT_MIN_HITS = 2;
+var SHORT_PARA_MIN_LEN = 80;
+function minHitsFor(line, minParaLen, minHits) {
+  if (minParaLen <= 1) return line.length >= 1 ? minHits : 0;
+  if (line.length >= minParaLen) return minHits;
+  if (line.length >= SHORT_PARA_MIN_LEN) return Math.max(2, minHits);
+  return 0;
+}
+var DEFAULT_CHUNK_CHARS = 0;
+function isBreakAt(text, i) {
+  const punctIdx = i - 1;
+  if (punctIdx < 0) return 0;
+  const punct = text[punctIdx];
+  if (!SEG_PUNCT.has(punct)) return 0;
+  let j = i;
+  while (j < text.length && (text[j] === " " || text[j] === "	" || text[j] === "\u3000")) j++;
+  const wsLen = j - i;
+  if (wsLen === 0) return 0;
+  if (j >= text.length) return 0;
+  const next = text[j];
+  if (next === "\n" || next === "\r") return 0;
+  if (wsLen > 1) return 0;
+  if (punct === "\u2026") {
+    if (/[，。！？、；：,.;:!?]/.test(next)) return 0;
+  }
+  if (punct === "\u201D" || punct === "\u300D" || punct === "\u300F") {
+    const left = punct === "\u201D" ? "\u201C" : punct === "\u300D" ? "\u300C" : "\u300E";
+    if (text.lastIndexOf(left, punctIdx) < 0) return 0;
+  }
+  const before = text[punctIdx - 1];
+  if (before === void 0) return 0;
+  if (before === " " || before === "	" || before === "\u3000") return 0;
+  return wsLen;
+}
+function nonWs(s) {
+  return s.replace(/\s/g, "").length;
+}
+function splitByPunctGap(text, opts = {}) {
+  const minParaLen = opts.minParaLen ?? DEFAULT_MIN_PARA_LEN;
+  const minHits = opts.minHits ?? DEFAULT_MIN_HITS;
+  const chunkChars = opts.chunkChars ?? DEFAULT_CHUNK_CHARS;
+  const lines = text.split("\n");
+  const outLines = [];
+  const breakOffsets = [];
+  const breaksAt = [];
+  let inserted = 0;
+  let outOffset = 0;
+  let sinceBreak = 0;
+  for (const line of lines) {
+    const need = minHitsFor(line, minParaLen, minHits);
+    if (need === 0) {
+      outLines.push(line);
+      outOffset += line.length + 1;
+      continue;
+    }
+    const hits = [];
+    for (let i = 0; i < line.length; i++) {
+      const wsLen = isBreakAt(line, i);
+      if (wsLen > 0) hits.push(i);
+    }
+    if (hits.length < need) {
+      outLines.push(line);
+      outOffset += line.length + 1;
+      continue;
+    }
+    let cursor = 0;
+    let first = true;
+    const pushBreak = () => {
+      outLines.push("");
+      breaksAt.push(outLines.length - 1);
+      outOffset += 1;
+      breakOffsets.push(outOffset);
+      sinceBreak = 0;
+    };
+    for (const at of hits) {
+      const piece = line.slice(cursor, at);
+      if (piece.trim() === "") continue;
+      sinceBreak += nonWs(piece);
+      const asBreak = chunkChars > 0 && sinceBreak >= chunkChars;
+      if (!first) {
+        if (asBreak) {
+          pushBreak();
+        } else {
+          outLines.push("");
+          outOffset += 1;
+        }
+      } else if (asBreak) {
+        sinceBreak = 0;
+      }
+      outLines.push(piece);
+      outOffset += piece.length + 1;
+      cursor = at + 1;
+      first = false;
+      inserted++;
+    }
+    const tail = line.slice(cursor);
+    if (tail !== "") {
+      sinceBreak += nonWs(tail);
+      const tailBreak = chunkChars > 0 && sinceBreak >= chunkChars;
+      if (!first) {
+        if (tailBreak) {
+          pushBreak();
+        } else {
+          outLines.push("");
+          outOffset += 1;
+        }
+      } else if (tailBreak) {
+        sinceBreak = 0;
+      }
+      outLines.push(tail);
+      outOffset += tail.length + 1;
+    }
+    sinceBreak += 1;
+  }
+  const parts = [];
+  let start = 0;
+  for (const b of breaksAt) {
+    parts.push(outLines.slice(start, b).join("\n"));
+    start = b + 1;
+  }
+  parts.push(outLines.slice(start).join("\n"));
+  return { text: outLines.join("\n"), parts, inserted, breakOffsets };
+}
+function reapplyPunctGaps(text, opts = {}) {
+  const minParaLen = opts.minParaLen ?? DEFAULT_MIN_PARA_LEN;
+  const minHits = opts.minHits ?? DEFAULT_MIN_HITS;
+  const lines = text.split("\n");
+  let changed = false;
+  const out = [];
+  for (const line of lines) {
+    const need = minHitsFor(line, minParaLen, minHits);
+    if (need === 0) {
+      out.push(line);
+      continue;
+    }
+    const hits = [];
+    for (let i = 0; i < line.length; i++) {
+      if (isBreakAt(line, i) > 0) hits.push(i);
+    }
+    if (hits.length < need) {
+      out.push(line);
+      continue;
+    }
+    let cursor = 0;
+    const pieces = [];
+    for (const at of hits) {
+      const piece = line.slice(cursor, at);
+      if (piece.trim() === "") continue;
+      pieces.push(piece);
+      cursor = at + 1;
+    }
+    if (cursor < line.length) pieces.push(line.slice(cursor));
+    if (pieces.length > 1) {
+      out.push(pieces.join("\n\n"));
+      changed = true;
+    } else {
+      out.push(line);
+    }
+  }
+  return changed ? out.join("\n") : text;
 }
 
 // src/ai/transport.ts
@@ -3423,171 +6342,6 @@ function pickValidOutput(job, raw, opts = {}) {
     if (acceptModelOutput(job, candidate, opts).ok) return candidate;
   }
   return null;
-}
-
-// src/pipeline/localSegment.ts
-var SEG_PUNCT = /* @__PURE__ */ new Set(["\u3002", "\uFF01", "\uFF1F", "\u2026", "\u201D", "\u300D", "\u300F"]);
-var DEFAULT_MIN_PARA_LEN = 300;
-var DEFAULT_MIN_HITS = 2;
-var SHORT_PARA_MIN_LEN = 80;
-function minHitsFor(line, minParaLen, minHits) {
-  if (minParaLen <= 1) return line.length >= 1 ? minHits : 0;
-  if (line.length >= minParaLen) return minHits;
-  if (line.length >= SHORT_PARA_MIN_LEN) return Math.max(2, minHits);
-  return 0;
-}
-var DEFAULT_CHUNK_CHARS = 0;
-function isBreakAt(text, i) {
-  const punctIdx = i - 1;
-  if (punctIdx < 0) return 0;
-  const punct = text[punctIdx];
-  if (!SEG_PUNCT.has(punct)) return 0;
-  let j = i;
-  while (j < text.length && (text[j] === " " || text[j] === "	" || text[j] === "\u3000")) j++;
-  const wsLen = j - i;
-  if (wsLen === 0) return 0;
-  if (j >= text.length) return 0;
-  const next = text[j];
-  if (next === "\n" || next === "\r") return 0;
-  if (wsLen > 1) return 0;
-  if (punct === "\u2026") {
-    if (/[，。！？、；：,.;:!?]/.test(next)) return 0;
-  }
-  if (punct === "\u201D" || punct === "\u300D" || punct === "\u300F") {
-    const left = punct === "\u201D" ? "\u201C" : punct === "\u300D" ? "\u300C" : "\u300E";
-    if (text.lastIndexOf(left, punctIdx) < 0) return 0;
-  }
-  const before = text[punctIdx - 1];
-  if (before === void 0) return 0;
-  if (before === " " || before === "	" || before === "\u3000") return 0;
-  return wsLen;
-}
-function nonWs(s) {
-  return s.replace(/\s/g, "").length;
-}
-function splitByPunctGap(text, opts = {}) {
-  const minParaLen = opts.minParaLen ?? DEFAULT_MIN_PARA_LEN;
-  const minHits = opts.minHits ?? DEFAULT_MIN_HITS;
-  const chunkChars = opts.chunkChars ?? DEFAULT_CHUNK_CHARS;
-  const lines = text.split("\n");
-  const outLines = [];
-  const breakOffsets = [];
-  const breaksAt = [];
-  let inserted = 0;
-  let outOffset = 0;
-  let sinceBreak = 0;
-  for (const line of lines) {
-    const need = minHitsFor(line, minParaLen, minHits);
-    if (need === 0) {
-      outLines.push(line);
-      outOffset += line.length + 1;
-      continue;
-    }
-    const hits = [];
-    for (let i = 0; i < line.length; i++) {
-      const wsLen = isBreakAt(line, i);
-      if (wsLen > 0) hits.push(i);
-    }
-    if (hits.length < need) {
-      outLines.push(line);
-      outOffset += line.length + 1;
-      continue;
-    }
-    let cursor = 0;
-    let first = true;
-    const pushBreak = () => {
-      outLines.push("");
-      breaksAt.push(outLines.length - 1);
-      outOffset += 1;
-      breakOffsets.push(outOffset);
-      sinceBreak = 0;
-    };
-    for (const at of hits) {
-      const piece = line.slice(cursor, at);
-      if (piece.trim() === "") continue;
-      sinceBreak += nonWs(piece);
-      const asBreak = chunkChars > 0 && sinceBreak >= chunkChars;
-      if (!first) {
-        if (asBreak) {
-          pushBreak();
-        } else {
-          outLines.push("");
-          outOffset += 1;
-        }
-      } else if (asBreak) {
-        sinceBreak = 0;
-      }
-      outLines.push(piece);
-      outOffset += piece.length + 1;
-      cursor = at + 1;
-      first = false;
-      inserted++;
-    }
-    const tail = line.slice(cursor);
-    if (tail !== "") {
-      sinceBreak += nonWs(tail);
-      const tailBreak = chunkChars > 0 && sinceBreak >= chunkChars;
-      if (!first) {
-        if (tailBreak) {
-          pushBreak();
-        } else {
-          outLines.push("");
-          outOffset += 1;
-        }
-      } else if (tailBreak) {
-        sinceBreak = 0;
-      }
-      outLines.push(tail);
-      outOffset += tail.length + 1;
-    }
-    sinceBreak += 1;
-  }
-  const parts = [];
-  let start = 0;
-  for (const b of breaksAt) {
-    parts.push(outLines.slice(start, b).join("\n"));
-    start = b + 1;
-  }
-  parts.push(outLines.slice(start).join("\n"));
-  return { text: outLines.join("\n"), parts, inserted, breakOffsets };
-}
-function reapplyPunctGaps(text, opts = {}) {
-  const minParaLen = opts.minParaLen ?? DEFAULT_MIN_PARA_LEN;
-  const minHits = opts.minHits ?? DEFAULT_MIN_HITS;
-  const lines = text.split("\n");
-  let changed = false;
-  const out = [];
-  for (const line of lines) {
-    const need = minHitsFor(line, minParaLen, minHits);
-    if (need === 0) {
-      out.push(line);
-      continue;
-    }
-    const hits = [];
-    for (let i = 0; i < line.length; i++) {
-      if (isBreakAt(line, i) > 0) hits.push(i);
-    }
-    if (hits.length < need) {
-      out.push(line);
-      continue;
-    }
-    let cursor = 0;
-    const pieces = [];
-    for (const at of hits) {
-      const piece = line.slice(cursor, at);
-      if (piece.trim() === "") continue;
-      pieces.push(piece);
-      cursor = at + 1;
-    }
-    if (cursor < line.length) pieces.push(line.slice(cursor));
-    if (pieces.length > 1) {
-      out.push(pieces.join("\n\n"));
-      changed = true;
-    } else {
-      out.push(line);
-    }
-  }
-  return changed ? out.join("\n") : text;
 }
 
 // src/pipeline/runner.ts
@@ -3927,1102 +6681,6 @@ async function runPipeline(prepared, opts) {
   };
 }
 
-// src/pipeline/writeback.ts
-function headingSpaceInsertions(text) {
-  // 标题行（# 开头）后紧跟非空正文行时，需要补一个空行（与 postProcess 的标题分段规则一致）。
-  // 返回插入型 change：在标题行文本末尾插 "\n"，原换行符保留 → 形成空行分隔。
-  const out = [];
-  const lines = splitLines(text);
-  for (let i = 0; i < lines.length - 1; i++) {
-    const cur = lines[i];
-    if (!/^ {0,3}#{1,6}(?:[ \t]|$)/.test(cur.text)) continue;
-    const next = lines[i + 1];
-    const nextTrim = next.text.trimStart();
-    if (next.text.trim() === "") continue;
-    if (nextTrim.startsWith("#")) continue;
-    out.push({ from: cur.end, to: cur.end, text: "\n" });
-  }
-  return out;
-}
-function buildBlockChanges(prepared, replacements) {
-  const source = prepared.plan.source;
-  const out = [];
-  for (const b of prepared.plan.blocks) {
-    const next = replacements.get(b.index);
-    if (next === void 0) continue;
-    const before = source.slice(b.from, b.to);
-    if (next === before) continue;
-    out.push({ from: b.from, to: b.to, text: next });
-  }
-  // 标题行本身是保护区，不在任何正文块里；postProcess 的补空行只作用于整篇预览文本，
-  // 这里把“标题后补空行”同步成编辑器插入 change，保证写回与预览一致。
-  const inserts = headingSpaceInsertions(source);
-  out.push(...inserts);
-  return out.sort((a, b) => a.from - b.from);
-}
-function applyTextChanges(text, changes) {
-  let out = text;
-  for (let i = changes.length - 1; i >= 0; i -= 1) {
-    const c = changes[i];
-    out = out.slice(0, c.from) + c.text + out.slice(c.to);
-  }
-  return out;
-}
-function applyChanges(editor, changes, baseOffset = 0) {
-  if (changes.length === 0) return 0;
-  const payload = changes.map((c) => ({
-    from: editor.offsetToPos(baseOffset + c.from),
-    to: editor.offsetToPos(baseOffset + c.to),
-    text: c.text
-  }));
-  editor.transaction({ changes: payload });
-  return payload.length;
-}
-
-// src/palette/tokenColor.ts
-var QUOTE_PAIRS = [
-  ['"', '"'],
-  ["\uFF02", "\uFF02"],
-  ["\u300C", "\u300D"],
-  ["\u300E", "\u300F"],
-  ["\u201C", "\u201D"],
-  ["\u2018", "\u2019"]
-];
-var QUOTE_OPEN = new Map(
-  QUOTE_PAIRS.map(([open, close]) => [open, close])
-);
-var BRACKET_PAIRS = [
-  ["(", ")"],
-  ["\uFF08", "\uFF09"],
-  ["\u3014", "\u3015"],
-  ["\uFE5D", "\uFE5E"],
-  ["[", "]"],
-  ["\uFF3B", "\uFF3D"],
-  ["\u3010", "\u3011"],
-  ["\u3016", "\u3017"],
-  ["{", "}"],
-  ["\uFF5B", "\uFF5D"],
-  ["\u300A", "\u300B"],
-  ["\u3008", "\u3009"],
-  ["\uFF1C", "\uFF1E"],
-  ["\xAB", "\xBB"],
-  ["\u2039", "\u203A"]
-];
-var BRACKET_OPEN = new Map(BRACKET_PAIRS);
-var QUOTE_CHARS = /* @__PURE__ */ new Set();
-for (const [open, close] of QUOTE_PAIRS) {
-  QUOTE_CHARS.add(open);
-  QUOTE_CHARS.add(close);
-}
-var BRACKET_CHARS = /* @__PURE__ */ new Set();
-for (const [open, close] of BRACKET_PAIRS) {
-  BRACKET_CHARS.add(open);
-  BRACKET_CHARS.add(close);
-}
-function isNumberChar(ch) {
-  const c = ch.codePointAt(0) ?? 0;
-  return c >= 48 && c <= 57 || // 0-9
-  c >= 65296 && c <= 65305 || // ０-９
-  "\xB2\xB3\xB9\xBA\xBC\xBD\xBE".includes(ch) || c >= 8304 && c <= 8351 || // 上下标 ⁰⁴-⁹ⁿ ₀-₉
-  c >= 8528 && c <= 8542 || // ⅐-⅞
-  c >= 8544 && c <= 8555 || // Ⅰ-Ⅻ
-  c >= 8560 && c <= 8569 || // ⅰ-ⅹ
-  c >= 9312 && c <= 9371 || // ①-⑳ ⑴-⒇ ⒈-⒛
-  c >= 10102 && c <= 10111 || // ❶-❿
-  c >= 12832 && c <= 12841;
-}
-function isLetterChar(ch) {
-  const c = ch.codePointAt(0) ?? 0;
-  if (c >= 65 && c <= 90 || c >= 97 && c <= 122) return true;
-  if (c >= 65313 && c <= 65338) return true;
-  if (c >= 65345 && c <= 65370) return true;
-  if (c >= 192 && c <= 255 && c !== 215 && c !== 247) return true;
-  if (c >= 256 && c <= 383) return true;
-  if (c >= 384 && c <= 591) return true;
-  return false;
-}
-function isCombiningMark(ch) {
-  const c = ch.codePointAt(0) ?? 0;
-  return c >= 768 && c <= 879;
-}
-var SPECIAL_CHARS = new Set(
-  Array.from(
-    // 圆点/星号/花纹
-    "\xB7\u2022\u25AA\u2025\u2237*\uFF0A\u2732\u2748\u203B\u273F\u2740\u25B3\u25B2\u25BD\u25BC\u25CB\u25CF\u25C7\u25C6\u25A1\u25A0\u2606\u2605\u25B7\u25B6\u25C1\u25C0\u25CE\u25C8\u25A3\u25D0\u25D1\u25EE\u25EA\u2664\u2660\u2661\u2665\u2764\u2765\u10E6\u2662\u2666\u2667\u2663\u2600\u263D\u263E\u2640\u2642\u2625\u262F\u2611\u2612\u221A\xD7\u2714\u2718\u2716\u271A\u2669\u266A\u266B\u266C\u266D\u266F\u266E\xA7\xB6\u2016\xAE\xA9\u2122\u2116\u32A4\u32A5\u32A6\u32A7\u32A8\u32A3\u272A\u3231\u33C2\u33D8\u2191\u2197\u2192\u2198\u2193\u2199\u2190\u2196\u2195\u2194\u27B7\u27B9\u2709/\\\uFF0F\uFF5C\u2032\u2033\xB0\u2103\u2109%\u2030\uFF05$\xA5\uFFE5\xA3\u20AC\uFFE0\u0E3F\uFFE1\u338E\u338F\u339C\u339D\u339E\u33A1\u33C4\u33D5\u33D2\u33D1\u03BC\u2236\u2235\u2234\u2211\u220F\u2205\u2299\u2264\u2266\u2265\u2267\u2260\u2261\u2248\u226E\u226F\uFF0B\uFF0D\xF7\uFF1D\xB1"
-  )
-);
-var PUNCT_CHARS = new Set(
-  Array.from('\uFF0C\u3002\u3001\uFF1B\uFF1A\uFF01\uFF1F,.;:!?\u2026\u2014\u2013\u2015\uFF5E~\xB7\u300C\u300D\u300E\u300F\uFF08\uFF09()\u3010\u3011\u300A\u300B\u3014\u3015\uFE5D\uFE5E\u3016\u3017\uFF5B\uFF5D{}[]\uFF1C\uFF1E\u3008\u3009\xAB\xBB\u2039\u203A"\uFF02\u201C\u201D\u2018\u2019')
-);
-function isUnitPrefix(ch) {
-  return ch === "\u03BC" || ch === "\xB5";
-}
-var NUMBER_SUFFIX = new Set(
-  Array.from("\xB3\xB2\xB9\u2070\u2074\u2075\u2076\u2077\u2078\u2079%\u2030\uFF05\u2103\u2109\u2032\u2033\u338E\u338F\u339C\u339D\u339E\u33A1")
-);
-var WORD_LINK_CHARS = new Set(
-  // 故意不收三种：
-  //   · `-` 由上面「字母之间的撇号/连字符」那条专门处理，两边都得是字母
-  //     （don't、co-op），不会把「3-4」这种算式粘成一个词；
-  //   · `.` 与 `,` 在 scanWord 里单独判：数字之间当小数点/千分位，
-  //     出现在 `@`/`/` 之后的点当域名分隔（someone@example.com）。
-  Array.from("@:/_?&=+#%~")
-);
-function isWordChar(ch) {
-  return isLetterChar(ch) || isNumberChar(ch);
-}
-function scanWord(chars, start) {
-  let j = start + 1;
-  while (j < chars.length) {
-    const c = chars[j] ?? "";
-    if (isLetterChar(c) || isNumberChar(c) || isCombiningMark(c) || NUMBER_SUFFIX.has(c)) {
-      j += 1;
-      continue;
-    }
-    if ((c === "'" || c === "\u2019" || c === "-") && isLetterChar(chars[j + 1] ?? "")) {
-      j += 2;
-      continue;
-    }
-    if (c === "." || c === ",") {
-      const prev = chars[j - 1] ?? "";
-      const next = chars[j + 1] ?? "";
-      if (isNumberChar(prev) && isNumberChar(next)) {
-        j += 1;
-        continue;
-      }
-      if (c === "." && isWordChar(prev) && isWordChar(next)) {
-        const sofar = chars.slice(start, j).join("");
-        if (sofar.includes("@") || sofar.includes("/")) {
-          j += 1;
-          continue;
-        }
-      }
-      break;
-    }
-    if (WORD_LINK_CHARS.has(c) && isWordChar(chars[j - 1] ?? "") && isWordChar(chars[j + 1] ?? "")) {
-      j += 1;
-      continue;
-    }
-    if (c === ":" && chars[j + 1] === "/" && chars[j + 2] === "/" && isWordChar(chars[j - 1] ?? "")) {
-      const after = chars[j + 3] ?? "";
-      if (isWordChar(after)) {
-        j += 3;
-        continue;
-      }
-    }
-    break;
-  }
-  return j;
-}
-function newColorState() {
-  return { quoteClose: null, bracketStack: [] };
-}
-function pushSegment(out, text, key) {
-  if (!text) return;
-  const last = out[out.length - 1];
-  if (last && last.key === key) {
-    last.text += text;
-    return;
-  }
-  out.push({ text, key });
-}
-function colorizeLine(text, state = newColorState()) {
-  const out = [];
-  const bracketStack = state.bracketStack;
-  let quoteClose = state.quoteClose;
-  const inside = () => {
-    if (quoteClose !== null) return "txtrQuoteInner";
-    if (bracketStack.length > 0) return "txtrBracketInner";
-    return "bodyText";
-  };
-  const chars = Array.from(text);
-  let i = 0;
-  while (i < chars.length) {
-    const ch = chars[i] ?? "";
-    if (QUOTE_CHARS.has(ch)) {
-      if (quoteClose === null && QUOTE_OPEN.has(ch)) {
-        quoteClose = QUOTE_OPEN.get(ch) ?? null;
-        pushSegment(out, ch, inside());
-        i += 1;
-        continue;
-      }
-      if (quoteClose !== null && ch === quoteClose) {
-        const key = inside();
-        quoteClose = null;
-        pushSegment(out, ch, key);
-        i += 1;
-        continue;
-      }
-      pushSegment(out, ch, "bodyText");
-      i += 1;
-      continue;
-    }
-    if (BRACKET_CHARS.has(ch)) {
-      const close = BRACKET_OPEN.get(ch);
-      if (close) {
-        bracketStack.push(close);
-        pushSegment(out, ch, inside());
-        i += 1;
-        continue;
-      }
-      if (bracketStack[bracketStack.length - 1] === ch) {
-        const key = inside();
-        bracketStack.pop();
-        pushSegment(out, ch, key);
-        i += 1;
-        continue;
-      }
-      pushSegment(out, ch, "bodyText");
-      i += 1;
-      continue;
-    }
-    if (isNumberChar(ch) || isLetterChar(ch) || isUnitPrefix(ch) && isLetterChar(chars[i + 1] ?? "")) {
-      const end = scanWord(chars, i);
-      const word = chars.slice(i, end).join("");
-      const hasLetter = [...word].some(isLetterChar);
-      const key = inside() === "bodyText" ? hasLetter ? "txtrEnglish" : "txtrNumber" : inside();
-      pushSegment(out, word, key);
-      i = end;
-      continue;
-    }
-    if (SPECIAL_CHARS.has(ch)) {
-      pushSegment(out, ch, inside());
-      i += 1;
-      continue;
-    }
-    if (PUNCT_CHARS.has(ch)) {
-      pushSegment(out, ch, inside());
-      i += 1;
-      continue;
-    }
-    pushSegment(out, ch, inside());
-    i += 1;
-  }
-  state.quoteClose = quoteClose;
-  return out;
-}
-
-// src/palette/readerPalette.ts
-var OPTIONAL_KEYS = [
-  "chapterTitle",
-  "txtrQuoteInner",
-  "txtrBracketInner",
-  "txtrNumber",
-  "txtrEnglish"
-];
-var PALETTE_META = [
-  { key: "chapterTitle", name: "\u7AE0\u8282\u6807\u9898\u8272", desc: "\u5404\u7EA7\u6807\u9898\u6574\u884C\u9AD8\u4EAE" },
-  { key: "txtrQuoteInner", name: "\u5F15\u53F7\u5185\u6587\u5B57", desc: "\u6210\u5BF9\u5F15\u53F7\u5305\u88F9\u7684\u6587\u5B57" },
-  { key: "txtrBracketInner", name: "\u62EC\u53F7\u5185\u6587\u5B57", desc: "\u62EC\u53F7\u3001\u4E66\u540D\u53F7\u5185\u4FA7\u7684\u6587\u5B57" },
-  { key: "txtrNumber", name: "\u6570\u5B57", desc: "\u6570\u5B57\u3001\u5708\u53F7\u3001\u7F57\u9A6C\u6570\u5B57\u3001\u5206\u6570" },
-  { key: "txtrEnglish", name: "\u5B57\u6BCD", desc: "\u62C9\u4E01\u8BCD\u4E0E\u53D8\u97F3\u8BCD" }
-];
-var DEFAULT_PALETTE = {
-  light: {
-    chapterTitle: "#e67e22",
-    txtrQuoteInner: "#e74c3c",
-    txtrBracketInner: "#2980b9",
-    txtrNumber: "#946800",
-    txtrEnglish: "#8e44ad"
-  },
-  dark: {
-    chapterTitle: "#e67e22",
-    txtrQuoteInner: "#e74c3c",
-    txtrBracketInner: "#2980b9",
-    txtrNumber: "#946800",
-    txtrEnglish: "#8e44ad"
-  }
-};
-var RED = "#e74c3c";
-var ORANGE = "#e67e22";
-var GREEN = "#27ae60";
-var BLUE = "#2980b9";
-var PURPLE = "#8e44ad";
-var YELLOW = "#946800";
-var COLORTXT_LIGHT_PRESETS = [
-  { id: "paperTexture", name: "\u7D20\u7EB8", palette: { chapterTitle: ORANGE, txtrQuoteInner: RED, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: PURPLE } },
-  { id: "parchmentTexture", name: "\u7F8A\u76AE\u7EB8", palette: { chapterTitle: BLUE, txtrQuoteInner: RED, txtrBracketInner: GREEN, txtrNumber: ORANGE, txtrEnglish: PURPLE } },
-  { id: "eye-green", name: "\u62A4\u773C", palette: { chapterTitle: GREEN, txtrQuoteInner: ORANGE, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: PURPLE } },
-  { id: "plush-rug", name: "\u6BDB\u7ED2\u5730\u6BEF", palette: { chapterTitle: ORANGE, txtrQuoteInner: PURPLE, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: RED } },
-  { id: "bamboo", name: "\u58A8\u7AF9", palette: { chapterTitle: GREEN, txtrQuoteInner: PURPLE, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: RED } },
-  { id: "plum-blossom", name: "\u96EA\u6885", palette: { chapterTitle: BLUE, txtrQuoteInner: RED, txtrBracketInner: GREEN, txtrNumber: YELLOW, txtrEnglish: PURPLE } }
-];
-var COLORTXT_DARK_PRESETS = [
-  { id: "paperTexture-dark", name: "\u7D20\u7EB8", palette: { chapterTitle: ORANGE, txtrQuoteInner: RED, txtrBracketInner: BLUE, txtrNumber: GREEN, txtrEnglish: PURPLE } },
-  { id: "parchmentTexture-dark", name: "\u7F8A\u76AE\u7EB8", palette: { chapterTitle: BLUE, txtrQuoteInner: RED, txtrBracketInner: GREEN, txtrNumber: ORANGE, txtrEnglish: PURPLE } },
-  { id: "eye-green-dark", name: "\u62A4\u773C", palette: { chapterTitle: GREEN, txtrQuoteInner: ORANGE, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: PURPLE } },
-  { id: "plush-rug-dark", name: "\u6BDB\u7ED2\u5730\u6BEF", palette: { chapterTitle: ORANGE, txtrQuoteInner: PURPLE, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: RED } },
-  { id: "bamboo-dark", name: "\u58A8\u7AF9", palette: { chapterTitle: GREEN, txtrQuoteInner: PURPLE, txtrBracketInner: BLUE, txtrNumber: ORANGE, txtrEnglish: RED } },
-  { id: "plum-blossom-dark", name: "\u96EA\u6885", palette: { chapterTitle: BLUE, txtrQuoteInner: RED, txtrBracketInner: GREEN, txtrNumber: ORANGE, txtrEnglish: PURPLE } },
-  { id: "sky-dark", name: "\u661F\u7A7A", palette: { chapterTitle: ORANGE, txtrQuoteInner: PURPLE, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: RED } }
-];
-function colorTxtPresetsOf(theme) {
-  return theme === "dark" ? COLORTXT_DARK_PRESETS : COLORTXT_LIGHT_PRESETS;
-}
-var MD_HIGHLIGHT_COLORS = [
-  { id: "red", name: "\u7EA2", emoji: "\u{1F534}", cssVar: "--color-red", fallback: "#e74c3c" },
-  { id: "orange", name: "\u6A59", emoji: "\u{1F7E0}", cssVar: "--color-orange", fallback: "#e67e22" },
-  { id: "yellow", name: "\u9EC4", emoji: "\u{1F7E1}", cssVar: "--color-yellow", fallback: "#946800" },
-  { id: "green", name: "\u7EFF", emoji: "\u{1F7E2}", cssVar: "--color-green", fallback: "#27ae60" },
-  { id: "blue", name: "\u84DD", emoji: "\u{1F535}", cssVar: "--color-blue", fallback: "#2980b9" },
-  { id: "purple", name: "\u7D2B", emoji: "\u{1F7E3}", cssVar: "--color-purple", fallback: "#8e44ad" }
-];
-function highlightColorOf(color) {
-  const c = color.trim().toLowerCase();
-  return MD_HIGHLIGHT_COLORS.find((h) => h.fallback.toLowerCase() === c);
-}
-function highlightColorByEmoji(emoji) {
-  return MD_HIGHLIGHT_COLORS.find((h) => h.emoji === emoji);
-}
-function builtinId(theme) {
-  return theme === "dark" ? "builtin-dark" : "builtin-light";
-}
-var HEX_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
-function isHexColor(v) {
-  return typeof v === "string" && HEX_RE.test(v);
-}
-var NO_COLOR = "";
-function resolveEffectivePalette(palette, switches) {
-  const out = { ...palette };
-  for (const k of OPTIONAL_KEYS) {
-    if (switches?.[k] === false) out[k] = NO_COLOR;
-  }
-  return out;
-}
-function pickPalette(raw, theme) {
-  const src = raw ?? {};
-  const base = DEFAULT_PALETTE[theme];
-  const out = {};
-  for (const key of Object.keys(base)) {
-    const v = src[key];
-    out[key] = isHexColor(v) ? snapToHighlightColor(v) : base[key];
-  }
-  return out;
-}
-function snapToHighlightColor(color) {
-  const hit = highlightColorOf(color);
-  if (hit) return hit.fallback;
-  const rgb = hexToRgb(color);
-  if (!rgb) return MD_HIGHLIGHT_COLORS[0].fallback;
-  let best = MD_HIGHLIGHT_COLORS[0];
-  let bestD = Number.POSITIVE_INFINITY;
-  for (const h of MD_HIGHLIGHT_COLORS) {
-    const c = hexToRgb(h.fallback);
-    if (!c) continue;
-    const d = (rgb[0] - c[0]) ** 2 + (rgb[1] - c[1]) ** 2 + (rgb[2] - c[2]) ** 2;
-    if (d < bestD) {
-      bestD = d;
-      best = h;
-    }
-  }
-  return best.fallback;
-}
-function hexToRgb(color) {
-  const m = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(color.trim());
-  if (!m) return null;
-  let h = m[1];
-  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
-  return [
-    Number.parseInt(h.slice(0, 2), 16),
-    Number.parseInt(h.slice(2, 4), 16),
-    Number.parseInt(h.slice(4, 6), 16)
-  ];
-}
-function pickSwitches(raw) {
-  const out = {};
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
-  for (const k of OPTIONAL_KEYS) {
-    const v = raw[k];
-    if (typeof v === "boolean") out[k] = v;
-  }
-  return out;
-}
-var DEFAULT_PRESET_NAME = "\u81EA\u5B9A\u4E49";
-function sanitizePresetName(name) {
-  const s = typeof name === "string" ? name.replace(/[\r\n\t]+/g, " ").trim() : "";
-  if (!s) return DEFAULT_PRESET_NAME;
-  return s.slice(0, 40);
-}
-function pickPresets(raw) {
-  if (!Array.isArray(raw)) return [];
-  const out = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const item of raw) {
-    if (!item || typeof item !== "object") continue;
-    const o = item;
-    const id = typeof o.id === "string" ? o.id.trim() : "";
-    if (!id || id.length > 64 || seen.has(id)) continue;
-    const theme = o.theme === "dark" ? "dark" : "light";
-    seen.add(id);
-    out.push({ id, name: sanitizePresetName(o.name), theme, palette: pickPalette(o.palette, theme) });
-    if (out.length >= 32) break;
-  }
-  return out;
-}
-var OWN_OPEN_RE = /^<span data-cf="[a-zA-Z]*"[^>]*>/;
-var CLOSE_SPAN_RE = /^<\/span>/;
-var LINE_MARK = "<!--cf-->";
-var BG_OPEN_MARK = "<!--cf:bg-->";
-var BG_CLOSE_MARK = "<!--/cf:bg-->";
-var HL_OPEN = "==";
-var HL_CLOSE = "==";
-var FRONTMATTER_RE = /^---\s*$/;
-var HEADING_RE = /^\s{0,3}(#{1,6})(?:\s+(.*?))?(?:\s+#+)?\s*$/;
-function headingTextOf(m) {
-  return (m[2] ?? "").trim();
-}
-function splitLines2(markdown) {
-  const eol = markdown.includes("\r\n") ? "\r\n" : "\n";
-  return { lines: markdown.split(/\r?\n/), eol };
-}
-var HAN_DIGITS = ["\u96F6", "\u4E00", "\u4E8C", "\u4E09", "\u56DB", "\u4E94", "\u516D", "\u4E03", "\u516B", "\u4E5D"];
-function toChineseNumber(n) {
-  if (!Number.isInteger(n) || n <= 0) return String(n);
-  if (n < 10) return HAN_DIGITS[n];
-  if (n === 10) return "\u5341";
-  if (n < 20) return `\u5341${HAN_DIGITS[n - 10]}`;
-  if (n < 100) {
-    const tens = Math.floor(n / 10);
-    const ones = n % 10;
-    return `${HAN_DIGITS[tens]}\u5341${ones ? HAN_DIGITS[ones] : ""}`;
-  }
-  return String(n);
-}
-var CN_NUM = "\u96F6\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D\u4E03\u516B\u4E5D\u5341\u767E\u5343\u4E07\u4E24\u3007\u58F9\u8D30\u53C1\u8086\u4F0D\u9646\u67D2\u634C\u7396\u62FE\u5EFF\u5345\u534C\u4F70\u7695\u4EDF\u842C0-9\uFF10-\uFF19";
-var CN_HAN = "\u96F6\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D\u4E03\u516B\u4E5D\u5341\u767E\u5343\u4E07\u4E24\u3007\u58F9\u8D30\u53C1\u8086\u4F0D\u9646\u67D2\u634C\u7396\u62FE\u5EFF\u5345\u534C\u4F70\u7695\u4EDF\u842C";
-var RE_EXISTING_NUM = new RegExp(
-  String.raw`^\s*(?:` + // 字符集与 `CN_NUM` 同一套：廿/卅/贰/全角数字都要认，否则「第廿三章」剥不掉，
-  // 每保存一次就叠一层「第一章 第廿三章」
-  `\u7B2C[${CN_NUM}]{1,12}[\u7AE0\u8282\u56DE\u5377\u96C6\u90E8\u7BC7]` + String.raw`|[0-9０-９]+(?:\.[0-9０-９]+)*` + `|[${CN_HAN}]+[\u3001.]` + String.raw`)\s*`
-);
-function stripHeadingNumber(text) {
-  const bare = stripHighlights(text);
-  const stripped = bare.replace(RE_EXISTING_NUM, "").trim();
-  return stripped === "" ? bare.trim() : stripped;
-}
-function newHeadingCounter() {
-  return { h2: 0, h3: 0 };
-}
-function headingPrefix(state, level, style) {
-  if (!style) return "";
-  if (level === 2) {
-    state.h2 += 1;
-    state.h3 = 0;
-  } else if (level === 3) {
-    state.h3 += 1;
-  } else {
-    return "";
-  }
-  const n2 = state.h2;
-  const n3 = state.h3;
-  switch (style) {
-    case "chinese":
-      return level === 2 ? `\u7B2C${toChineseNumber(n2)}\u7AE0 ` : `\u7B2C${toChineseNumber(n3)}\u8282 `;
-    case "digit":
-      return level === 2 ? `\u7B2C${n2}\u7AE0 ` : `\u7B2C${n3}\u8282 `;
-    case "plain":
-      return level === 2 ? `${n2} ` : `${n2}.${n3} `;
-    // 2026-12-09：删除 `serial`（1.1 / 1.1.1）——与「纯数字」重复。
-    // 旧数据里若还留着 'serial'，pickHeadingStyle 会把它回落成 'digit'。
-    default:
-      return "";
-  }
-}
-var HTML_LINE_RE = /^\s*<\/?[a-zA-Z][^>]*>\s*$/;
-var HTML_COMMENT_RE = /^\s*<!--(?!cf-->)[\s\S]*?-->\s*$/;
-var PREFIX_RE = /^(\s*(?:[-*+]\s+|\d+[.)]\s+|>\s*)*)([\s\S]*)$/;
-var TABLE_LINE_RE = /^\s*\|/;
-function stripOwnSpans(line) {
-  if (!line.includes("data-cf=") && !line.includes("</span>")) return line;
-  const out = [];
-  let depth = 0;
-  let i = 0;
-  while (i < line.length) {
-    const lt = line.indexOf("<", i);
-    if (lt < 0) {
-      out.push(line.slice(i));
-      break;
-    }
-    out.push(line.slice(i, lt));
-    const rest = line.slice(lt);
-    const open = OWN_OPEN_RE.exec(rest);
-    if (open && open.index === 0) {
-      depth += 1;
-      i = lt + open[0].length;
-      continue;
-    }
-    const close = CLOSE_SPAN_RE.exec(rest);
-    if (close && close.index === 0) {
-      if (depth > 0) depth -= 1;
-      else out.push(close[0]);
-      i = lt + close[0].length;
-      continue;
-    }
-    out.push("<");
-    i = lt + 1;
-  }
-  return out.join("");
-}
-function stripHighlights(line) {
-  if (!line.includes(HL_OPEN)) return line;
-  const chars = Array.from(line);
-  const out = [];
-  let inHighlight = false;
-  let i = 0;
-  while (i < chars.length) {
-    const ch = chars[i] ?? "";
-    if (ch === "=" && chars[i + 1] === "=") {
-      if (!inHighlight) {
-        if (highlightColorByEmoji(chars[i + 2] ?? "")) {
-          inHighlight = true;
-          i += 3;
-          continue;
-        }
-        out.push("==");
-        i += 2;
-        continue;
-      }
-      inHighlight = false;
-      i += 2;
-      continue;
-    }
-    out.push(ch);
-    i += 1;
-  }
-  if (inHighlight) return line;
-  return out.join("");
-}
-function stripWrapping(markdown) {
-  const out = [];
-  let sawBgDiv = false;
-  let afterBgOpen = false;
-  for (const raw of markdown.split("\n")) {
-    let line = raw;
-    const t = line.trim();
-    if (t === BG_OPEN_MARK || t === BG_CLOSE_MARK) continue;
-    const isBgDiv = t.startsWith('<div data-cf="bg"') && t.endsWith(">");
-    if (isBgDiv) {
-      sawBgDiv = true;
-      afterBgOpen = true;
-      continue;
-    }
-    if (afterBgOpen && t === "") {
-      afterBgOpen = false;
-      continue;
-    }
-    afterBgOpen = false;
-    if (t === "</div>" && sawBgDiv) continue;
-    const markIdx = line.lastIndexOf(LINE_MARK);
-    if (markIdx >= 0 && line.slice(markIdx + LINE_MARK.length).trim() === "") {
-      line = line.slice(0, markIdx);
-    }
-    line = stripOwnSpans(line);
-    line = stripHighlights(line);
-    line = line.replace(/(?:==){4,}/g, "==");
-    out.push(unescapeHtml(line));
-  }
-  return out.join("\n");
-}
-var FENCE_OPEN_RE = /^\s{0,3}(`{3,}|~{3,})(.*)$/;
-function feedFence(state, line) {
-  const m = FENCE_OPEN_RE.exec(line);
-  if (!m) return state;
-  const marker = m[1] ?? "";
-  const rest = m[2] ?? "";
-  const ch = marker[0] ?? "`";
-  if (ch === "`" && rest.includes("`")) return state;
-  if (state === null) return { marker: ch, length: marker.length };
-  if (ch === state.marker && marker.length >= state.length && rest.trim() === "") return null;
-  return state;
-}
-function scanProtectedLines(lines) {
-  const protect = new Array(lines.length).fill(false);
-  let frontmatterEnd = -1;
-  if (lines.length > 0 && FRONTMATTER_RE.test(lines[0] ?? "")) {
-    for (let i = 1; i < lines.length; i += 1) {
-      if (FRONTMATTER_RE.test(lines[i] ?? "")) {
-        frontmatterEnd = i;
-        break;
-      }
-    }
-  }
-  let fence = null;
-  let inMathBlock = false;
-  let inCommentBlock = false;
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i] ?? "";
-    if (i <= frontmatterEnd) {
-      protect[i] = true;
-      continue;
-    }
-    const nextFence = feedFence(fence, line);
-    if (nextFence !== fence) {
-      fence = nextFence;
-      protect[i] = true;
-      continue;
-    }
-    if (fence !== null) {
-      protect[i] = true;
-      continue;
-    }
-    if (line.trim() === "$$") {
-      protect[i] = true;
-      inMathBlock = !inMathBlock;
-      continue;
-    }
-    if (inMathBlock) {
-      protect[i] = true;
-      continue;
-    }
-    if (line.trim() === "%%") {
-      protect[i] = true;
-      inCommentBlock = !inCommentBlock;
-      continue;
-    }
-    if (inCommentBlock) {
-      protect[i] = true;
-      continue;
-    }
-    if (line.trim() === "" || HTML_LINE_RE.test(line) || HTML_COMMENT_RE.test(line) || TABLE_LINE_RE.test(line)) {
-      protect[i] = true;
-    }
-  }
-  return protect;
-}
-function headingLevelRange(markdown) {
-  const { lines } = splitLines2(markdown);
-  const protect = scanProtectedLines(lines);
-  let min = null;
-  let max = null;
-  for (let i = 0; i < lines.length; i += 1) {
-    if (protect[i]) continue;
-    const m = HEADING_RE.exec(lines[i] ?? "");
-    if (!m) continue;
-    const level = (m[1] ?? "#").length;
-    if (min === null || level < min) min = level;
-    if (max === null || level > max) max = level;
-  }
-  return min === null ? null : { min, max: max ?? min };
-}
-function shiftHeadingLevels(markdown, delta) {
-  const { lines, eol } = splitLines2(markdown);
-  const protect = scanProtectedLines(lines);
-  const out = lines.slice();
-  let count2 = 0;
-  for (let i = 0; i < lines.length; i += 1) {
-    if (protect[i]) continue;
-    const m = HEADING_RE.exec(lines[i] ?? "");
-    if (!m) continue;
-    const level = (m[1] ?? "#").length + delta;
-    if (level < 1 || level > 6) return { markdown, changed: false, blocked: true, count: 0 };
-    const text = headingTextOf(m);
-    out[i] = text ? `${"#".repeat(level)} ${text}` : "#".repeat(level);
-    count2 += 1;
-  }
-  if (count2 === 0) return { markdown, changed: false, blocked: false, count: 0 };
-  return { markdown: out.join(eol), changed: true, blocked: false, count: count2 };
-}
-function resetHeadingLevels(markdown) {
-  const range2 = headingLevelRange(markdown);
-  if (range2 === null) return { markdown, changed: false, blocked: false, count: 0, from: null };
-  const delta = 1 - range2.min;
-  if (range2.max + delta > 6) return { markdown, changed: false, blocked: true, count: 0, from: range2.min };
-  const { lines, eol } = splitLines2(markdown);
-  const protect = scanProtectedLines(lines);
-  const out = lines.slice();
-  const stack = [];
-  let count2 = 0;
-  for (let i = 0; i < lines.length; i += 1) {
-    if (protect[i]) continue;
-    const m = HEADING_RE.exec(lines[i] ?? "");
-    if (!m) continue;
-    const origLevel = (m[1] ?? "#").length;
-    let level = origLevel + delta;
-    // D-03：按标题树消除既有标题之间的跳级——若当前标题比最近的父标题深
-    // 超过 1 级，就压到「父标题新级别 + 1」；同级兄弟共享同一个父标题，
-    // 所以会落到同一级别。只改 #，不改标题文字。
-    while (stack.length > 0 && stack[stack.length - 1].origLevel >= origLevel) stack.pop();
-    if (stack.length > 0) {
-      const parentLevel = stack[stack.length - 1].level;
-      if (level > parentLevel + 1) level = parentLevel + 1;
-    }
-    stack.push({ origLevel, level });
-    if (level === origLevel && delta === 0) continue;
-    count2 += 1;
-    const text = headingTextOf(m);
-    out[i] = text ? `${"#".repeat(level)} ${text}` : "#".repeat(level);
-  }
-  if (count2 === 0) return { markdown, changed: false, blocked: false, count: 0, from: range2.min };
-  return { markdown: out.join(eol), changed: true, blocked: false, count: count2, from: range2.min };
-}
-var RE_CHAPTER = new RegExp(`^\u7B2C[${CN_NUM}]{1,12}[\u5377\u7BC7\u90E8\u7AE0]`);
-var RE_CHAPTER_WORD = /^(?:序章|楔子|引言|前言|附录|后记|尾声|番外)(?:$|[\s：:、.．\-—])/;
-var RE_SECTION = new RegExp(`^\u7B2C[${CN_NUM}]{1,12}[\u8282\u56DE\u96C6]`);
-var RE_CN_ORDINAL = new RegExp(`^[${CN_HAN}]+\u3001`);
-var RE_CN_PAREN = new RegExp(`^[\uFF08(][${CN_HAN}]+[\uFF09)]`);
-function hasChapterFamily(lines) {
-  for (const line of lines) {
-    const t = line.trim();
-    if (RE_CHAPTER.test(t)) return true;
-    if (RE_CN_ORDINAL.test(t)) return true;
-  }
-  return false;
-}
-var HEADING_RANK_RULES = [
-  { rank: 1, re: RE_CHAPTER },
-  { rank: 1, re: RE_CHAPTER_WORD },
-  { rank: 1, re: RE_CN_ORDINAL },
-  { rank: 2, re: RE_SECTION },
-  { rank: 2, re: RE_CN_PAREN },
-  { rank: 3, re: /^\d+\.\d+/ },
-  { rank: 3, re: /^[（(]\d+[）)]/ },
-  { rank: 3, re: /^[①②③④⑤⑥⑦⑧⑨⑩]/ }
-];
-function looksLikeHeading(text) {
-  const t = text.trim();
-  if (!t) return false;
-  // 按 Unicode 码点计数，不按 UTF-16 代码单元：emoji 在 JS 里占 2 个 length，
-  // 20 个 emoji 的短标题 length=44 但码点仅 24，不应被 40 字上限误拒。
-  if ([...t].length > 40) return false;
-  if (/[。！？；!?;]$/.test(t)) return false;
-  if (/^([-*+>|`]|#{1,6}\s)/.test(t)) return false;
-  if (/^!?\[/.test(t)) return false;
-  return true;
-}
-function splitChapterTitleDialogue(text) {
-  const t = text.trim();
-  if (!RE_CHAPTER.test(t)) return null;
-  const at = t.search(/[“"]/);
-  if (at <= 0) return null;
-  const title = t.slice(0, at).trimEnd();
-  const rest = t.slice(at).trimStart();
-  if (!title || !rest) return null;
-  if ([...title].length > 40) return null;
-  return { title, rest };
-}
-function splitChapterTitleAtEnd(text) {
-  const t = text.trim();
-  const m = /(第[一二三四五六七八九十百千0-9]{1,12}章[ \t]+[^。！？；!?;]{1,40})$/.exec(t);
-  if (!m) return null;
-  const title = m[1].trim();
-  const lead = text.match(/^[\s\u3000]*/)?.[0] ?? "";
-  const before = `${lead}${t.slice(0, m.index).trimEnd()}`;
-  if (!before.trim()) return null;
-  if ([...title].length > 40) return null;
-  return { before, title };
-}
-function headingEditsToChanges(markdown, edits) {
-  const crlf = markdown.includes("\r\n");
-  const lines = markdown.split(/\r?\n/);
-  const sep = crlf ? 2 : 1;
-  const starts = [];
-  let at = 0;
-  for (const line of lines) {
-    starts.push(at);
-    at += line.length + sep;
-  }
-  const out = [];
-  for (const e of edits) {
-    const line = lines[e.line];
-    if (line === void 0 || line === e.text) continue;
-    out.push({ from: starts[e.line], to: starts[e.line] + line.length, text: e.text });
-  }
-  return out;
-}
-function annotateHeadingLines(markdown) {
-  const { lines } = splitLines2(markdown);
-  const protect = scanProtectedLines(lines);
-  const headingLevels = /* @__PURE__ */ new Set();
-  const found = [];
-  for (let i = 0; i < lines.length; i += 1) {
-    if (protect[i]) continue;
-    const line = lines[i] ?? "";
-    const head = HEADING_RE.exec(line);
-    if (head) {
-      headingLevels.add((head[1] ?? "#").length);
-      continue;
-    }
-    const splitStart = splitChapterTitleDialogue(line);
-    if (splitStart) {
-      found.push({ line: i, rank: 1, splitStart });
-      continue;
-    }
-    const splitEnd = splitChapterTitleAtEnd(line);
-    if (splitEnd) {
-      found.push({ line: i, rank: 1, splitEnd });
-      continue;
-    }
-    if (!looksLikeHeading(line)) continue;
-    const bareNumbered = /^\d+[.、](?!\d)/.test(line.trim());
-    if (bareNumbered) {
-      if (hasChapterFamily(lines)) found.push({ line: i, rank: 2 });
-      continue;
-    }
-    for (const rule of HEADING_RANK_RULES) {
-      if (rule.re.test(line.trim())) {
-        found.push({ line: i, rank: rule.rank });
-        break;
-      }
-    }
-  }
-  if (found.length === 0) return { edits: [], promoted: 0, candidates: 0, skipped: 0 };
-  const base = headingLevels.size > 0 ? Math.min(...headingLevels) : 1;
-  const ranks = [...new Set(found.map((f) => f.rank))].sort((a, b) => a - b);
-  const rankToLevel = /* @__PURE__ */ new Map();
-  ranks.forEach((r, idx) => rankToLevel.set(r, base + idx));
-  const edits = [];
-  let skipped = 0;
-  for (const f of found) {
-    const level = rankToLevel.get(f.rank) ?? 0;
-    if (level < 1) continue;
-    // P2-11：候选秩映射后超过 h6 的静默跳过会让用户只看到补了 N 条，
-    // 这里把跳过数量返回给调用方，由界面追加提示「另有 N 行超出 h6，未标记」。
-    if (level > 6) {
-      skipped += 1;
-      continue;
-    }
-    const text = f.splitStart
-      ? `${"#".repeat(level)} ${f.splitStart.title}\n${f.splitStart.rest}`
-      : f.splitEnd
-        ? `${f.splitEnd.before}\n${"#".repeat(level)} ${f.splitEnd.title}`
-        : `${"#".repeat(level)} ${(lines[f.line] ?? "").trim()}`;
-    if (text === lines[f.line]) continue;
-    edits.push({ line: f.line, text });
-  }
-  return { edits, promoted: edits.length, candidates: found.length, skipped };
-}
-function applyPaletteToMarkdown(source, palette, opts = {}) {
-  const background = opts.background !== false;
-  const crossLine = opts.crossLine !== false;
-  const state = newColorState();
-  const headingStyle = opts.headingStyle ?? null;
-  const headingCounter = newHeadingCounter();
-  const crlf = source.includes("\r\n");
-  const src = crlf ? source.replace(/\r\n/g, "\n") : source;
-  const keepEol = (md) => crlf ? md.replace(/\n/g, "\r\n") : md;
-  const clean = stripWrapping(src);
-  let leveled = clean;
-  const promoted = 0;
-  if (opts.level) {
-    if (opts.level.kind === "shift") {
-      const shifted = shiftHeadingLevels(clean, opts.level.delta);
-      if (shifted.blocked) return { markdown: source, changed: false, blocked: true };
-      leveled = shifted.markdown;
-    } else if (opts.level.kind === "reset") {
-      const reset = resetHeadingLevels(clean);
-      if (reset.blocked) return { markdown: source, changed: false, blocked: true };
-      leveled = reset.markdown;
-    }
-  }
-  const lines = trimBlankEdges(leveled.split("\n"));
-  const out = [];
-  // C9 / P2-6：受保护行统一由 scanProtectedLines() 判定，与标题等级/自动标注共用同一套规则。
-  const protect = scanProtectedLines(lines);
-  let wrapped = 0;
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i] ?? "";
-    if (protect[i]) {
-      out.push(line);
-      continue;
-    }
-    const head = HEADING_RE.exec(line);
-    if (head) {
-      const hashes = head[1] ?? "#";
-      const rawRest = headingTextOf(head);
-      if (!rawRest) {
-        out.push(line.trim());
-        continue;
-      }
-      const bare = stripHeadingNumber(rawRest);
-      const prefix2 = headingPrefix(headingCounter, hashes.length, headingStyle);
-      out.push(`${hashes} ${mergeAdjacentHighlights(wrapColoredTitle(prefix2 + bare, palette))}${LINE_MARK}`);
-      wrapped += 1;
-      continue;
-    }
-    const prefixMatch = PREFIX_RE.exec(line);
-    const prefix = prefixMatch?.[1] ?? "";
-    const text = prefixMatch?.[2] ?? line;
-    if (!text.trim()) {
-      out.push(line);
-      continue;
-    }
-    out.push(`${prefix}${mergeAdjacentHighlights(wrapColored(text, palette, crossLine ? state : newColorState()))}${LINE_MARK}`);
-    wrapped += 1;
-  }
-  if (wrapped === 0) {
-    if (leveled !== clean) return { markdown: keepEol(leveled), changed: true, promoted };
-    return { markdown: source, changed: false };
-  }
-  const body = out.join("\n");
-  const trailing = /\n$/.test(src) ? "\n" : "";
-  return { markdown: keepEol(body + trailing), changed: true, promoted };
-}
-function trimBlankEdges(lines) {
-  let start = 0;
-  let end = lines.length;
-  while (start < end && (lines[start] ?? "").trim() === "") start += 1;
-  while (end > start && (lines[end - 1] ?? "").trim() === "") end -= 1;
-  return lines.slice(start, end);
-}
-function wrapHighlight(text, color) {
-  if (!color || !text) return text;
-  const hit = highlightColorOf(color) ?? MD_HIGHLIGHT_COLORS[0];
-  return `${HL_OPEN}${hit.emoji}${text}${HL_CLOSE}`;
-}
-function mergeAdjacentHighlights(html) {
-  const raw = html.split("==");
-  const keys = [];
-  const texts = [];
-  for (let i = 0; i < raw.length; i += 1) {
-    const piece = raw[i] ?? "";
-    if (i % 2 === 0) {
-      keys.push("");
-      texts.push(piece);
-      continue;
-    }
-    const key = [...piece][0] ?? "";
-    keys.push(key);
-    texts.push(piece.slice(key.length));
-  }
-  const merged = [];
-  let afterHighlight = false;
-  for (let i = 0; i < raw.length; i += 1) {
-    if (i % 2 === 0) {
-      const gap = texts[i] ?? "";
-      if (gap !== "") {
-        merged.push(gap);
-        afterHighlight = false;
-      } else if (!afterHighlight && i > 0 && i < raw.length - 1) {
-        merged.push("==");
-      }
-      continue;
-    }
-    let j = i;
-    while (j + 2 < raw.length && (texts[j + 1] ?? "") === "" && keys[j + 2] === keys[i]) j += 2;
-    let text = "";
-    for (let k = i; k <= j; k += 2) text += texts[k] ?? "";
-    merged.push(`==${keys[i]}${text}==`);
-    afterHighlight = true;
-    i = j;
-  }
-  return merged.join("");
-}
-var RESTORE_ENTITY = /&(amp|lt|gt|quot|apos|#\d{1,7}|#x[0-9a-fA-F]{1,6});/g;
-function unescapeHtml(text) {
-  if (!text.includes("&")) return text;
-  return text.replace(RESTORE_ENTITY, (whole, body) => {
-    switch (body) {
-      case "amp":
-        return "&";
-      case "lt":
-        return "<";
-      case "gt":
-        return ">";
-      case "quot":
-        return '"';
-      case "apos":
-        return "'";
-      default: {
-        const isHex = body[1] === "x" || body[1] === "X";
-        const code = Number.parseInt(isHex ? body.slice(2) : body.slice(1), isHex ? 16 : 10);
-        if (!Number.isFinite(code) || code <= 0 || code > 1114111) return whole;
-        if (code >= 55296 && code <= 57343) return whole;
-        try {
-          return String.fromCodePoint(code);
-        } catch {
-          return whole;
-        }
-      }
-    }
-  });
-}
-function escapeHtml(text) {
-  return text.replace(
-    /&(?:[a-zA-Z][a-zA-Z0-9]{1,7}|#\d{1,7}|#x[0-9a-fA-F]{1,6});|&/g,
-    (m) => m.length > 1 ? m : "&amp;"
-  ).replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-var INLINE_SYNTAX = [
-  // 行内公式必须**排在最前**（2026-12-10 修）：排在后面的 `_斜体_` 规则会把
-  // `$E = mc^2$` 与 `$a_i$` 里的下划线、星号当成强调标记，整段公式被拆进
-  // `==高亮==`，Obsidian 于是渲染不出公式，预览里看到的是一串问号。
-  // 这里只认「不跨行的 `$…$`」，且不能是 `$$`（那是块级，由整行保护处理）。
-  /(?<!\$)\$(?!\$)(?=[^$\n]*[^$\s])(?:[^$\n\\]|\\.)+?\$(?!\$)/g,
-  // 行内公式
-  /`+[^`\n]*?`+/g,
-  // 行内代码
-  /!?\[[^\]\n]*\]\([^)\n]*\)/g,
-  // 链接与图片
-  // 三星号加粗斜体必须**排在粗体前面**：粗体规则 `\*\*[^*]+\*\*` 会先吃掉
-  // `***加粗斜体***` 中间的 `**加粗斜体**`，剩下的首尾单星号既够不上斜体
-  // （斜体规则排除「前面是星号」），又没被任何规则认领，最后落到逐字分词里
-  // 被当成「特殊标记」各自包一个 span——斜体语义就丢了（2026-12-10 修）
-  /\*\*\*(?!\*)[^*\n]+?(?<!\*)\*\*\*/g,
-  // 粗斜体
-  /\*\*[^*\n]+\*\*/g,
-  // 粗体
-  /__[^_\n]+__/g,
-  // 粗体（下划线式）
-  /~~[^~\n]+~~/g,
-  // 删除线
-  /==[^=\n]+==/g,
-  // 高亮
-  // 斜体必须排除「双星号/双下划线」：`\*\*加粗\*\* 与 \*斜体\*` 混排时，
-  // 单星号规则若允许吃进 `*`，会把 `**加粗**` 的开头误当成斜体起点，
-  // 结果整段斜体漏判、星号被逐字着色（2026-12-09 修）
-  /\*(?![*\s])[^*\n]*?(?<![*\s])\*/g,
-  // 斜体
-  /_(?!_)\S(?:[^_\n]*?)\S_(?!_)/g
-  // 斜体（下划线式）
-];
-function inlineSyntaxRanges(line) {
-  const spans = [];
-  for (const re of INLINE_SYNTAX) {
-    re.lastIndex = 0;
-    let m;
-    while ((m = re.exec(line)) !== null) {
-      const from = m.index;
-      const to = from + m[0].length;
-      if (spans.some((s2) => from < s2.to && s2.from < to)) continue;
-      spans.push({ from, to });
-    }
-  }
-  spans.sort((a, b) => a.from - b.from);
-  return spans;
-}
-function colorizeToHtml(text, palette, state, base) {
-  const parts = [];
-  for (const seg of colorizeLine(text, state)) {
-    if (seg.key === "bodyText") {
-      if (base === "bodyText") parts.push(escapeHtml(seg.text));
-      else parts.push(wrapHighlight(escapeHtml(seg.text), palette[base]));
-    } else parts.push(wrapHighlight(escapeHtml(seg.text), palette[seg.key]));
-  }
-  return parts;
-}
-function wrapColoredTitle(text, palette) {
-  const all = colorizeLine(text, newColorState());
-  if (!all.some((seg) => seg.key !== "bodyText")) {
-    return wrapHighlight(escapeHtml(text), palette.chapterTitle);
-  }
-  return colorizeWithSyntax(text, palette, newColorState(), "chapterTitle");
-}
-function wrapColored(text, palette, state) {
-  return colorizeWithSyntax(text, palette, state, "bodyText");
-}
-function colorizeWithSyntax(text, palette, state, base) {
-  const ranges = inlineSyntaxRanges(text);
-  const parts = [];
-  let cursor = 0;
-  for (const r of ranges) {
-    parts.push(...colorizeToHtml(text.slice(cursor, r.from), palette, state, base));
-    parts.push(escapeHtml(text.slice(r.from, r.to)));
-    cursor = r.to;
-  }
-  parts.push(...colorizeToHtml(text.slice(cursor), palette, state, base));
-  return parts.join("");
-}
-
 // src/pipeline/outcome.ts
 function chapterNote(prepared) {
   const n = prepared.stats.chapterTitleLines.length;
@@ -5076,132 +6734,123 @@ function decideOutcome(result, prepared) {
   };
 }
 
-// src/pipeline/gate.ts
-function resolveCommitRange(input) {
-  if (input.fingerprint(input.docNow) !== input.fingerprint(input.docBefore)) {
-    return { ok: false, reason: "\u5904\u7406\u671F\u95F4\u6587\u6863\u5DF2\u88AB\u4FEE\u6539\uFF0C\u672C\u6B21\u5199\u56DE\u5DF2\u53D6\u6D88" };
-  }
-  return { ok: true };
+// src/pipeline/diff.ts
+function splitForDiff(text) {
+  const t = text.endsWith("\n") ? text.slice(0, -1) : text;
+  return t.split("\n");
 }
-function checkSelectionSpan(selection, selFrom, selTo) {
-  if (selTo - selFrom !== selection.length) {
-    return {
-      ok: false,
-      reason: `\u9009\u533A\u504F\u79FB\u5F02\u5E38\uFF08\u6587\u672C ${selection.length} \u5B57\u7B26\uFF0C\u8DE8\u5EA6 ${selTo - selFrom}\uFF09\uFF0C\u672C\u6B21\u4E0D\u5904\u7406`
-    };
+function diffLines(before, after, opts = {}) {
+  const a = splitForDiff(before);
+  const b = splitForDiff(after);
+  const norm = (s) => opts.ignoreWhitespace ? s.replace(/\s+/g, "") : s;
+  const n = a.length;
+  const m = b.length;
+  const lcs = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i2 = n - 1; i2 >= 0; i2--) {
+    for (let j2 = m - 1; j2 >= 0; j2--) {
+      lcs[i2][j2] = norm(a[i2]) === norm(b[j2]) ? lcs[i2 + 1][j2 + 1] + 1 : Math.max(lcs[i2 + 1][j2], lcs[i2][j2 + 1]);
+    }
   }
-  return { ok: true };
+  const lines = [];
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (norm(a[i]) === norm(b[j])) {
+      lines.push({ kind: "equal", beforeLine: i + 1, afterLine: j + 1, text: a[i] });
+      i++;
+      j++;
+    } else if (lcs[i + 1][j] >= lcs[i][j + 1]) {
+      lines.push({ kind: "del", beforeLine: i + 1, afterLine: null, text: a[i] });
+      i++;
+    } else {
+      lines.push({ kind: "add", beforeLine: null, afterLine: j + 1, text: b[j] });
+      j++;
+    }
+  }
+  while (i < n) {
+    lines.push({ kind: "del", beforeLine: i + 1, afterLine: null, text: a[i] });
+    i++;
+  }
+  while (j < m) {
+    lines.push({ kind: "add", beforeLine: null, afterLine: j + 1, text: b[j] });
+    j++;
+  }
+  let added = 0;
+  let removed = 0;
+  for (const l of lines) {
+    if (l.kind === "add") added++;
+    else if (l.kind === "del") removed++;
+  }
+  return { lines, hunks: buildHunks(lines), added, removed, identical: added === 0 && removed === 0 };
 }
-
-// src/ai/obsidianFetcher.ts
-var import_obsidian2 = require("obsidian");
-var REQUEST_TIMEOUT_MS = 45e3;
-var obsidianFetcher = async (url, init) => {
-  let timer;
-  const timeout = new Promise((_, reject) => {
-    timer = window.setTimeout(
-      () => reject(new Error(`\u8BF7\u6C42\u8D85\u65F6\uFF08>${REQUEST_TIMEOUT_MS / 1e3}s \u65E0\u54CD\u5E94\uFF09`)),
-      REQUEST_TIMEOUT_MS
-    );
-  });
-  try {
-    const res = await Promise.race([
-      (0, import_obsidian2.requestUrl)({
-        url,
-        method: init.method,
-        headers: init.headers,
-        body: init.body,
-        // 自己判断状态码，不走异常路径——否则 HTTP 500 会被包成异常，
-        // 重试逻辑拿不到 status，也就无法区分「值得重试」和「不该重试」。
-        throw: false
-      }),
-      timeout
-    ]);
-    const text = res.text ?? "";
-    return {
-      status: res.status,
-      text,
-      /**
-       * 解析响应体。
-       *
-       * **必须优先用 text 自己解析，不能优先用 `res.json`**（2026-12-01 实修）。
-       *
-       * 踩过的坑：曾写成「res.json 有值就用它」，结果 `requestUrl` 在
-       * HTTP 200 的情况下返回的 `res.json` 是一个**空对象 `{}`**（truthy），
-       * 于是上层拿到 `{}`、取不到 `choices[0].message.content`，
-       * 判定为 `bad-response` —— 而 `res.text` 里明明是完整的
-       * `{"id":...,"object":"chat.completion","choices":[...]}`。
-       *
-       * 日志证据（用户实机）：
-       *   HTTP 200，body={"id":"ed2655ac-...","object":"chat.completion",...}
-       * 这正是「服务端回得好好的、插件却说没内容」的原因。
-       *
-       * 现在的顺序：text 非空就解析 text；只有 text 为空时才退回落日式 res.json。
-       * 解析失败抛出，由 transport 记为 bad-response 并带上原文片段。
-       */
-      json: async () => {
-        if (text.length > 0) return JSON.parse(text);
-        if (res.json !== void 0 && res.json !== null) return res.json;
-        return JSON.parse(text);
+function buildHunks(lines) {
+  const hunks = [];
+  const MERGE_GAP = 2;
+  let cur = null;
+  let equalRun = 0;
+  const flush = () => {
+    if (cur) hunks.push(cur);
+    cur = null;
+  };
+  for (let idx = 0; idx < lines.length; idx++) {
+    const line = lines[idx];
+    if (line.kind === "equal") {
+      equalRun++;
+      if (cur && equalRun > MERGE_GAP) flush();
+      continue;
+    }
+    equalRun = 0;
+    if (!cur) {
+      cur = {
+        index: hunks.length,
+        from: idx,
+        to: idx + 1,
+        beforeStart: line.beforeLine ?? (lines[idx - 1]?.beforeLine ?? 0) + 1,
+        afterStart: line.afterLine ?? (lines[idx - 1]?.afterLine ?? 0) + 1,
+        added: 0,
+        removed: 0
+      };
+    } else {
+      cur.to = idx + 1;
+    }
+    if (line.kind === "add") cur.added++;
+    else cur.removed++;
+  }
+  flush();
+  return hunks.map((h, i) => ({ ...h, index: i }));
+}
+function describeDiff(result) {
+  if (result.identical) return "\u6392\u7248\u7ED3\u679C\u4E0E\u539F\u6587\u5B8C\u5168\u4E00\u81F4\uFF0C\u6CA1\u6709\u53EF\u5E94\u7528\u7684\u53D8\u5316";
+  const hunkText = result.hunks.length === 1 ? "1 \u5904" : `${result.hunks.length} \u5904`;
+  return `\u5171 ${hunkText}\u5DEE\u5F02\uFF08+${result.added} / \u2212${result.removed} \u884C\uFF09\uFF0C\u9010\u5904\u786E\u8BA4\u540E\u518D\u5E94\u7528`;
+}
+function foldUnchanged(result, context = 3) {
+  const keep = /* @__PURE__ */ new Set();
+  for (const h of result.hunks) {
+    for (let i = Math.max(0, h.from - context); i < Math.min(result.lines.length, h.to + context); i++) {
+      keep.add(i);
+    }
+  }
+  const lines = [];
+  const foldedAbove = /* @__PURE__ */ new Map();
+  let hidden = 0;
+  for (let i = 0; i < result.lines.length; i++) {
+    if (keep.has(i)) {
+      if (hidden > 0) {
+        foldedAbove.set(lines.length, hidden);
+        hidden = 0;
       }
-    };
-  } finally {
-    if (timer !== void 0) window.clearTimeout(timer);
+      lines.push(result.lines[i]);
+    } else {
+      hidden++;
+    }
   }
-};
-
-// src/settings/secretStore.ts
-var API_KEY_SECRET_ID = "color-format-api-key";
-function readStoredKey(store) {
-  if (!store) return "";
-  try {
-    const v = store.getSecret(API_KEY_SECRET_ID);
-    return typeof v === "string" ? v.trim() : "";
-  } catch {
-    return "";
-  }
+  if (hidden > 0) foldedAbove.set(lines.length, hidden);
+  return { lines, foldedAbove };
 }
-function writeStoredKey(store, key) {
-  if (!store) return false;
-  try {
-    store.setSecret(API_KEY_SECRET_ID, key);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-// src/ui/reportModal.ts
-var import_obsidian3 = require("obsidian");
-var ReportModal = class extends import_obsidian3.Modal {
-  body;
-  heading;
-  constructor(app, heading, body) {
-    super(app);
-    this.heading = heading;
-    this.body = body;
-  }
-  onOpen() {
-    const { contentEl } = this;
-    contentEl.addClass("cf-report");
-    contentEl.createEl("h3", { text: this.heading });
-    contentEl.createEl("pre", { text: this.body, cls: "cf-report__body" });
-    new import_obsidian3.Setting(contentEl).addButton(
-      (b) => b.setButtonText("\u590D\u5236").onClick(async () => {
-        await navigator.clipboard.writeText(this.body);
-      })
-    ).addButton((b) => b.setButtonText("\u5173\u95ED").setCta().onClick(() => this.close()));
-  }
-  onClose() {
-    this.contentEl.empty();
-  }
-};
-
-// src/ui/reviewModal.ts
-var import_obsidian5 = require("obsidian");
 
 // src/ui/floatingBehavior.ts
-var import_obsidian4 = require("obsidian");
+var obsidian5 = __toESM(require("obsidian"));
 function clampPercent(v) {
   if (!Number.isFinite(v)) return 0;
   return Math.max(0, Math.min(100, v));
@@ -5360,7 +7009,7 @@ var FloatingBehavior = class {
     btn.setAttribute("role", "button");
     btn.setAttribute("aria-label", "\u5173\u95ED");
     btn.title = "\u5173\u95ED";
-    (0, import_obsidian4.setIcon)(btn, "x");
+    (0, obsidian5.setIcon)(btn, "x");
     const onDown = (e) => {
       e.stopPropagation();
       e.preventDefault();
@@ -5398,123 +7047,9 @@ var FloatingBehavior = class {
   }
 };
 
-// src/pipeline/diff.ts
-function splitForDiff(text) {
-  const t = text.endsWith("\n") ? text.slice(0, -1) : text;
-  return t.split("\n");
-}
-function diffLines(before, after, opts = {}) {
-  const a = splitForDiff(before);
-  const b = splitForDiff(after);
-  const norm = (s) => opts.ignoreWhitespace ? s.replace(/\s+/g, "") : s;
-  const n = a.length;
-  const m = b.length;
-  const lcs = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
-  for (let i2 = n - 1; i2 >= 0; i2--) {
-    for (let j2 = m - 1; j2 >= 0; j2--) {
-      lcs[i2][j2] = norm(a[i2]) === norm(b[j2]) ? lcs[i2 + 1][j2 + 1] + 1 : Math.max(lcs[i2 + 1][j2], lcs[i2][j2 + 1]);
-    }
-  }
-  const lines = [];
-  let i = 0;
-  let j = 0;
-  while (i < n && j < m) {
-    if (norm(a[i]) === norm(b[j])) {
-      lines.push({ kind: "equal", beforeLine: i + 1, afterLine: j + 1, text: a[i] });
-      i++;
-      j++;
-    } else if (lcs[i + 1][j] >= lcs[i][j + 1]) {
-      lines.push({ kind: "del", beforeLine: i + 1, afterLine: null, text: a[i] });
-      i++;
-    } else {
-      lines.push({ kind: "add", beforeLine: null, afterLine: j + 1, text: b[j] });
-      j++;
-    }
-  }
-  while (i < n) {
-    lines.push({ kind: "del", beforeLine: i + 1, afterLine: null, text: a[i] });
-    i++;
-  }
-  while (j < m) {
-    lines.push({ kind: "add", beforeLine: null, afterLine: j + 1, text: b[j] });
-    j++;
-  }
-  let added = 0;
-  let removed = 0;
-  for (const l of lines) {
-    if (l.kind === "add") added++;
-    else if (l.kind === "del") removed++;
-  }
-  return { lines, hunks: buildHunks(lines), added, removed, identical: added === 0 && removed === 0 };
-}
-function buildHunks(lines) {
-  const hunks = [];
-  const MERGE_GAP = 2;
-  let cur = null;
-  let equalRun = 0;
-  const flush = () => {
-    if (cur) hunks.push(cur);
-    cur = null;
-  };
-  for (let idx = 0; idx < lines.length; idx++) {
-    const line = lines[idx];
-    if (line.kind === "equal") {
-      equalRun++;
-      if (cur && equalRun > MERGE_GAP) flush();
-      continue;
-    }
-    equalRun = 0;
-    if (!cur) {
-      cur = {
-        index: hunks.length,
-        from: idx,
-        to: idx + 1,
-        beforeStart: line.beforeLine ?? (lines[idx - 1]?.beforeLine ?? 0) + 1,
-        afterStart: line.afterLine ?? (lines[idx - 1]?.afterLine ?? 0) + 1,
-        added: 0,
-        removed: 0
-      };
-    } else {
-      cur.to = idx + 1;
-    }
-    if (line.kind === "add") cur.added++;
-    else cur.removed++;
-  }
-  flush();
-  return hunks.map((h, i) => ({ ...h, index: i }));
-}
-function describeDiff(result) {
-  if (result.identical) return "\u6392\u7248\u7ED3\u679C\u4E0E\u539F\u6587\u5B8C\u5168\u4E00\u81F4\uFF0C\u6CA1\u6709\u53EF\u5E94\u7528\u7684\u53D8\u5316";
-  const hunkText = result.hunks.length === 1 ? "1 \u5904" : `${result.hunks.length} \u5904`;
-  return `\u5171 ${hunkText}\u5DEE\u5F02\uFF08+${result.added} / \u2212${result.removed} \u884C\uFF09\uFF0C\u9010\u5904\u786E\u8BA4\u540E\u518D\u5E94\u7528`;
-}
-function foldUnchanged(result, context = 3) {
-  const keep = /* @__PURE__ */ new Set();
-  for (const h of result.hunks) {
-    for (let i = Math.max(0, h.from - context); i < Math.min(result.lines.length, h.to + context); i++) {
-      keep.add(i);
-    }
-  }
-  const lines = [];
-  const foldedAbove = /* @__PURE__ */ new Map();
-  let hidden = 0;
-  for (let i = 0; i < result.lines.length; i++) {
-    if (keep.has(i)) {
-      if (hidden > 0) {
-        foldedAbove.set(lines.length, hidden);
-        hidden = 0;
-      }
-      lines.push(result.lines[i]);
-    } else {
-      hidden++;
-    }
-  }
-  if (hidden > 0) foldedAbove.set(lines.length, hidden);
-  return { lines, foldedAbove };
-}
-
 // src/ui/reviewModal.ts
-var ReviewModal = class extends import_obsidian5.Modal {
+var obsidian6 = __toESM(require("obsidian"));
+var ReviewModal = class extends obsidian6.Modal {
   payload;
   onApply;
   /** 视图状态：空白差异与折叠未更改 */
@@ -5558,7 +7093,7 @@ var ReviewModal = class extends import_obsidian5.Modal {
     this.behavior.install();
     this.renderHeader();
     this.bodyEl = contentEl.createDiv({ cls: "cf-review__diff" });
-    const buttons = new import_obsidian5.Setting(contentEl).addButton((b) => b.setButtonText("\u53D6\u6D88").onClick(() => this.close()));
+    const buttons = new obsidian6.Setting(contentEl).addButton((b) => b.setButtonText("\u53D6\u6D88").onClick(() => this.close()));
     buttons.addButton(
       (b) => b.setButtonText(this.payload.partial ? "\u5E94\u7528\u5DF2\u5B8C\u6210\u90E8\u5206" : "\u5E94\u7528").setCta().onClick(() => {
         this.close();
@@ -5575,7 +7110,7 @@ var ReviewModal = class extends import_obsidian5.Modal {
     if (partial) {
       contentEl.createEl("p", {
         cls: "cf-review__note",
-        text: "本次为中止后的部分结果：只包含已完成的块，其余段落保持原样。未点击「应用已完成部分」前不会写入任何修改；关闭窗口或点「取消」会丢弃本次结果。"
+        text: "\u672C\u6B21\u4E3A\u4E2D\u6B62\u540E\u7684\u90E8\u5206\u7ED3\u679C\uFF1A\u53EA\u5305\u542B\u5DF2\u5B8C\u6210\u7684\u5757\uFF0C\u5176\u4F59\u6BB5\u843D\u4FDD\u6301\u539F\u6837\u3002\u672A\u70B9\u51FB\u300C\u5E94\u7528\u5DF2\u5B8C\u6210\u90E8\u5206\u300D\u524D\u4E0D\u4F1A\u5199\u5165\u4EFB\u4F55\u4FEE\u6539\uFF1B\u5173\u95ED\u7A97\u53E3\u6216\u70B9\u300C\u53D6\u6D88\u300D\u4F1A\u4E22\u5F03\u672C\u6B21\u7ED3\u679C\u3002"
       });
     }
     if (note) contentEl.createEl("p", { cls: "cf-review__note", text: note });
@@ -5604,7 +7139,7 @@ var ReviewModal = class extends import_obsidian5.Modal {
       const wrapEl = row.createDiv({ cls: "cf-review__viewswitch" });
       let current = initial;
       let toggle = null;
-      new import_obsidian5.Setting(wrapEl).addToggle((t) => {
+      new obsidian6.Setting(wrapEl).addToggle((t) => {
         toggle = t;
         t.setTooltip(tip).setValue(initial).onChange((v) => {
           current = v;
@@ -5617,16 +7152,16 @@ var ReviewModal = class extends import_obsidian5.Modal {
           return;
         }
         if (toggle) {
-          const next = !current;
-          toggle.setValue(next);
-          current = next;
-          onChange(next);
+          const next2 = !current;
+          toggle.setValue(next2);
+          current = next2;
+          onChange(next2);
         }
       };
       labelEl.addClass("cf-review__viewlabel--clickable");
       labelEl.setAttribute("role", "button");
       labelEl.setAttribute("tabindex", "0");
-      labelEl.setAttribute("title", "点击切换");
+      labelEl.setAttribute("title", "\u70B9\u51FB\u5207\u6362");
       labelEl.addEventListener("click", (e) => {
         e.preventDefault();
         toggleNow();
@@ -5722,1579 +7257,8 @@ var ReviewModal = class extends import_obsidian5.Modal {
   }
 };
 
-// src/ui/statusProgress.ts
-var StatusProgress = class {
-  el = null;
-  opts;
-  running = false;
-  stopped = false;
-  done = 0;
-  total = 0;
-  usage = { input: 0, cachedInput: 0, output: 0 };
-  /** 当前阶段的说明（render 会保留它，不再被覆盖） */
-  currentLabel = null;
-  /** 进度文本节点与停止按钮 */
-  labelEl = null;
-  barEl = null;
-  fillEl = null;
-  stopEl = null;
-  constructor(opts) {
-    this.opts = opts;
-  }
-  /** 在 onload 里调用一次；传入 addStatusBarItem() 返回的元素 */
-  mount(el) {
-    this.el = el;
-    el.addClass("cf-status");
-    el.setAttribute("aria-label", "AI \u4E00\u952E\u7F8E\u5316 \xB7 \u8FDB\u5EA6");
-    el.style.display = "none";
-    this.labelEl = el.createSpan({ cls: "cf-status__label" });
-    this.barEl = el.createSpan({ cls: "cf-status__bar" });
-    this.barEl.style.display = "none";
-    this.fillEl = this.barEl.createSpan({ cls: "cf-status__fill" });
-    this.stopEl = el.createSpan({ cls: "cf-status__stop", text: "\u505C\u6B62" });
-    this.stopEl.setAttribute("role", "button");
-    this.stopEl.setAttribute("aria-label", "\u505C\u6B62\u7F8E\u5316");
-    this.stopEl.style.display = "none";
-    this.stopEl.addEventListener("click", (e) => {
-      e.stopPropagation();
-      this.requestStop();
-    });
-    el.addEventListener("click", () => {
-      if (this.running) this.requestStop();
-    });
-  }
-  /** 当前是否有任务在跑（供 main 判断「重复点击」要不要拦） */
-  isRunning() {
-    return this.running;
-  }
-  /** 是否已被用户请求停止 */
-  shouldAbort() {
-    return this.stopped;
-  }
-  /** 开始一次任务 */
-  begin(total) {
-    this.running = true;
-    this.stopped = false;
-    this.done = 0;
-    this.total = Math.max(1, total);
-    this.currentLabel = null;
-    this.usage = { input: 0, cachedInput: 0, output: 0 };
-    if (this.el) this.el.style.display = "flex";
-    if (this.stopEl) this.stopEl.style.display = "";
-    if (this.barEl) this.barEl.style.display = "";
-    this.render();
-  }
-  /** 修正总段数（runPipeline 内部按实际块算出，可能与预估值不同） */
-  setTotal(total) {
-    if (total > 0) this.total = total;
-    this.render();
-  }
-  /**
-   * 报告「正在进行的动作」，但不推进进度计数。
-   *
-   * 用途：请求发出前调用。失败重试时 `done` 不动，光看数字像卡死；
-   * 这里显示「块#0 第2/11段（第1次尝试）」，用户能确认程序还在工作。
-   */
-  note(info) {
-    if (!this.running) return;
-    const { blockIndex, chunkIndex, chunkCount, attempt, retryReason } = info;
-    const part = chunkCount > 1 ? `${chunkIndex + 1}/${chunkCount}\u6BB5` : "";
-    const retry = attempt > 1 ? `\uFF08\u91CD\u8BD5 ${attempt - 1}${retryReason ? `\uFF1A${retryReason}` : ""}\uFF09` : "";
-    this.currentLabel = `\u5757#${blockIndex}${part ? ` ${part}` : ""}${retry}`;
-    this.render();
-  }
-  /** 推进一段 */
-  step(label, usageDelta) {
-    this.done++;
-    if (usageDelta) {
-      this.usage = {
-        input: this.usage.input + usageDelta.input,
-        cachedInput: this.usage.cachedInput + usageDelta.cachedInput,
-        output: this.usage.output + usageDelta.output
-      };
-    }
-    if (label) this.currentLabel = label;
-    this.render();
-  }
-  /** 结束：收起进度条。不弹提示——结论由调用方统一给 */
-  finish() {
-    this.running = false;
-    this.stopped = false;
-    if (this.el) this.el.style.display = "none";
-    if (this.barEl) this.barEl.style.display = "none";
-    if (this.stopEl) this.stopEl.style.display = "none";
-    if (this.fillEl) this.fillEl.style.width = "0%";
-  }
-  /** 用户请求停止 */
-  requestStop() {
-    if (!this.running || this.stopped) return;
-    this.stopped = true;
-    if (this.labelEl) this.labelEl.setText("\u6B63\u5728\u505C\u6B62\u2026");
-    if (this.stopEl) {
-      this.stopEl.setText("\u505C\u6B62\u4E2D");
-      this.stopEl.setAttribute("aria-disabled", "true");
-    }
-    this.opts.onStop();
-  }
-  render() {
-    if (!this.running) return;
-    const pct2 = this.total > 0 ? Math.min(100, Math.round(this.done / this.total * 100)) : 0;
-    if (this.fillEl) this.fillEl.style.width = `${pct2}%`;
-    if (this.labelEl) {
-      const usageText = this.describeUsageShort();
-      const base = `\u7F8E\u5316 ${this.done}/${this.total}`;
-      const stage = this.currentLabel ? `${this.currentLabel} \xB7 ` : "";
-      this.labelEl.setText(`${stage}${base}${usageText ? ` \xB7 ${usageText}` : ""}`);
-      this.el?.setAttribute(
-        "aria-label",
-        `${stage}${base}${usageText ? `\uFF0C${usageText}` : ""}\uFF0C\u70B9\u51FB\u505C\u6B62`
-      );
-    }
-  }
-  describeUsageShort() {
-    const u = this.usage;
-    if (u.input + u.cachedInput + u.output === 0) return "";
-    return describeUsage(u, this.opts.price);
-  }
-};
-
-// src/pipeline/cleanup.ts
-var NAMED_ENTITIES = {
-  nbsp: "\xA0",
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  ldquo: "\u201C",
-  rdquo: "\u201D",
-  lsquo: "\u2018",
-  rsquo: "\u2019",
-  hellip: "\u2026",
-  mdash: "\u2014",
-  ndash: "\u2013",
-  middot: "\xB7",
-  emsp: "\u2003",
-  ensp: "\u2002",
-  thinsp: "\u2009"
-};
-function decodeHtmlEntities(text) {
-  return text.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g, (whole, body) => {
-    if (body.startsWith("#")) {
-      const isHex = body[1] === "x" || body[1] === "X";
-      const digits = isHex ? body.slice(2) : body.slice(1);
-      const code = Number.parseInt(digits, isHex ? 16 : 10);
-      if (!Number.isFinite(code) || code <= 0 || code > 1114111) return whole;
-      if (code >= 55296 && code <= 57343) return whole;
-      try {
-        return String.fromCodePoint(code);
-      } catch {
-        return whole;
-      }
-    }
-    const hit = NAMED_ENTITIES[body] ?? NAMED_ENTITIES[body.toLowerCase()];
-    return hit ?? whole;
-  });
-}
-var PAIRED_TAGS = "a|b|i|u|s|em|strong|span|font|small|big|p|div|h[1-6]|li|ul|ol|td|th|tr|table|blockquote|sup|sub|del|ins|code|pre";
-var RE_PAIRED = new RegExp(`<\\/?(?:${PAIRED_TAGS})(?:\\s[^<>]*)?\\/?>`, "gi");
-var RE_BR = /<br\s*\/?>/gi;
-var RE_HTML_COMMENT = /<!--[\s\S]*?-->/g;
-var RE_DROP_BLOCK = /<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
-function cleanHtmlResidue(text) {
-  let out = text;
-  out = out.replace(RE_DROP_BLOCK, "");
-  out = out.replace(RE_HTML_COMMENT, "");
-  out = out.replace(RE_BR, "\n");
-  out = out.replace(RE_PAIRED, "");
-  out = decodeHtmlEntities(out);
-  return out;
-}
-var POEM_LINE_MAX = 20;
-function looksLikeVerse(lines) {
-  const body = lines.map((l) => l.trim()).filter((l) => l !== "");
-  if (body.length < 3) return false;
-  if (body.some((l) => l.length > POEM_LINE_MAX)) return false;
-  if (body.some((l) => looksLikeStructuralLine(l))) return false;
-  const CLAUSE_END = /[。！？…：；、，,.;:!?」』”’）】》]$/;
-  return !body.some((l) => CLAUSE_END.test(l));
-}
-function looksLikeStructuralLine(line) {
-  const t = line.trim();
-  if (t === "") return true;
-  if (/^#{1,6}\s/.test(t)) return true;
-  if (/^([-*+]|\d{1,9}[.)])\s/.test(t)) return true;
-  if (/^>/.test(t)) return true;
-  if (/^\[!/.test(t)) return true;
-  return false;
-}
-function mergeHardBreaks(text) {
-  const lines = text.split("\n");
-  if (lines.length <= 1) return text;
-  if (looksLikeVerse(lines)) return text;
-  const out = [];
-  const SENTENCE_END = /[。！？…：；」』”’）】》]$/;
-  for (const line of lines) {
-    if (out.length === 0) {
-      out.push(line);
-      continue;
-    }
-    const prev = out[out.length - 1];
-    const prevT = prev.trimEnd();
-    const curT = line.trim();
-    const canMerge = prevT !== "" && curT !== "" && !looksLikeStructuralLine(line) && !looksLikeStructuralLine(prev) && !SENTENCE_END.test(prevT) && prevT.length <= 120 && curT.length <= 120 && // 上一行是完整对白（以闭引号收尾）时不合并
-    !/[」』”’]$/.test(prevT);
-    if (canMerge) {
-      out[out.length - 1] = prevT + curT;
-    } else {
-      out.push(line);
-    }
-  }
-  return out.join("\n");
-}
-function compressBlankLines(text) {
-  const lines = text.split("\n");
-  const out = [];
-  let blankRun = 0;
-  for (const line of lines) {
-    if (line.trim() === "") {
-      blankRun++;
-      continue;
-    }
-    if (out.length > 0 && blankRun > 0) out.push("");
-    blankRun = 0;
-    out.push(line);
-  }
-  return out.join("\n");
-}
-var FULL_WIDTH_SPACE = "\u3000";
-function normalizeHardBreakParagraphs(text) {
-  // 行尾空白（Markdown 硬换行）+ 下一行是空行 = 渲染上仍折进同一段，
-  // 语义却是“分段”。这种组合统一改写成纯空行分段：去掉行尾空白，保留空行。
-  // 只处理“后跟空行”的行尾空白；“后跟正文行”的硬换行是合法 <br>，不动。
-  // 注意 \s 包含全角空格 \u3000，所以“非空行”的判定要用 [ \t\u3000]*\S。
-  let out = text.replace(/[ \t]+\r?\n[ \t\u3000]*(?=\r?\n[ \t\u3000]*\S)/g, "\n");
-  // 标题行后直接跟正文行：Markdown 惯性续行会把正文折进标题段（标题渲染成
-  // 一大段）。标题与后续正文之间必须空一行——这是标题的分段语义，不是 <br>。
-  out = out.replace(/(^|\n)((?:\r?\n)?[ \t\u3000]*#{1,6}[^\n]*[^\n])[ \t]*(\r?\n)(?=[ \t\u3000]*[^\n#\r\n])/g, "$1$2$3\n");
-  return out;
-}
-function indentFirstLine(text) {
-  const lines = text.split("\n");
-  const out = lines.map((line) => {
-    if (line.trim() === "") return line;
-    if (looksLikeStructuralLine(line)) return line;
-    if (line.startsWith(FULL_WIDTH_SPACE + FULL_WIDTH_SPACE)) return line;
-    return FULL_WIDTH_SPACE + FULL_WIDTH_SPACE + line;
-  });
-  return out.join("\n");
-}
-function postProcess(text, flags) {
-  let out = text;
-  if (flags.compressBlank) out = compressBlankLines(out);
-  out = normalizeHardBreakParagraphs(out);
-  if (flags.indent) out = indentFirstLine(out);
-  return out;
-}
-function preProcess(text, flags) {
-  if (!flags.cleanHtml) return text;
-  return cleanHtmlResidue(text);
-}
-
-// src/pipeline/localPresets.ts
-var LOCAL_ONLY_PRESETS = /* @__PURE__ */ new Set([
-  "html",
-  // H01 解码实体 / 去残留标签
-  "lines",
-  // H02 合并块内硬换行
-  "blankLines",
-  // H09 压缩空行
-  "indent"
-  // H10 行首全角缩进
-]);
-function isLocalOnlyPreset(preset) {
-  return LOCAL_ONLY_PRESETS.has(preset);
-}
-function applyLocalPreset(text, preset) {
-  switch (preset) {
-    case "html":
-      return cleanHtmlResidue(text);
-    case "blankLines":
-      return compressBlankLines(text);
-    case "indent":
-      return indentFirstLine(text);
-    case "lines":
-      return mergeHardBreaks(text);
-    default:
-      return text;
-  }
-}
-
-// src/palette/paletteStore.ts
-var DEFAULT_PALETTE_STATE = {
-  light: { ...DEFAULT_PALETTE.light },
-  dark: { ...DEFAULT_PALETTE.dark },
-  switches: {},
-  selectedId: { light: "builtin-light", dark: "builtin-dark" },
-  presets: [],
-  crossLine: true,
-  headingStyle: "digit",
-  headingLevel: { enabled: true }
-};
-function pickPaletteState(raw) {
-  const o = raw ?? {};
-  const sel = o.selectedId ?? {};
-  const pickId = (v) => typeof v === "string" && v.trim() ? v.trim() : null;
-  return {
-    light: pickPalette(o.light, "light"),
-    dark: pickPalette(o.dark, "dark"),
-    switches: pickSwitches(o.switches),
-    selectedId: {
-      light: pickId(sel.light) ?? DEFAULT_PALETTE_STATE.selectedId.light,
-      dark: pickId(sel.dark) ?? DEFAULT_PALETTE_STATE.selectedId.dark
-    },
-    presets: pickPresets(o.presets),
-    crossLine: o.crossLine !== false,
-    headingStyle: pickHeadingStyle(o.headingStyle),
-    headingLevel: pickHeadingLevel(o.headingLevel)
-  };
-}
-function pickHeadingLevel(raw) {
-  const o = raw ?? {};
-  return { enabled: o.enabled !== false };
-}
-function pickHeadingStyle(raw) {
-  return raw === "chinese" || raw === "digit" || raw === "plain" ? raw : "digit";
-}
-function toPaletteDiskShape(state) {
-  return {
-    light: { ...state.light },
-    dark: { ...state.dark },
-    switches: { ...state.switches },
-    selectedId: { ...state.selectedId },
-    presets: state.presets.map((p) => ({ ...p, palette: { ...p.palette } })),
-    crossLine: state.crossLine !== false,
-    headingStyle: state.headingStyle ?? "digit",
-    headingLevel: { enabled: state.headingLevel?.enabled !== false }
-  };
-}
-var PaletteStore = class {
-  // 参数属性在 `erasableSyntaxOnly` 下不允许（tsconfig 开了），显式声明字段
-  plugin;
-  constructor(plugin) {
-    this.plugin = plugin;
-  }
-  async read() {
-    const raw = await this.plugin.loadData();
-    return pickPaletteState(raw?.readerPalette);
-  }
-  /** 只更新 readerPalette 这一块，其余键原样保留 */
-  async write(state) {
-    const raw = await this.plugin.loadData() ?? {};
-    raw.readerPalette = toPaletteDiskShape(state);
-    await this.plugin.saveData(raw);
-  }
-};
-
-// src/palette/previewView.ts
-var import_obsidian6 = require("obsidian");
-
-// src/palette/scrollSync.ts
-function scrollableRange(port) {
-  return Math.max(0, port.scrollHeight - port.clientHeight);
-}
-function mapScrollTop(top, source, target) {
-  const sourceRange = scrollableRange(source);
-  const targetRange = scrollableRange(target);
-  if (sourceRange <= 0 || targetRange <= 0) return 0;
-  if (top <= 0) return 0;
-  if (Math.abs(top - sourceRange) < 2) return targetRange;
-  return Math.round(top / sourceRange * targetRange);
-}
-function registerScrollSync(editor, preview) {
-  let expectedEditor = null;
-  let expectedPreview = null;
-  let frame = null;
-  let pending = null;
-  const consume = (value, expected) => {
-    if (expected === null) return false;
-    return Math.abs(value - expected) <= 1;
-  };
-  const flush = () => {
-    frame = null;
-    const source = pending;
-    pending = null;
-    if (source === "editor") {
-      const target = mapScrollTop(editor.scrollTop, editor, preview);
-      if (Math.abs(target - preview.scrollTop) > 1) {
-        expectedPreview = target;
-        preview.scrollTop = target;
-      }
-    } else if (source === "preview") {
-      const target = mapScrollTop(preview.scrollTop, preview, editor);
-      if (Math.abs(target - editor.scrollTop) > 1) {
-        expectedEditor = target;
-        editor.scrollTop = target;
-      }
-    }
-  };
-  const schedule = (which) => {
-    pending = which;
-    if (frame !== null) return;
-    frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame(flush) : setTimeout(flush, 16);
-  };
-  const onEditor = () => {
-    if (consume(editor.scrollTop, expectedEditor)) {
-      expectedEditor = null;
-      return;
-    }
-    expectedEditor = null;
-    schedule("editor");
-  };
-  const onPreview = () => {
-    if (consume(preview.scrollTop, expectedPreview)) {
-      expectedPreview = null;
-      return;
-    }
-    expectedPreview = null;
-    schedule("preview");
-  };
-  editor.addEventListener("scroll", onEditor, { passive: true });
-  preview.addEventListener("scroll", onPreview, { passive: true });
-  return {
-    destroy() {
-      editor.removeEventListener("scroll", onEditor);
-      preview.removeEventListener("scroll", onPreview);
-      if (frame !== null) {
-        if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
-        else clearTimeout(frame);
-        frame = null;
-      }
-      pending = null;
-    }
-  };
-}
-
-// src/palette/previewView.ts
-var VIEW_TYPE_PREVIEW = "color-format-preview";
-var HEADING_NUMBERING = [
-  { value: "chinese", label: "\u6C49\u5B57", title: "\u7B2C\u4E00\u7AE0 \u6807\u9898 / \u7B2C\u4E00\u8282 \u6807\u9898" },
-  { value: "digit", label: "\u6570\u5B57", title: "\u7B2C1\u7AE0 \u6807\u9898 / \u7B2C1\u8282 \u6807\u9898" },
-  { value: "plain", label: "\u7EAF\u6570\u5B57", title: "1 \u6807\u9898 / 1.1 \u6807\u9898" }
-  // 2026-12-09 第 5 项：删除「序号」——它的 `1.1 / 1.1.1` 与「纯数字」的
-  // `1 / 1.1` 功能重复（都是阿拉伯数字点分编号，只是多带了一层），
-  // 三个选项已经够用，多一个只会让人犹豫。
-];
-var RENDER_DEBOUNCE_MS = 120;
-function setTopTooltip(el, text) {
-  if (!el) return;
-  // C8 / P2-4：自定义按钮/徽标的提示统一走 Obsidian 的 setTooltip（placement: top），
-  // 不再写 title 属性，避免与 aria-label/宿主提示重复弹出。旧宿主无此函数时静默跳过。
-  if (import_obsidian6 && typeof import_obsidian6.setTooltip === "function") {
-    import_obsidian6.setTooltip(el, text, { placement: "top" });
-  }
-}
-/**
- * D-04/M11：编辑器通道写前可写性检查。
- *
- * `editor.transaction` 只改内存缓冲区，不会立刻落盘；只读文件要到 Obsidian
- * 自动保存时才失败，届时标题已经在编辑器里变了、还会先弹出成功提示。
- * 因此在事务前用 Node `fs.accessSync(path, W_OK)` 探测磁盘可写性（只检查
- * 权限/只读属性，不改文件内容）；不可写直接抛出，由 `applyLevelOp` 统一提示
- * 「写入失败，原文未改」。移动端或拿不到绝对路径时跳过，保持旧行为。
- */
-function editorWritePreflight(app, file) {
-  if (!file) return;
-  try {
-    if (import_obsidian6.Platform && import_obsidian6.Platform.isDesktopApp === false) return;
-    if (typeof require !== "function") return;
-  } catch {
-    return;
-  }
-  let nodeFs = null;
-  try {
-    nodeFs = require("fs");
-  } catch {
-    return;
-  }
-  if (!nodeFs || typeof nodeFs.accessSync !== "function") return;
-  let fullPath = null;
-  try {
-    const adapter = app?.vault?.adapter;
-    if (adapter) {
-      if (typeof adapter.getFullPath === "function") {
-        try {
-          fullPath = adapter.getFullPath(file.path);
-        } catch {
-        }
-      }
-      if (!fullPath && typeof adapter.getBasePath === "function") {
-        try {
-          const base = adapter.getBasePath();
-          if (base) fullPath = `${String(base).replace(/[\\/]+$/, "")}/${file.path}`;
-        } catch {
-        }
-      }
-    }
-  } catch {
-  }
-  if (!fullPath) return;
-  const mode = nodeFs.constants && typeof nodeFs.constants.W_OK === "number" ? nodeFs.constants.W_OK : 2;
-  nodeFs.accessSync(fullPath, mode);
-}
-var PreviewView = class extends import_obsidian6.ItemView {
-  plugin;
-  /** 当前预览的源文件；由入口（ribbon / 文件切换 / 命令）写入 */
-  file = null;
-  /**
-   * 设置层是否展开。**默认收起**（2026-12-10 改）。
-   *
-   * 为什么默认收起：右栏的用途是「看配色效果」，设置层一展开就盖住大半个手机框，
-   * 用户每次打开右栏都先看到一堆开关、而不是预览。现在只在点顶栏设置按钮时展开，
-   * 点预览区（Light Dismiss）收起。
-   *
-   * 注意：这是**面板自身的瞬时状态**，不写进 data.json——
-   * 记住「上次开着」会让下次打开又盖住预览，与本次要求相反。
-   */
-  settingsOpen = false;
-  /** 分节标题编号方式；实际生效值以 paletteState.headingStyle 为准 */
-  headingStyle = "digit";
-  theme = "light";
-  /** 预览的滚动容器（手机框里的 .cf-converter-preview），不与设置层共用滚动条 */
-  previewEl = null;
-  /** 被锁了最小宽度的侧栏；关闭视图时解绑 */
-  lockedPane = null;
-  /** 悬浮设置层（.cf-settings-overlay），开合靠 .is-visible */
-  settingsEl = null;
-  settingsBtn = null;
-  /** 「以图片导出」按钮：功能未接入，当前隐藏，保留 DOM 供后续启用 */
-  exportBtn = null;
-  /** 顶栏第一行的文档名（次要色，未选文档时是灰提示） */
-  docTitleEl = null;
-  /** 手机导航栏中间的标题 */
-  navTitleEl = null;
-  renderSeq = 0;
-  renderTimer = null;
-  /** 最近一次渲染过的源文件；文章切换的判定基准 */
-  lastSourceFile = null;
-  /** 最近一次读到的原始正文（未上色）：只读徽标与按钮灰化的判定基准 */
-  lastSourceText = null;
-  /** 标题等级小节的 DOM（重画面板时更新，不重建） */
-  levelBadge = null;
-  levelToggle = null;
-  levelBtnPromote = null;
-  levelBtnUp = null;
-  levelBtnDown = null;
-  /** P2-10：标题等级写回进行中。快速连点时只放行第一次，避免两次读改写互相覆盖。 */
-  levelBusy = false;
-  /** 与编辑器的滚动同步；换文件时重建 */
-  scrollSync = null;
-  scrollSyncPath = null;
-  /** 当前绑定的预览滚动元素：容器被重建过就说明旧绑定失效，必须重挂 */
-  scrollSyncEl = null;
-  onEditorChange;
-  /** 状态栏时钟：只在 60s 上跨分钟的那一下改一次文本，不整块重画 */
-  clockTimer = null;
-  clockEl = null;
-  constructor(leaf, plugin) {
-    super(leaf);
-    this.plugin = plugin;
-    this.onEditorChange = () => {
-      const focused = this.app.workspace.getActiveViewOfType(import_obsidian6.MarkdownView);
-      const path = focused ? focused.file?.path ?? "" : this.app.workspace.getActiveFile()?.path ?? "";
-      if (!path || path !== this.file?.path) return;
-      this.scheduleRender();
-    };
-  }
-  getViewType() {
-    return VIEW_TYPE_PREVIEW;
-  }
-  getDisplayText() {
-    return "\u6587\u6863\u9884\u89C8";
-  }
-  getIcon() {
-    return "wand-sparkles";
-  }
-  async onOpen() {
-    const root = this.contentEl;
-    root.empty();
-    root.addClass("cf-preview-view");
-    root.addClass("cf-converter-container");
-    this.theme = document.body.classList.contains("theme-dark") ? "dark" : "light";
-    this.settingsOpen = false;
-    this.headingStyle = this.plugin.paletteState.headingStyle ?? "digit";
-    this.renderHeader(root);
-    this.settingsEl = this.buildSettingsOverlay(root);
-    const frame = this.mountPhoneFrame(root);
-    this.lockPaneMinWidth(root);
-    this.previewEl = frame.content;
-    this.registerEvent(
-      this.app.workspace.on("active-leaf-change", (leaf) => this.onActiveLeafChange(leaf))
-    );
-    this.registerEvent(this.app.workspace.on("editor-change", this.onEditorChange));
-    this.renderSettings();
-    const initial = this.app.workspace.getActiveFile();
-    if (initial && initial.extension === "md") this.file = initial;
-    this.setDocTitle(this.file?.basename ?? "\u672A\u9009\u62E9\u6587\u6863");
-    this.syncSettingsVisibility();
-    await this.renderPreview();
-    this.watchResize(root);
-    this.stopClock();
-    this.clockTimer = window.setInterval(() => this.tickClock(), 3e4);
-    this.clockTimer.unref?.();
-  }
-  /**
-   * 窗口尺寸变了就重算顶栏高度。
-   *
-   * 不能直接 `window.addEventListener`：测试环境里 window 就是 globalThis，
-   * 没有事件接口。真身桌面端一定有 addEventListener，拿不到就当作没有这个能力。
-   */
-  watchResize(root) {
-    const target = window;
-    if (typeof target.addEventListener !== "function") return;
-    const onResize = () => this.syncHeaderHeight(root);
-    target.addEventListener("resize", onResize);
-    this.register(() => target.removeEventListener?.("resize", onResize));
-  }
-  async onClose() {
-    if (this.renderTimer !== null) window.clearTimeout(this.renderTimer);
-    this.renderTimer = null;
-    this.stopClock();
-    this.scrollSync?.destroy();
-    this.scrollSync = null;
-    this.scrollSyncPath = null;
-    this.unlockPaneMinWidth();
-  }
-  stopClock() {
-    if (this.clockTimer !== null) window.clearInterval(this.clockTimer);
-    this.clockTimer = null;
-  }
-  /** 分钟变了才改文本：手机状态栏的时间不需要秒级精度 */
-  tickClock() {
-    if (!this.clockEl) return;
-    const now = clockText();
-    if (this.clockEl.textContent === now) return;
-    this.clockEl.setText(now);
-  }
-  /** 入口统一走这里：设源文件 → 重渲染 */
-  async setFile(file) {
-    this.file = file;
-    this.setDocTitle(file.basename);
-    await this.renderPreview();
-  }
-  // ---------------- 文章切换（参考项目 registerActiveFileChange） ----------------
-  /**
-   * 从事件里的 leaf 取 Markdown 视图。
-   *
-   * 不用 `getActiveViewOfType(MarkdownView)`：右栏获得焦点后它返回 null，
-   * 预览就会退化成「保持上一篇不动」——这正是「切了文章预览不更新」的成因。
-   */
-  markdownViewOf(leaf) {
-    const view = leaf?.view;
-    if (!view) return null;
-    if (view instanceof import_obsidian6.MarkdownView) return view;
-    const candidate = view;
-    return typeof candidate.getViewType === "function" && candidate.getViewType() === "markdown" && candidate.file ? candidate : null;
-  }
-  onActiveLeafChange(leaf) {
-    if (leaf && leaf.view === this) return;
-    const view = this.markdownViewOf(leaf);
-    const file = view?.file ?? this.app.workspace.getActiveFile();
-    if (!file || file.extension !== "md") return;
-    if (this.file?.path !== file.path) {
-      this.file = file;
-      this.setDocTitle(file.basename);
-    }
-    void this.renderPreview();
-    this.syncScroll();
-  }
-  /**
-   * 把预览的滚动绑到「当前这篇」的编辑器上。
-   *
-   * 参考项目在每次 active-leaf-change 时重建绑定；这里多记一个 `scrollSyncPath`，
-   * 同一篇笔记反复触发事件时不重复挂监听（重复挂会让一次滚动同步两遍，看起来像抖动）。
-   */
-  syncScroll() {
-    const path = this.file?.path ?? "";
-    const preview = this.previewEl;
-    if (this.scrollSyncPath === path && this.scrollSync && this.scrollSyncEl === preview) return;
-    this.scrollSync?.destroy();
-    this.scrollSync = null;
-    this.scrollSyncPath = null;
-    this.scrollSyncEl = null;
-    if (!path || !preview) return;
-    const view = this.findMarkdownView(path);
-    const scroller = view?.contentEl.querySelector(".cm-scroller");
-    if (!scroller) return;
-    this.scrollSync = registerScrollSync(scroller, preview);
-    this.scrollSyncPath = path;
-    this.scrollSyncEl = preview;
-  }
-  /** MathJax 只加载一次；失败也不阻塞正文渲染（公式退化成问号而已） */
-  mathJaxReady = null;
-  ensureMathJax() {
-    if (!this.mathJaxReady) {
-      this.mathJaxReady = (0, import_obsidian6.loadMathJax)().catch((err) => {
-        console.warn("[color-format] MathJax \u52A0\u8F7D\u5931\u8D25\uFF0C\u516C\u5F0F\u5C06\u65E0\u6CD5\u6392\u7248", err);
-        this.mathJaxReady = null;
-      });
-    }
-    return this.mathJaxReady;
-  }
-  /**
-   * 按编辑器当前位置把预览推到同一比例处（单向、主动推一次）。
-   *
-   * 与 `registerScrollSync` 的分工：那个管「用户滚动时互相跟随」，
-   * 这个管「内容刚换过、高度变了之后两边别错位」。
-   * 找不到编辑器（这篇没开着）就什么都不做。
-   */
-  alignPreviewToEditor() {
-    const preview = this.previewEl;
-    const path = this.file?.path ?? "";
-    if (!preview || !path) return;
-    const view = this.findMarkdownView(path);
-    const scroller = view?.contentEl.querySelector(".cm-scroller");
-    if (!scroller) return;
-    const target = mapScrollTop(scroller.scrollTop, scroller, preview);
-    if (Math.abs(target - preview.scrollTop) > 1) preview.scrollTop = target;
-  }
-  renderHeader(root) {
-    const bar = root.createDiv({ cls: "cf-preview-header" });
-    const top = bar.createDiv({ cls: "cf-preview-header-top" });
-    const title = top.createDiv({ cls: "cf-toolbar-title" });
-    const pluginLine = title.createDiv({ cls: "cf-toolbar-plugin-line" });
-    pluginLine.createSpan({ cls: "cf-toolbar-plugin-name", text: "\u6DF1\u5EA6\u7F8E\u5316\u5C0F\u52A9\u624B" });
-    this.docTitleEl = title.createDiv({ cls: "cf-toolbar-doc-name", text: "\u672A\u9009\u62E9\u6587\u6863" });
-    const bottom = bar.createDiv({ cls: "cf-preview-header-bottom" });
-    const segment = bottom.createDiv({ cls: "cf-preview-mode-segment" });
-    const modeBtn = segment.createEl("button", {
-      cls: "cf-mode-btn active",
-      attr: { type: "button", "aria-label": "\u9605\u8BFB\u914D\u8272\u9884\u89C8" }
-    });
-    (0, import_obsidian6.setIcon)(modeBtn, "align-left");
-    const actions = bottom.createDiv({ cls: "cf-toolbar-actions" });
-    const iconBtn = (icon, label, onClick) => {
-      const btn = actions.createDiv({ cls: "cf-icon-btn", attr: { "aria-label": label } });
-      (0, import_obsidian6.setIcon)(btn, icon);
-      btn.addEventListener("click", onClick);
-      return btn;
-    };
-    this.settingsBtn = iconBtn("sliders-horizontal", "\u516C\u4F17\u53F7\u6392\u7248\u6837\u5F0F\u8BBE\u7F6E", () => {
-      this.settingsOpen = !this.settingsOpen;
-      this.syncSettingsVisibility();
-    });
-    iconBtn("copy", "\u4FDD\u5B58", () => void this.save());
-    this.exportBtn = iconBtn("send", "\u4EE5\u56FE\u7247\u5BFC\u51FA", () => {
-    });
-    this.exportBtn.addClass("is-hidden");
-  }
-  /**
-   * 悬浮设置层：照 apple-settings-overlay。
-   *
-   * 它不从下往上顶出一块面板，而是从顶栏底下「滑下来」盖住预览上半截
-   * （毛玻璃 + 底部圆角 + 上移 20px 的淡入），预览本身不重排。
-   */
-  /**
-   * 给右栏下最小宽度闸门（照参考项目的 pane-min-width）。
-   *
-   * 为什么必须下在侧栏而不是视图里：用户拖的是侧栏，只有把 min-width 盖在
-   * 侧栏上，拖动才会被顶住；下在 view-content 上会被 Obsidian 写入的行内
-   * width 盖掉，表现为「拖窄了内容被裁切」而不是「拖不动」。
-   *
-   * 400 这个数是量出来的：396px 时机身刚好放得下，380px 起出现横向滚动。
-   * 窄窗口兜底见 styles.css 里 `calc(100vw - 360px)`，避免侧栏把正文挤没。
-   */
-  lockPaneMinWidth(root) {
-    const pane = root.closest(".workspace-split.mod-sidedock");
-    if (!pane) return;
-    pane.classList.add("cf-pane-min-width");
-    pane.style.setProperty("--cf-pane-min-width", "400px");
-    this.lockedPane = pane;
-  }
-  unlockPaneMinWidth() {
-    if (!this.lockedPane) return;
-    this.lockedPane.classList.remove("cf-pane-min-width");
-    this.lockedPane.style.removeProperty("--cf-pane-min-width");
-    this.lockedPane = null;
-  }
-  buildSettingsOverlay(root) {
-    const overlay = root.createDiv({ cls: "cf-settings-overlay" });
-    const area = overlay.createDiv({ cls: "cf-settings-area" });
-    area.createDiv({ cls: "cf-settings-article-wrapper" });
-    this.syncHeaderHeight(root);
-    return overlay;
-  }
-  /** 把顶栏真实高度写进 --cf-header-height（参考项目 --apple-header-height 同款做法） */
-  syncHeaderHeight(root = this.contentEl) {
-    const headerEl = root.querySelector(".cf-preview-header");
-    if (!headerEl) return;
-    const h = headerEl.offsetHeight || 0;
-    if (h > 0) root.style.setProperty("--cf-header-height", `${h}px`);
-  }
-  syncSettingsVisibility() {
-    this.settingsEl?.toggleClass("is-visible", this.settingsOpen);
-    this.settingsBtn?.toggleClass("active", this.settingsOpen);
-  }
-  /**
-   * 手机框：照 phone-frame.js + styles.css 的 .apple-phone-frame 那一套。
-   *
-   * 为什么要有：右栏里的底色、正文色、引号/标点色，最终都是在微信里被人看到的。
-   * 铺满整栏的预览看不出「一行到底能放多少字」，也看不出手机端的留白，
-   * 配色对不对会判断错——这正是参考项目坚持留手机壳的原因。
-   */
-  mountPhoneFrame(root) {
-    const usePhone = !import_obsidian6.Platform.isMobile;
-    const wrapper = root.createDiv({
-      cls: `cf-preview-wrapper ${usePhone ? "mode-phone" : "mode-classic"}`
-    });
-    wrapper.addEventListener("click", () => {
-      if (!this.settingsOpen) return;
-      this.settingsOpen = false;
-      this.syncSettingsVisibility();
-    });
-    if (!usePhone) {
-      return { content: wrapper.createDiv({ cls: "cf-converter-preview markdown-rendered" }) };
-    }
-    const frame = wrapper.createDiv({ cls: "cf-phone-frame" });
-    const status = frame.createDiv({ cls: "cf-phone-status-bar" });
-    this.clockEl = status.createSpan({ cls: "cf-status-time", text: clockText() });
-    status.createDiv({ cls: "cf-status-island" });
-    const icons = status.createDiv({ cls: "cf-status-icons" });
-    const signal = icons.createDiv({ cls: "cf-status-signal" });
-    for (let i = 0; i < 4; i += 1) signal.createSpan({});
-    (0, import_obsidian6.setIcon)(icons.createDiv({ cls: "cf-status-wifi" }), "wifi");
-    icons.createDiv({ cls: "cf-status-battery" }).createDiv({ cls: "cf-status-battery-level" });
-    const nav = frame.createDiv({ cls: "cf-phone-header" });
-    this.navTitleEl = nav.createDiv({ cls: "title", text: "\u672A\u9009\u62E9\u6587\u6863" });
-    const capsule = nav.createDiv({ cls: "cf-phone-capsule" });
-    capsule.createSpan({ cls: "dots", text: "\xB7\xB7\xB7" });
-    capsule.createDiv({ cls: "divider" });
-    capsule.createDiv({ cls: "circle" });
-    const content = frame.createDiv({ cls: "cf-converter-preview markdown-rendered" });
-    frame.createDiv({ cls: "cf-home-indicator" });
-    return { content };
-  }
-  /** 文档名同时进顶栏第一行和手机导航栏 */
-  setDocTitle(name) {
-    if (this.docTitleEl) {
-      this.docTitleEl.setText(name);
-      this.docTitleEl.toggleClass("is-empty", name === "\u672A\u9009\u62E9\u6587\u6863");
-    }
-    if (this.navTitleEl) this.navTitleEl.setText(name);
-    this.syncHeaderHeight();
-  }
-  // ---------------- 预览 ----------------
-  /**
-   * 生成「回写后的 Markdown」。
-   *
-   * 源文本优先取**当前编辑器缓冲区**而不是磁盘：用户可能还没保存，
-   * 预览却去读旧文件，看到的就会是上一次的内容。
-   */
-  async buildMarkdown() {
-    const file = this.file ?? this.app.workspace.getActiveFile();
-    if (!file || file.extension !== "md") return null;
-    this.file = file;
-    this.setDocTitle(file.basename);
-    const source = await this.readSource(file);
-    if (this.file?.path !== file.path) return null;
-    this.lastSourceText = source;
-    this.refreshLevelUi();
-    const state = this.plugin.paletteState;
-    const palette = resolveEffectivePalette(state[this.theme], state.switches);
-    const out = applyPaletteToMarkdown(source, palette, {
-      background: true,
-      // 2026-12-09：此前这里没传 headingStyle，所以分节标题的 4 个按钮
-      // 只改了状态和按钮高亮，预览里的标题纹丝不动——用户报的就是这条。
-      headingStyle: state.headingStyle ?? "digit"
-    });
-    return out.changed ? out.markdown : null;
-  }
-  /**
-   * 取源文本：这篇正开着就用编辑器缓冲区（用户可能还没存盘），否则读磁盘。
-   *
-   * 不用 `getActiveViewOfType(MarkdownView)`：它只认「当前焦点」那一篇，
-   * 而右栏获得焦点后返回 null，预览就会退化成读旧文件。
-   */
-  async readSource(file) {
-    const view = this.findEditorView(file);
-    if (view) return view.editor.getValue();
-    try {
-      return await this.app.vault.read(file);
-    } catch {
-      return "";
-    }
-  }
-  /** 找到开着这篇笔记的 Markdown 视图（没开着返回 null） */
-  findMarkdownView(path) {
-    for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
-      const view = this.markdownViewOf(leaf);
-      if (view?.file?.path === path) return view;
-    }
-    return null;
-  }
-  findEditorView(file) {
-    const view = this.findMarkdownView(file.path);
-    return view?.editor ? { editor: view.editor } : null;
-  }
-  scheduleRender() {
-    if (this.renderTimer !== null) window.clearTimeout(this.renderTimer);
-    this.renderTimer = window.setTimeout(() => {
-      this.renderTimer = null;
-      void this.renderPreview();
-    }, RENDER_DEBOUNCE_MS);
-  }
-  async renderPreview() {
-    const el = this.previewEl;
-    if (!el) return;
-    const seq = ++this.renderSeq;
-    const markdown = await this.buildMarkdown();
-    if (seq !== this.renderSeq || !this.previewEl) return;
-    const target = this.previewEl;
-    target.empty();
-    const palette = resolveEffectivePalette(
-      this.plugin.paletteState[this.theme],
-      this.plugin.paletteState.switches
-    );
-    if (markdown === null) {
-      target.createDiv({
-        cls: "cf-preview-empty",
-        text: "\u5F53\u524D\u6CA1\u6709\u53EF\u9884\u89C8\u7684\u7B14\u8BB0\u3002\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0\uFF0C\u6216\u5728\u6B63\u6587\u53F3\u952E\u9009\u300C\u4E00\u952E\u7F8E\u5316\u300D\u3002"
-      });
-      target.style.background = "var(--background-primary)";
-      return;
-    }
-    target.style.background = "var(--background-primary)";
-    await this.ensureMathJax();
-    await import_obsidian6.MarkdownRenderer.render(this.app, markdown, target, this.file?.path ?? "", this);
-    this.lastSourceFile = this.file;
-    this.syncScroll();
-    this.alignPreviewToEditor();
-  }
-  // ---------------- 设置面板 ----------------
-  renderSettings() {
-    const el = this.settingsEl;
-    if (!el) return;
-    el.empty();
-    this.section(el, "\u914D\u8272\u65B9\u6848", (box) => {
-      const grid = box.createDiv({ cls: "cf-scheme-grid" });
-      this.schemeButton(grid, builtinId(this.theme), "\u9ED8\u8BA4", DEFAULT_PALETTE[this.theme]);
-      for (const preset of colorTxtPresetsOf(this.theme)) {
-        this.schemeButton(grid, preset.id, preset.name, preset.palette);
-      }
-    });
-    this.section(el, "\u8272\u5F69\u4EE4\u724C", (box) => {
-      for (const meta of PALETTE_META) {
-        this.paletteRow(box, meta.key, meta.name);
-      }
-    });
-    this.section(el, "\u6807\u9898\u7B49\u7EA7", (box) => {
-      const row = box.createDiv({ cls: "cf-level-row" });
-      const head = row.createDiv({ cls: "cf-palette-row__head" });
-      head.createSpan({ cls: "cf-palette-row__name", text: "\u6807\u9898\u7B49\u7EA7" });
-      this.levelBadge = head.createSpan({ cls: "cf-level-badge", text: "\u2014" });
-      setTopTooltip(this.levelBadge, "正文当前最高标题等级（只读，不可点击）");
-      const levelEnabled = this.plugin.paletteState.headingLevel?.enabled !== false;
-      this.levelToggle = head.createEl("button", {
-        cls: `cf-palette-row__toggle${levelEnabled ? " is-on" : ""}`,
-        attr: {
-          role: "switch",
-          "aria-checked": levelEnabled ? "true" : "false"
-        }
-      });
-      setTopTooltip(this.levelToggle, levelEnabled ? "点击关闭标题等级功能" : "点击开启标题等级功能");
-      this.levelToggle.addEventListener("click", () => {
-        const state = this.plugin.paletteState;
-        const cur = state.headingLevel?.enabled !== false;
-        state.headingLevel = { enabled: !cur };
-        this.persist();
-        this.renderSettings();
-      });
-      const grid = box.createDiv({ cls: "cf-heading-grid cf-level-grid" });
-      const make = (label, title, op) => {
-        const btn = grid.createEl("button", {
-          cls: "cf-heading-btn",
-          text: label,
-          attr: { "data-level-op": op.kind === "shift" ? op.delta === -1 ? "up" : "down" : "reset" }
-        });
-        setTopTooltip(btn, title);
-        btn.addEventListener("click", () => {
-          void this.applyLevelOp(op);
-        });
-        return btn;
-      };
-      this.levelBtnPromote = make("\u91CD\u7F6E", "\u6807\u9898\u7B49\u7EA7\u56DE\u5230\u4ECE h1 \u5F00\u59CB\uFF08\u5176\u4F59\u5C42\u7EA7\u8DDF\u7740\u8D70\uFF09", { kind: "reset" });
-      this.levelBtnUp = make("\u589E\u5927\u6807\u9898\u53F7", "\u5168\u7BC7\u6807\u9898\u5404\u5347\u4E00\u7EA7\uFF08h3\u2192h2\uFF09", { kind: "shift", delta: -1 });
-      this.levelBtnDown = make("\u51CF\u5C0F\u6807\u9898\u53F7", "\u5168\u7BC7\u6807\u9898\u5404\u964D\u4E00\u7EA7\uFF08h1\u2192h2\uFF09", { kind: "shift", delta: 1 });
-      this.refreshLevelUi();
-    });
-    this.section(el, "\u5206\u8282\u6807\u9898", (box) => {
-      const grid = box.createDiv({ cls: "cf-heading-grid" });
-      for (const opt of HEADING_NUMBERING) {
-        const btn = grid.createEl("button", {
-          cls: `cf-heading-btn${this.headingStyle === opt.value ? " is-active" : ""}`,
-          text: opt.label
-        });
-        setTopTooltip(btn, opt.title);
-        btn.addEventListener("click", () => {
-          this.headingStyle = opt.value;
-          this.plugin.paletteState.headingStyle = opt.value;
-          this.persist();
-          this.renderSettings();
-          this.scheduleRender();
-        });
-      }
-    });
-  }
-  /**
-   * 配色方案按钮：只显示方案名，选中态高亮。
-   *
-   * 2026-12-09 修正：原先按钮里还挂了一排三个小色点做配色预览，
-   * 但右栏只有 300～400px、按钮是两列均分，那排圆点压在了方案名上面，
-   * 用户看到的是「文字被几个小圆点挡住」。色点预览的收益远不如可读性，
-   * 直接去掉——用户点下去就能在预览区看到真实效果，不需要按钮上再示意一次。
-   */
-  schemeButton(grid, id, name, palette) {
-    const btn = grid.createEl("button", {
-      cls: `cf-scheme-btn${this.plugin.paletteState.selectedId[this.theme] === id ? " is-active" : ""}`
-    });
-    setTopTooltip(btn, name);
-    btn.createSpan({ cls: "cf-scheme-btn__name", text: name });
-    btn.addEventListener("click", () => {
-      const state = this.plugin.paletteState;
-      state[this.theme] = { ...palette };
-      state.selectedId[this.theme] = id;
-      this.persist();
-      this.renderSettings();
-      this.scheduleRender();
-    });
-  }
-  /**
-   * 一个色位占**两行**（2026-12-10 方案 A 由三行改两行）：
-   *
-   *   第 1 行 `__head`     —— 名称 + 开关（开关紧跟在名称右边）
-   *   第 2 行 `__swatches` —— 6 个六色色点（红橙黄绿蓝紫）
-   *
-   * 原来还有第 3 行 `__custom`（自定义胶囊 + 原生取色器），方案 A 一并删掉：
-   * 纯 Markdown 的 `==…==` 只认六个颜色，放一个「自定义」取色器进去，
-   * 用户选到的色值写不进文件，等于骗人。
-   *
-   * 为什么要两段分开：早先这两段塞在同一个 flex 行里，靠 CSS 想让它们
-   * 「看起来分两行」，但 DOM 上没有独立段，结果永远挤成一行。
-   * 结构决定布局——先做成真正的兄弟节点，CSS 才有东西可排。
-   *
-   * 2026-12-10 第二次收口：章节标题也补了开关，5 个色位一律带开关，
-   * 不再区分「必选位 / 可选位」——见 `resolveEffectivePalette`。
-   */
-  paletteRow(box, key, name) {
-    const state = this.plugin.paletteState;
-    const row = box.createDiv({ cls: "cf-palette-row" });
-    const head = row.createDiv({ cls: "cf-palette-row__head" });
-    head.createSpan({ cls: "cf-palette-row__name", text: name });
-    {
-      const tg = head.createEl("button", {
-        cls: `cf-palette-row__toggle${state.switches[key] !== false ? " is-on" : ""}`,
-        attr: { role: "switch" }
-      });
-      setTopTooltip(tg, state.switches[key] !== false ? "点击关闭该色位" : "点击开启该色位");
-      tg.addEventListener("click", () => {
-        const sw = state.switches;
-        if (sw[key] === false) delete sw[key];
-        else sw[key] = false;
-        this.persist();
-        this.renderSettings();
-        this.scheduleRender();
-      });
-      tg.setAttribute("aria-checked", state.switches[key] !== false ? "true" : "false");
-    }
-    const swatches = row.createDiv({ cls: "cf-palette-row__swatches" });
-    for (const hc of MD_HIGHLIGHT_COLORS) {
-      const on = state[this.theme][key].toLowerCase() === hc.fallback.toLowerCase();
-      const dot = swatches.createEl("button", {
-        cls: `cf-swatch${on ? " is-active" : ""}`,
-        attr: {
-          // emoji 同时写进 data 属性：测试与无障碍都能拿到「这一颗是哪个颜色」
-          "data-color-id": hc.id
-        }
-      });
-      setTopTooltip(dot, hc.name);
-      dot.style.setProperty("--cf-swatch-color", hc.fallback);
-      dot.addEventListener("click", () => this.setPaletteColor(key, hc.fallback));
-    }
-  }
-  /** 写一个色位并视为「离开原方案」 */
-  setPaletteColor(key, color) {
-    const state = this.plugin.paletteState;
-    if (state[this.theme][key] === color) return;
-    state[this.theme][key] = color;
-    state.selectedId[this.theme] = null;
-    this.persist();
-    this.renderSettings();
-    this.scheduleRender();
-  }
-  /**
-   * 刷新只读徽标与三个按钮的灰化态。
-   *
-   * 判据全部由 `lastSourceText` 现算，不存偏移量（R3）：文件里改一个 `#`
-   * 徽标就该跟着变，缓存值迟早和文件对不上。
-   */
-  refreshLevelUi() {
-    const md = this.lastSourceText;
-    const range2 = md === null ? null : headingLevelRange(md);
-    const disabled = this.plugin.paletteState.headingLevel?.enabled === false;
-    if (this.levelBadge) {
-      this.levelBadge.setText(disabled ? "\u2014" : range2 ? `h${range2.min}` : "\u2014");
-      setTopTooltip(this.levelBadge, disabled ? "标题等级功能已关闭（只读）" : "正文当前最高标题等级（只读，不可点击）");
-    }
-    if (this.levelToggle) {
-      if (disabled) this.levelToggle.classList.remove("is-on");
-      else this.levelToggle.classList.add("is-on");
-      this.levelToggle.setAttribute("aria-checked", disabled ? "false" : "true");
-      setTopTooltip(this.levelToggle, disabled ? "点击开启标题等级功能" : "点击关闭标题等级功能");
-    }
-    if (disabled) {
-      for (const btn of [this.levelBtnPromote, this.levelBtnUp, this.levelBtnDown]) {
-        if (!btn) continue;
-        btn.disabled = true;
-        setTopTooltip(btn, "\u6807\u9898\u7B49\u7EA7\u5DF2\u5728\u914D\u7F6E\u91CC\u5173\u95ED");
-      }
-      return;
-    }
-    if (this.levelBtnPromote) {
-      setTopTooltip(this.levelBtnPromote, "\u6807\u9898\u7B49\u7EA7\u56DE\u5230\u4ECE h1 \u5F00\u59CB\uFF08\u5176\u4F59\u5C42\u7EA7\u8DDF\u7740\u8D70\uFF09");
-    }
-    if (this.levelBtnUp) {
-      this.levelBtnUp.disabled = range2 === null || range2.min <= 1;
-      setTopTooltip(
-        this.levelBtnUp,
-        range2 === null ? "\u6B63\u6587\u8FD8\u6CA1\u6709\u6807\u9898" : range2.min <= 1 ? "\u5DF2\u6709 h1\uFF0C\u65E0\u6CD5\u518D\u589E\u5927" : "\u5168\u7BC7\u6807\u9898\u5404\u5347\u4E00\u7EA7\uFF08h3\u2192h2\uFF09"
-      );
-    }
-    if (this.levelBtnDown) {
-      this.levelBtnDown.disabled = range2 === null || range2.max >= 6;
-      setTopTooltip(
-        this.levelBtnDown,
-        range2 === null ? "\u6B63\u6587\u8FD8\u6CA1\u6709\u6807\u9898" : range2.max >= 6 ? "\u5DF2\u6709 h6\uFF0C\u65E0\u6CD5\u518D\u51CF\u5C0F" : "\u5168\u7BC7\u6807\u9898\u5404\u964D\u4E00\u7EA7\uFF08h1\u2192h2\uFF09"
-      );
-    }
-  }
-  /**
-   * 执行一次标题等级操作。
-   *
-   * ---------------- 2026-12-11 重构（用户 m10886 第 1、2、4 项） ----------------
-   *
-   * 旧实现借用 `applyPaletteToMarkdown()`（上色管线）来定级，两个后果都成了报障：
-   *   1. 上色管线给**每一行**追加行标记 `<!--cf-->`，于是「点一下按钮，正文每行
-   *      结尾多出 `<!--cf-->`」；
-   *   2. 它还会按右栏保存的配色给整篇重新包 `==高亮==`，等于「点按钮顺手改了样式」。
-   *
-   * 现在只做一件事：改行首 `#` 的个数。走 `shiftHeadingLevels` / `resetHeadingLevels`
-   * 两个纯函数，产出的整篇文本与原文的差异只在标题行的 `#` 段——不碰样式、不写标记、
-   * 不重排正文。写回仍然走 `writeMarkdown`（`editor.transaction`，一步撤销）。
-   */
-  async applyLevelOp(op) {
-    const file = this.file ?? this.app.workspace.getActiveFile();
-    if (!file || file.extension !== "md") {
-      new import_obsidian6.Notice("\u6CA1\u6709\u53EF\u4F5C\u7528\u7684\u7B14\u8BB0");
-      return;
-    }
-    if (this.plugin.paletteState.headingLevel?.enabled === false) {
-      new import_obsidian6.Notice("\u6807\u9898\u7B49\u7EA7\u5DF2\u5728\u914D\u7F6E\u91CC\u5173\u95ED");
-      return;
-    }
-    if (this.levelBusy) return;
-    this.levelBusy = true;
-    try {
-      const evaluate = (src) => {
-        if (op.kind === "shift") {
-          const out = shiftHeadingLevels(src, op.delta);
-          if (out.blocked) {
-            return { ok: false, notice: "有标题已到 h1 或 h6，这次调整会越界，已取消（不做半截改动）" };
-          }
-          if (!out.changed) return { ok: false, notice: "没有可调整的标题" };
-          return {
-            ok: true,
-            next: out.markdown,
-            message: `已调整 ${out.count} 条标题，Ctrl+Z 可撤销`
-          };
-        }
-        const out = resetHeadingLevels(src);
-        if (out.blocked) {
-          return { ok: false, notice: "重置后会超出 h6，已取消（不做半截改动）" };
-        }
-        if (out.from === null) return { ok: false, notice: "正文里还没有标题，无从重置" };
-        if (!out.changed) {
-          return { ok: false, notice: "标题等级本来就从 h1 开始，未改动" };
-        }
-        return {
-          ok: true,
-          next: out.markdown,
-          message: out.from === 1
-            ? `标题跳级已排顺（共 ${out.count} 条），Ctrl+Z 可撤销`
-            : `标题已从 h1 重新起级（原为 h${out.from}，共 ${out.count} 条），Ctrl+Z 可撤销`
-        };
-      };
-      const source = await this.readSource(file);
-      const first = evaluate(source);
-      if (!first.ok) {
-        new import_obsidian6.Notice(first.notice);
-        return;
-      }
-      let message = first.message;
-      let writtenNext = first.next;
-      try {
-        // C5 / P2-3：无编辑器分支在 vault.process 回调内基于最新 data 重新计算本次标题操作，
-        // 避免覆盖读取之后外部（Sync / 其他插件）对文件的修改。
-        const result = await this.writeMarkdown(file, first.next, (data) => {
-          const recalculated = evaluate(data);
-          if (!recalculated.ok) return { applied: false, notice: recalculated.notice };
-          return { applied: true, markdown: recalculated.next, message: recalculated.message };
-        });
-        if (result && result.applied === false) {
-          new import_obsidian6.Notice(result.notice || "文件已变化，请重试", 6e3);
-          return;
-        }
-        if (result && result.applied === true) {
-          if (result.message) message = result.message;
-          if (typeof result.markdown === "string") writtenNext = result.markdown;
-        }
-      } catch (err) {
-        console.error("[color-format] 标题等级写回失败", err);
-        let channel = "vault";
-        try {
-          if (this.findEditorView(file)) channel = "editor";
-        } catch {
-        }
-        diag("palette: 标题等级写回失败", {
-          op: op?.kind ?? "unknown",
-          channel,
-          path: file.path,
-          error: errText(err)
-        });
-        new import_obsidian6.Notice("写入失败，原文未改");
-        return;
-      }
-      let channel = "vault";
-      try {
-        if (this.findEditorView(file)) channel = "editor";
-      } catch {
-      }
-      diag("palette: 标题等级写回完成", { op: op?.kind ?? "unknown", channel, message });
-      new import_obsidian6.Notice(message);
-      await this.renderPreview();
-      this.lastSourceText = writtenNext;
-      this.renderSettings();
-    } finally {
-      this.levelBusy = false;
-    }
-  }
-  /**
-   * 写回正文：编辑器开着就走 `editor.transaction`（一步撤销），否则 `vault.process`。
-   *
-   * 为什么不用 `setValue`：它清空整个缓冲区、且**不进撤销栈**，
-   * 用户改错只能去文件恢复里找。`process` 在「读到最新 → 写回」之间是原子的。
-   */
-  async writeMarkdown(file, markdown, recompute) {
-    const view = this.findEditorView(file);
-    if (view) {
-      // D-04/M11：先确认磁盘文件可写，再改编辑器缓冲区，避免只读文件被事务改掉标题后才在保存阶段失败。
-      editorWritePreflight(this.app, file);
-      const { editor } = view;
-      const before = typeof editor.getValue === "function" ? editor.getValue() : "";
-      const selections = typeof editor.listSelections === "function" ? editor.listSelections() : [];
-      const mappedOffsets = [];
-      if (before && selections.length > 0 && typeof editor.getCursor === "function" && typeof editor.posToOffset === "function" && typeof editor.offsetToPos === "function") {
-        // D-07：整篇替换后保留原多选/区间选区。用新旧文本的公共前后缀做偏移映射：
-        // 前缀/后缀内的位置不动，中段按比例映射；映射后夹在新文本范围内。
-        let prefix = 0;
-        const maxPrefix = Math.min(before.length, markdown.length);
-        while (prefix < maxPrefix && before[prefix] === markdown[prefix]) prefix += 1;
-        let suffix = 0;
-        const maxSuffix = Math.min(before.length - prefix, markdown.length - prefix);
-        while (suffix < maxSuffix && before[before.length - 1 - suffix] === markdown[markdown.length - 1 - suffix]) suffix += 1;
-        const mapOffset = (offset) => {
-          const oldLen = before.length;
-          const newLen = markdown.length;
-          if (offset <= prefix) return offset;
-          if (offset >= oldLen - suffix) return newLen - (oldLen - offset);
-          const oldMid = oldLen - suffix - prefix;
-          const newMid = newLen - suffix - prefix;
-          if (oldMid <= 0) return prefix;
-          const mapped = prefix + Math.round((offset - prefix) / oldMid * newMid);
-          return Math.max(prefix, Math.min(newLen - suffix, mapped));
-        };
-        for (const sel of selections) {
-          mappedOffsets.push({
-            anchor: mapOffset(editor.posToOffset(sel.anchor)),
-            head: mapOffset(editor.posToOffset(sel.head))
-          });
-        }
-      }
-      const last = editor.lastLine();
-      const cursor = editor.getCursor();
-      editor.transaction({
-        changes: [
-          {
-            from: { line: 0, ch: 0 },
-            to: { line: last, ch: editor.getLine(last).length },
-            text: markdown
-          }
-        ]
-      });
-      if (mappedOffsets.length > 0 && typeof editor.setSelections === "function") {
-        // 偏移转行列必须在新文本已写入编辑器之后做，否则 offsetToPos 仍按旧文档计算。
-        editor.setSelections(mappedOffsets.map((r) => ({
-          anchor: editor.offsetToPos(r.anchor),
-          head: editor.offsetToPos(r.head)
-        })));
-        return { applied: true, markdown };
-      }
-      const line = Math.min(cursor.line, editor.lastLine());
-      editor.setCursor({ line, ch: Math.min(cursor.ch, editor.getLine(line).length) });
-      return { applied: true, markdown };
-    }
-    let outcome = null;
-    await this.app.vault.process(file, (data) => {
-      if (typeof recompute === "function") {
-        const recalculated = recompute(data);
-        outcome = recalculated;
-        if (recalculated && recalculated.applied === false) return data;
-        if (recalculated && typeof recalculated.markdown === "string") return recalculated.markdown;
-        return data;
-      }
-      return markdown;
-    });
-    if (outcome) return outcome;
-    return { applied: true, markdown };
-  }
-  /**
-   * 小节：照参考项目 createSection —— `<label class="apple-setting-label">`
-   * 后面接 `<div class="apple-setting-content">`。标签用 label 元素而不是 div，
-   * 是为了和参考项目的 DOM 一致（无障碍上也更正确：它确实是一个分组的名字）。
-   */
-  section(parent, label, build) {
-    const wrap = parent.createDiv({ cls: "cf-setting-section" });
-    wrap.createEl("label", { cls: "cf-setting-label", text: label });
-    const box = wrap.createDiv({ cls: "cf-setting-content" });
-    build(box);
-  }
-  colorRow(box, key, name, desc) {
-    const state = this.plugin.paletteState;
-    new import_obsidian6.Setting(box).setName(name).setDesc(desc).addColorPicker((cp) => {
-      cp.setValue(state[this.theme][key]);
-      cp.onChange((v) => {
-        if (state[this.theme][key] === v) return;
-        state[this.theme][key] = v;
-        state.selectedId[this.theme] = null;
-        this.persist();
-        this.scheduleRender();
-      });
-    }).addExtraButton((b) => {
-      b.setIcon("rotate-ccw").setTooltip("\u6062\u590D\u9ED8\u8BA4").onClick(() => {
-        state[this.theme][key] = DEFAULT_PALETTE[this.theme][key];
-        state.selectedId[this.theme] = null;
-        this.persist();
-        this.renderSettings();
-        this.scheduleRender();
-      });
-    });
-  }
-  // ---------------- 保存 ----------------
-  persist() {
-    void this.plugin.savePaletteState();
-  }
-  /**
-   * 把配色写进当前笔记。
-   *
-   * 用 `vault.process` 而不是 `vault.modify`：前者在「读到最新内容 → 写回」
-   * 之间是原子的，用户在预览期间于别处改了文件也不会被这次写入覆盖掉。
-   *
-   * 关于撤销：外部写入不进编辑器的撤销栈，所以提示语写的是
-   * 「可在文件恢复里找回」而不是「Ctrl+Z」——写一个按不动的快捷键等于误导。
-   */
-  async save() {
-    const file = this.file ?? this.app.workspace.getActiveFile();
-    if (!file || file.extension !== "md") {
-      new import_obsidian6.Notice("\u6CA1\u6709\u53EF\u4FDD\u5B58\u7684\u7B14\u8BB0");
-      return;
-    }
-    const state = this.plugin.paletteState;
-    const palette = resolveEffectivePalette(state[this.theme], state.switches);
-    let changed = false;
-    let out = { markdown: "", changed: false };
-    await this.app.vault.process(file, (data) => {
-      out = applyPaletteToMarkdown(data, palette, {
-        background: true,
-        crossLine: state.crossLine !== false,
-        headingStyle: state.headingStyle ?? "digit"
-      });
-      changed = out.changed && out.markdown !== data;
-      return out.markdown;
-    });
-    if (!changed) {
-      new import_obsidian6.Notice("\u6CA1\u6709\u53EF\u5199\u5165\u7684\u5185\u5BB9\uFF08\u6574\u7BC7\u90FD\u5728\u4EE3\u7801\u5757\u6216\u5DF2\u662F\u6700\u65B0\uFF09");
-      return;
-    }
-    const view = this.findEditorView(file);
-    if (view) view.editor.setValue(out.markdown);
-    new import_obsidian6.Notice("\u5DF2\u5199\u5165\u914D\u8272\uFF0CCtrl+Z \u53EF\u64A4\u9500\uFF08\u4E5F\u53EF\u5728\u6587\u4EF6\u6062\u590D\u91CC\u627E\u56DE\u65E7\u7248\u672C\uFF09");
-    await this.renderPreview();
-  }
-};
-function clockText() {
-  const now = /* @__PURE__ */ new Date();
-  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-}
-
-// src/palette/highlightRender.ts
-var import_state = require("@codemirror/state");
-var import_view = require("@codemirror/view");
-var CLASS_OF_EMOJI = new Map(
-  MD_HIGHLIGHT_COLORS.map((hc) => [hc.emoji, hc.id])
-);
-var HIGHLIGHT_LINE_RE = /==[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
-function scanHighlights(line) {
-  const hits = [];
-  const chars = Array.from(line);
-  const codeUnits = chars.map((c) => c.length);
-  const prefix = [0];
-  for (const len of codeUnits) prefix.push((prefix[prefix.length - 1] ?? 0) + len);
-  let i = 0;
-  while (i < chars.length) {
-    const ch = chars[i] ?? "";
-    if (ch !== "=" || chars[i + 1] !== "=") {
-      i += 1;
-      continue;
-    }
-    const colorId = CLASS_OF_EMOJI.get(chars[i + 2] ?? "");
-    if (!colorId) {
-      i += 2;
-      continue;
-    }
-    let j = i + 3;
-    let closeAt = -1;
-    while (j < chars.length) {
-      if (chars[j] === "=" && chars[j + 1] === "=") {
-        closeAt = j;
-        break;
-      }
-      j += 1;
-    }
-    if (closeAt < 0) {
-      break;
-    }
-    hits.push({
-      openStart: prefix[i] ?? 0,
-      bodyStart: prefix[i + 3] ?? 0,
-      closeStart: prefix[closeAt] ?? 0,
-      colorId,
-      body: chars.slice(i + 3, closeAt).join("")
-    });
-    i = closeAt + 2;
-  }
-  return hits;
-}
-function paintTextNode(node) {
-  const text = node.nodeValue ?? "";
-  if (!HIGHLIGHT_LINE_RE.test(text)) return;
-  const hits = scanHighlights(text);
-  if (hits.length === 0) return;
-  const doc = node.ownerDocument;
-  const frag = doc.createDocumentFragment();
-  const chars = Array.from(text);
-  let cursor = 0;
-  for (const hit of hits) {
-    if (hit.openStart > cursor) frag.append(chars.slice(cursor, hit.openStart).join(""));
-    const span = doc.createElement("span");
-    span.className = `cf-hl cf-hl-${hit.colorId}`;
-    span.textContent = hit.body;
-    frag.append(span);
-    cursor = hit.closeStart + 2;
-  }
-  if (cursor < chars.length) frag.append(chars.slice(cursor).join(""));
-  node.replaceWith(frag);
-}
-var SKIP_PARENT = /* @__PURE__ */ new Set([
-  "CODE",
-  "PRE",
-  "SCRIPT",
-  "STYLE",
-  "A",
-  "IMG",
-  "MJX-CONTAINER",
-  "MATH",
-  "TEXTAREA",
-  "INPUT"
-]);
-function highlightPostProcessor(el) {
-  const walker = el.ownerDocument.createTreeWalker(
-    el,
-    4
-    /* NodeFilter.SHOW_TEXT */
-  );
-  const targets = [];
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    const parent = n.parentElement;
-    if (!parent || SKIP_PARENT.has(parent.tagName)) continue;
-    if (parent.closest(".cf-skip-hl")) continue;
-    if (!HIGHLIGHT_LINE_RE.test(n.nodeValue ?? "")) continue;
-    targets.push(n);
-  }
-  for (const t of targets) paintTextNode(t);
-}
-function lineDecorations(view, pos, hits) {
-  const decos = [];
-  for (const hit of hits) {
-    decos.push(
-      import_view.Decoration.line({ class: `cf-hl cf-hl-${hit.colorId}` }).range(pos)
-    );
-    decos.push(
-      import_view.Decoration.mark({ class: "cf-hl-mark" }).range(
-        pos + hit.openStart,
-        pos + hit.bodyStart
-      )
-    );
-    decos.push(
-      import_view.Decoration.mark({ class: "cf-hl-mark" }).range(pos + hit.closeStart, pos + hit.closeStart + 2)
-    );
-  }
-  return decos;
-}
-function buildSourceDecorations(view) {
-  const builder = new import_state.RangeSetBuilder();
-  const decos = [];
-  for (const { from, to } of view.visibleRanges) {
-    let pos = from;
-    while (pos <= to) {
-      const line = view.state.doc.lineAt(pos);
-      if (HIGHLIGHT_LINE_RE.test(line.text)) {
-        const hits = scanHighlights(line.text);
-        decos.push(...lineDecorations(view, line.from, hits));
-      }
-      pos = line.to + 1;
-    }
-  }
-  decos.sort((a, b) => a.from - b.from || a.value.startSide - b.value.startSide);
-  for (const d of decos) builder.add(d.from, d.to, d.value);
-  return builder.finish();
-}
-var highlightEditorExtension = import_view.ViewPlugin.fromClass(
-  class {
-    decorations;
-    constructor(view) {
-      this.decorations = buildSourceDecorations(view);
-    }
-    update(update) {
-      if (update.docChanged || update.viewportChanged) {
-        this.decorations = buildSourceDecorations(update.view);
-      }
-    }
-  },
-  {
-    decorations: (v) => v.decorations
-  }
-);
-
 // src/main.ts
+var obsidian7 = __toESM(require("obsidian"));
 var PRESET_OF = {
   "format-selection": "selection",
   "format-document": "document",
@@ -7312,7 +7276,7 @@ var PRESET_OF = {
 function presetOf(handler) {
   return PRESET_OF[handler] ?? null;
 }
-var ColorFormatPlugin = class extends import_obsidian7.Plugin {
+var ColorFormatPlugin = class extends obsidian7.Plugin {
   settings = mergeSettings(DEFAULT_SETTINGS);
   /** 密钥库：API Key 加密存在独立文件里，不进 data.json */
   /** Key 检测是否已通过。只存内存，重启即失效——重启后本来也要重填 Key。 */
@@ -7439,7 +7403,7 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
     if (!leaf) {
       const created = this.app.workspace.getRightLeaf(false);
       if (!created) {
-        new import_obsidian7.Notice("\u65E0\u6CD5\u6253\u5F00\u53F3\u680F\uFF1A\u53F3\u4FA7\u6CA1\u6709\u53EF\u7528\u7684\u9762\u677F\u4F4D\u7F6E");
+        new obsidian7.Notice("\u65E0\u6CD5\u6253\u5F00\u53F3\u680F\uFF1A\u53F3\u4FA7\u6CA1\u6709\u53EF\u7528\u7684\u9762\u677F\u4F4D\u7F6E");
         return;
       }
       await created.setViewState({ type: VIEW_TYPE_PREVIEW, active: true });
@@ -7472,7 +7436,7 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
     const rawModel = raw?.model;
     if (rawModel && "apiKey" in rawModel) {
       await this.saveSettings();
-      new import_obsidian7.Notice("\u5DF2\u4ECE data.json \u79FB\u9664\u660E\u6587\u4FDD\u5B58\u7684 API Key\uFF0C\u8BF7\u5728\u8BBE\u7F6E\u9875\u91CD\u65B0\u586B\u5199");
+      new obsidian7.Notice("\u5DF2\u4ECE data.json \u79FB\u9664\u660E\u6587\u4FDD\u5B58\u7684 API Key\uFF0C\u8BF7\u5728\u8BBE\u7F6E\u9875\u91CD\u65B0\u586B\u5199");
       diag("plugin: \u5DF2\u79FB\u9664\u65E7\u7248\u660E\u6587 apiKey", {});
     }
     this.hydrateApiKey();
@@ -7575,16 +7539,18 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
         apiKey: this.settings.model.apiKey,
         fetcher: obsidianFetcher
       });
-      if (!res.ok) {
-        diag("balance: \u67E5\u8BE2\u5931\u8D25", { manual, message: res.message });
-        return { ok: false, message: res.message };
+      if (!res.ok || !res.snapshot) {
+        const message = res.message ?? "\u4F59\u989D\u67E5\u8BE2\u5931\u8D25";
+        diag("balance: \u67E5\u8BE2\u5931\u8D25", { manual, message });
+        return { ok: false, message };
       }
-      this.lastBalance = res.snapshot;
+      const snapshot = res.snapshot;
+      this.lastBalance = snapshot;
       await this.persistUsage();
       diag("balance: \u5DF2\u66F4\u65B0", {
         manual,
-        updatedAt: res.snapshot.updatedAt,
-        infos: res.snapshot.infos.map((i) => `${i.currency} total=${i.total} granted=${i.granted} topped=${i.toppedUp}`)
+        updatedAt: snapshot.updatedAt,
+        infos: snapshot.infos.map((i) => `${i.currency} total=${i.total} granted=${i.granted} topped=${i.toppedUp}`)
       });
       return { ok: true, message: "\u4F59\u989D\u5DF2\u66F4\u65B0" };
     } finally {
@@ -7632,11 +7598,11 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
     const key = this.settings.model.apiKey.trim();
     const ok = writeStoredKey(store, key);
     if (!ok && key) {
-      if (import_obsidian7.Platform.isMobileApp) {
-        new import_obsidian7.Notice("\u8FD9\u4E2A\u5E73\u53F0\u6CA1\u6709\u7CFB\u7EDF\u5BC6\u94A5\u5E93\uFF0CAPI Key \u53EA\u5728\u672C\u6B21\u8FD0\u884C\u6709\u6548\uFF0C\u91CD\u5F00 Obsidian \u540E\u9700\u8981\u91CD\u586B\u3002");
+      if (obsidian7.Platform.isMobileApp) {
+        new obsidian7.Notice("\u8FD9\u4E2A\u5E73\u53F0\u6CA1\u6709\u7CFB\u7EDF\u5BC6\u94A5\u5E93\uFF0CAPI Key \u53EA\u5728\u672C\u6B21\u8FD0\u884C\u6709\u6548\uFF0C\u91CD\u5F00 Obsidian \u540E\u9700\u8981\u91CD\u586B\u3002");
       }
       diag("secret: \u5199\u5165 secretStorage \u5931\u8D25\uFF08Key \u4EC5\u5728\u672C\u6B21\u4F1A\u8BDD\u6709\u6548\uFF09", {
-        mobile: import_obsidian7.Platform.isMobileApp
+        mobile: obsidian7.Platform.isMobileApp
       });
     }
   }
@@ -7663,15 +7629,15 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
           void this.runFormat(preset);
           return;
         }
-        new import_obsidian7.Notice("\u8BE5\u529F\u80FD\u5C1A\u672A\u63A5\u7EBF\uFF08\u540E\u7EED\u9636\u6BB5\u9010\u6B65\u5F00\u653E\uFF09");
+        new obsidian7.Notice("\u8BE5\u529F\u80FD\u5C1A\u672A\u63A5\u7EBF\uFF08\u540E\u7EED\u9636\u6BB5\u9010\u6B65\u5F00\u653E\uFF09");
       }
     }
   }
   // ---------------- S0 诊断 ----------------
   runPreflight() {
-    const view = this.app.workspace.getActiveViewOfType(import_obsidian7.MarkdownView);
+    const view = this.app.workspace.getActiveViewOfType(obsidian7.MarkdownView);
     if (!view) {
-      new import_obsidian7.Notice("\u8BF7\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0");
+      new obsidian7.Notice("\u8BF7\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0");
       return;
     }
     const prepared = prepare(view.editor.getValue(), {
@@ -7681,9 +7647,9 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
     new ReportModal(this.app, "\u7ED3\u6784\u9884\u68C0", preflightReport(prepared)).open();
   }
   runRoundTrip() {
-    const view = this.app.workspace.getActiveViewOfType(import_obsidian7.MarkdownView);
+    const view = this.app.workspace.getActiveViewOfType(obsidian7.MarkdownView);
     if (!view) {
-      new import_obsidian7.Notice("\u8BF7\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0");
+      new obsidian7.Notice("\u8BF7\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0");
       return;
     }
     const result = selfCheck(view.editor.getValue());
@@ -7770,7 +7736,7 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
    */
   async runFormat(preset) {
     if (this.running) {
-      new import_obsidian7.Notice("\u4E0A\u4E00\u6B21\u7F8E\u5316\u8FD8\u6CA1\u7ED3\u675F\u2014\u2014\u8BF7\u70B9\u72B6\u6001\u680F\uFF08\u53F3\u4E0B\u89D2\uFF09\u7684\u300C\u505C\u6B62\u300D\uFF0C\u6216\u7B49\u5B83\u5B8C\u6210", 6e3);
+      new obsidian7.Notice("\u4E0A\u4E00\u6B21\u7F8E\u5316\u8FD8\u6CA1\u7ED3\u675F\u2014\u2014\u8BF7\u70B9\u72B6\u6001\u680F\uFF08\u53F3\u4E0B\u89D2\uFF09\u7684\u300C\u505C\u6B62\u300D\uFF0C\u6216\u7B49\u5B83\u5B8C\u6210", 6e3);
       return;
     }
     this.running = true;
@@ -7778,16 +7744,16 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
       await this.runFormatOnce(preset);
     } catch (e) {
       diag("format: \u9876\u5C42\u5F02\u5E38", { error: errText(e) });
-      new import_obsidian7.Notice(`\u5904\u7406\u51FA\u9519\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
+      new obsidian7.Notice(`\u5904\u7406\u51FA\u9519\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
     } finally {
       this.running = false;
       this.statusProgress?.finish();
     }
   }
   async runFormatOnce(preset) {
-    const view = this.app.workspace.getActiveViewOfType(import_obsidian7.MarkdownView);
+    const view = this.app.workspace.getActiveViewOfType(obsidian7.MarkdownView);
     if (!view) {
-      new import_obsidian7.Notice("\u8BF7\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0");
+      new obsidian7.Notice("\u8BF7\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0");
       return;
     }
     const editor = view.editor;
@@ -7796,7 +7762,7 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
     const selection = editor.getRange(editor.getCursor("from"), editor.getCursor("to"));
     const span = checkSelectionSpan(selection, selFrom, selTo);
     if (!span.ok) {
-      new import_obsidian7.Notice(span.reason);
+      new obsidian7.Notice(span.reason);
       return;
     }
     const hasSelection = selection.trim().length > 0;
@@ -7804,7 +7770,7 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
     let sourceText = hasSelection ? selection : editor.getValue();
     const baseOffset = hasSelection ? selFrom : 0;
     if (sourceText.trim().length === 0) {
-      new import_obsidian7.Notice("\u8FD9\u7BC7\u7B14\u8BB0\u6CA1\u6709\u53EF\u5904\u7406\u7684\u6B63\u6587");
+      new obsidian7.Notice("\u8FD9\u7BC7\u7B14\u8BB0\u6CA1\u6709\u53EF\u5904\u7406\u7684\u6B63\u6587");
       return;
     }
     const features = resolveFeatures(
@@ -7813,7 +7779,7 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
       this.settings.oneClickPicks
     );
     if (!hasWork(features)) {
-      new import_obsidian7.Notice("\u5F53\u524D\u9884\u8BBE\u4E0B\u6CA1\u6709\u542F\u7528\u4EFB\u4F55\u5B50\u4EFB\u52A1\uFF0C\u672A\u53D1\u9001\u8BF7\u6C42");
+      new obsidian7.Notice("\u5F53\u524D\u9884\u8BBE\u4E0B\u6CA1\u6709\u542F\u7528\u4EFB\u4F55\u5B50\u4EFB\u52A1\uFF0C\u672A\u53D1\u9001\u8BF7\u6C42");
       return;
     }
     if (isLocalOnlyPreset(preset)) {
@@ -7822,17 +7788,17 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
     }
     const apiKey = this.resolveApiKey();
     if (!apiKey) {
-      new import_obsidian7.Notice("\u8FD8\u6CA1\u6709\u53EF\u7528\u7684 API Key\uFF0C\u5DF2\u6253\u5F00\u8BBE\u7F6E");
+      new obsidian7.Notice("\u8FD8\u6CA1\u6709\u53EF\u7528\u7684 API Key\uFF0C\u5DF2\u6253\u5F00\u8BBE\u7F6E");
       this.openSettings();
       return;
     }
     if (!this.settings.consentAccepted) {
-      new import_obsidian7.Notice("\u8BF7\u5148\u5728\u8BBE\u7F6E\u91CC\u786E\u8BA4\u300C\u5DF2\u9605\u8BFB\u53D1\u9001\u8303\u56F4\u8BF4\u660E\u300D");
+      new obsidian7.Notice("\u8BF7\u5148\u5728\u8BBE\u7F6E\u91CC\u786E\u8BA4\u300C\u5DF2\u9605\u8BFB\u53D1\u9001\u8303\u56F4\u8BF4\u660E\u300D");
       this.openSettings();
       return;
     }
     if (editor.listSelections().length > 1) {
-      new import_obsidian7.Notice("\u5F53\u524D\u6709\u591A\u4E2A\u5149\u6807\uFF0C\u53EA\u652F\u6301\u5355\u6BB5\u9009\u533A\u6216\u6574\u7BC7\u5904\u7406");
+      new obsidian7.Notice("\u5F53\u524D\u6709\u591A\u4E2A\u5149\u6807\uFF0C\u53EA\u652F\u6301\u5355\u6BB5\u9009\u533A\u6216\u6574\u7BC7\u5904\u7406");
       return;
     }
     let docBefore = editor.getValue();
@@ -7841,8 +7807,8 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
     if (this.settings.autoNumberHeadings && (preset === "selection" || preset === "document")) {
       const ann = annotateHeadingLines(sourceText);
       if (ann.skipped > 0) {
-        new import_obsidian7.Notice(`自动标注标题：另有 ${ann.skipped} 行超出 h6，未标记`, 6e3);
-        diag("format: 自动标注标题跳过", { skipped: ann.skipped, scope });
+        new obsidian7.Notice(`\u81EA\u52A8\u6807\u6CE8\u6807\u9898\uFF1A\u53E6\u6709 ${ann.skipped} \u884C\u8D85\u51FA h6\uFF0C\u672A\u6807\u8BB0`, 6e3);
+        diag("format: \u81EA\u52A8\u6807\u6CE8\u6807\u9898\u8DF3\u8FC7", { skipped: ann.skipped, scope });
       }
       if (ann.edits.length > 0) {
         const headGuard = resolveCommitRange({
@@ -7851,7 +7817,7 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
           fingerprint
         });
         if (!headGuard.ok) {
-          new import_obsidian7.Notice(headGuard.reason, 8e3);
+          new obsidian7.Notice(headGuard.reason, 8e3);
           return;
         }
         try {
@@ -7862,19 +7828,17 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
             baseOffset
           );
           docBefore = editor.getValue();
-          // 自动标注已经写进编辑器，后续切分、请求、审阅和写回都必须基于标注后的文本，
-          // 否则 changes 的偏移会按旧文本计算，应用时整体错位。
           sourceText = applyTextChanges(sourceText, headingChanges);
-          annotateNote = `；自动标注了 ${annotateWritten} 条标题`;
-          diag("format: 自动标注标题", { count: annotateWritten, scope });
+          annotateNote = `\uFF1B\u81EA\u52A8\u6807\u6CE8\u4E86 ${annotateWritten} \u6761\u6807\u9898`;
+          diag("format: \u81EA\u52A8\u6807\u6CE8\u6807\u9898", { count: annotateWritten, scope });
         } catch (e) {
-          diag("format: 自动标注标题失败", { error: errText(e) });
+          diag("format: \u81EA\u52A8\u6807\u6CE8\u6807\u9898\u5931\u8D25", { error: errText(e) });
         }
       }
     }
     const cleanedText = preProcess(sourceText, { cleanHtml: features.htmlClean });
     if (cleanedText !== sourceText && !hasSelection) {
-      new import_obsidian7.Notice("\u6574\u7BC7\u9884\u5904\u7406\u4F1A\u6539\u53D8\u884C\u6570\uFF0C\u672C\u7248\u672C\u8BF7\u5148\u9009\u4E2D\u8981\u6E05\u7406\u7684\u6BB5\u843D\u518D\u6267\u884C");
+      new obsidian7.Notice("\u6574\u7BC7\u9884\u5904\u7406\u4F1A\u6539\u53D8\u884C\u6570\uFF0C\u672C\u7248\u672C\u8BF7\u5148\u9009\u4E2D\u8981\u6E05\u7406\u7684\u6BB5\u843D\u518D\u6267\u884C");
       return;
     }
     const prepared = prepare(cleanedText, {
@@ -7882,7 +7846,7 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
       chapterTitles: this.settings.detectChapterTitles
     });
     if (prepared.jobs.length === 0) {
-      new import_obsidian7.Notice("\u6CA1\u6709\u53EF\u5904\u7406\u7684\u6B63\u6587\u5757\uFF08\u53EF\u80FD\u6574\u6BB5\u90FD\u5728\u4EE3\u7801\u5757\u6216\u8868\u683C\u91CC\uFF09");
+      new obsidian7.Notice("\u6CA1\u6709\u53EF\u5904\u7406\u7684\u6B63\u6587\u5757\uFF08\u53EF\u80FD\u6574\u6BB5\u90FD\u5728\u4EE3\u7801\u5757\u6216\u8868\u683C\u91CC\uFF09");
       return;
     }
     const segments = segmentText({
@@ -7927,7 +7891,7 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
     }).catch((e) => {
       progress?.finish();
       diag("format: \u7BA1\u7EBF\u629B\u9519", { error: errText(e) });
-      new import_obsidian7.Notice(`\u5904\u7406\u51FA\u9519\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
+      new obsidian7.Notice(`\u5904\u7406\u51FA\u9519\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
       return null;
     });
     if (!result) return;
@@ -7959,12 +7923,12 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
     });
     if (outcome.kind === "skip") {
       if (finalResult.aborted) {
-        new import_obsidian7.Notice("\u5DF2\u505C\u6B62\uFF0C\u672C\u6B21\u6CA1\u6709\u5DF2\u5B8C\u6210\u7684\u6BB5\u843D\u53EF\u5E94\u7528", 6e3);
+        new obsidian7.Notice("\u5DF2\u505C\u6B62\uFF0C\u672C\u6B21\u6CA1\u6709\u5DF2\u5B8C\u6210\u7684\u6BB5\u843D\u53EF\u5E94\u7528", 6e3);
         return;
       }
       switch (outcome.ui.kind) {
         case "notice":
-          new import_obsidian7.Notice(outcome.message);
+          new obsidian7.Notice(outcome.message);
           break;
         case "report": {
           const text = outcome.ui.includeSkipped ? rejectSummary(finalResult.rejected, finalResult.skipped, locateBlock) : rejectSummary(finalResult.rejected, void 0, locateBlock);
@@ -7986,7 +7950,7 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
         docNow,
         fingerprint
       });
-      diag("format: 应用", {
+      diag("format: \u5E94\u7528", {
         changes: changes.length,
         guardOk: guard.ok,
         guardReason: guard.ok ? "" : guard.reason,
@@ -7994,18 +7958,18 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
         docNowLength: docNow.length
       });
       if (!guard.ok) {
-        new import_obsidian7.Notice(guard.reason, 8e3);
+        new obsidian7.Notice(guard.reason, 8e3);
         return;
       }
       try {
         const written = applyChanges(editor, changes, baseOffset);
-        diag("format: 应用完成", { written, changes: changes.length });
-        new import_obsidian7.Notice(
+        diag("format: \u5E94\u7528\u5B8C\u6210", { written, changes: changes.length });
+        new obsidian7.Notice(
           `\u5DF2\u5199\u5165 ${written} \u5904\u4FEE\u6539${usageText ? `\uFF1B${usageText}` : ""}\uFF0C\u6309 Ctrl+Z \u53EF\u6574\u4F53\u64A4\u9500`
         );
       } catch (e) {
-        diag("format: 应用失败", { error: errText(e) });
-        new import_obsidian7.Notice(`\u5199\u56DE\u5931\u8D25\uFF0C\u6B63\u6587\u672A\u6539\u52A8\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
+        diag("format: \u5E94\u7528\u5931\u8D25", { error: errText(e) });
+        new obsidian7.Notice(`\u5199\u56DE\u5931\u8D25\uFF0C\u6B63\u6587\u672A\u6539\u52A8\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
       }
     };
     if (this.settings.requireReview) {
@@ -8019,7 +7983,7 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
           rejected: finalResult.rejected,
           partial: finalResult.aborted,
           usageText,
-          note: `${finalResult.aborted ? "已中止：将写入" : "将写入"} ${changes.length} 处修改；本次共发送 ${finalResult.requests} 次请求${finalResult.skipped.length > 0 ? `；另有 ${finalResult.skipped.length} 个空白块被跳过` : ""}。`
+          note: `${finalResult.aborted ? "\u5DF2\u4E2D\u6B62\uFF1A\u5C06\u5199\u5165" : "\u5C06\u5199\u5165"} ${changes.length} \u5904\u4FEE\u6539\uFF1B\u672C\u6B21\u5171\u53D1\u9001 ${finalResult.requests} \u6B21\u8BF7\u6C42${finalResult.skipped.length > 0 ? `\uFF1B\u53E6\u6709 ${finalResult.skipped.length} \u4E2A\u7A7A\u767D\u5757\u88AB\u8DF3\u8FC7` : ""}\u3002`
         },
         commit
       ).open();
@@ -8057,7 +8021,7 @@ async function runLocalFormat(plugin, preset, editor, hasSelection, selection, s
     chapterTitles: plugin.settings.detectChapterTitles
   });
   if (prepared.jobs.length === 0) {
-    new import_obsidian7.Notice("\u6CA1\u6709\u53EF\u5904\u7406\u7684\u6B63\u6587\u5757\uFF08\u53EF\u80FD\u6574\u6BB5\u90FD\u5728\u4EE3\u7801\u5757\u6216\u8868\u683C\u91CC\uFF09");
+    new obsidian7.Notice("\u6CA1\u6709\u53EF\u5904\u7406\u7684\u6B63\u6587\u5757\uFF08\u53EF\u80FD\u6574\u6BB5\u90FD\u5728\u4EE3\u7801\u5757\u6216\u8868\u683C\u91CC\uFF09");
     return;
   }
   const replacements = /* @__PURE__ */ new Map();
@@ -8066,24 +8030,24 @@ async function runLocalFormat(plugin, preset, editor, hasSelection, selection, s
     if (out !== job.raw) replacements.set(job.blockIndex, out);
   }
   if (replacements.size === 0) {
-    new import_obsidian7.Notice("\u6CA1\u6709\u53EF\u6539\u52A8\u7684\u5730\u65B9\uFF08\u7ED3\u679C\u4E0E\u539F\u6587\u4E00\u81F4\uFF09");
+    new obsidian7.Notice("\u6CA1\u6709\u53EF\u6539\u52A8\u7684\u5730\u65B9\uFF08\u7ED3\u679C\u4E0E\u539F\u6587\u4E00\u81F4\uFF09");
     return;
   }
   const changes = buildBlockChanges(prepared, replacements);
   if (changes.length === 0) {
-    new import_obsidian7.Notice("\u6CA1\u6709\u53EF\u6539\u52A8\u7684\u5730\u65B9\uFF08\u7ED3\u679C\u4E0E\u539F\u6587\u4E00\u81F4\uFF09");
+    new obsidian7.Notice("\u6CA1\u6709\u53EF\u6539\u52A8\u7684\u5730\u65B9\uFF08\u7ED3\u679C\u4E0E\u539F\u6587\u4E00\u81F4\uFF09");
     return;
   }
   const guard = resolveCommitRange({ docBefore, docNow: editor.getValue(), fingerprint });
   if (!guard.ok) {
-    new import_obsidian7.Notice(guard.reason, 8e3);
+    new obsidian7.Notice(guard.reason, 8e3);
     return;
   }
   try {
     const written = applyChanges(editor, changes, baseOffset);
-    new import_obsidian7.Notice(`\u5DF2\u5199\u5165 ${written} \u5904\u4FEE\u6539\uFF08\u672C\u5730\u89C4\u5219\uFF0C\u672A\u6D88\u8017 Token\uFF09\uFF0C\u6309 Ctrl+Z \u53EF\u6574\u4F53\u64A4\u9500`);
+    new obsidian7.Notice(`\u5DF2\u5199\u5165 ${written} \u5904\u4FEE\u6539\uFF08\u672C\u5730\u89C4\u5219\uFF0C\u672A\u6D88\u8017 Token\uFF09\uFF0C\u6309 Ctrl+Z \u53EF\u6574\u4F53\u64A4\u9500`);
   } catch (e) {
-    new import_obsidian7.Notice(`\u5199\u56DE\u5931\u8D25\uFF0C\u6B63\u6587\u672A\u6539\u52A8\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
+    new obsidian7.Notice(`\u5199\u56DE\u5931\u8D25\uFF0C\u6B63\u6587\u672A\u6539\u52A8\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
   }
 }
 var KIND_ADVICE = {
@@ -8120,3 +8084,4 @@ function rejectSummary(rejected, skipped = [], locate) {
   }
   return lines.join("\n");
 }
+var main_default = ColorFormatPlugin;

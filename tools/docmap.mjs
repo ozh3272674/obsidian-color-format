@@ -37,7 +37,7 @@ const totalLines = rows.reduce((n, r) => n + r.lines, 0);
 const out = `# 模块地图（阶段二 · 真实 ES 模块）
 
 > 自动生成，请勿手改。重新生成：\`npm run docmap\`
-> 当前源码为 \`src/\` 下 **${rows.length}** 个真实 ES 模块（共 ${totalLines} 行）；阶段一的 53 个产物分块已合并为这 49 个模块并补全 \`import\` / \`export\`。
+> 当前源码为 \`src/\` 下 **${rows.length}** 个真实 ES 模块（共 ${totalLines} 行）；阶段一的 53 个产物分块已合并去重为 49 个模块，并新增文档整理小助手 5 个模块，共 54 个真实 ES 模块（均已补全 \`import\` / \`export\`）。
 
 ## 模块清单（按路径排序）
 

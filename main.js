@@ -549,6 +549,130 @@ function parseFolderOrdinalTitle(stem, folderName) {
   }
   return null;
 }
+var SPECIAL_NUM_SRC = "[0-9\uFF10-\uFF19\u96F6\u3007\u4E00\u4E8C\u4E24\u4E09\u56DB\u4E94\u516D\u4E03\u516B\u4E5D\u5341\u767E\u5343\u4E07]+";
+var SPECIAL_LABEL_SRC = "(?:\u756A\u5916(?:\u7BC7)?(?:\u4E4B)?|\u524D\u4F20|\u5916\u4F20|\u540E\u4F20|\u7EED\u7BC7|(?:(?:\u65B0\u6625|\u65B0\u5E74|\u8282\u65E5|\u5723\u8BDE|\u60C5\u4EBA\u8282|\u4E07\u5723|\u5468\u5E74|\u7EAA\u5FF5|\u7279\u522B)?\u7279\u522B\u7BC7)|\u540E\u8BB0|\u5C3E\u58F0|\u7EC8\u7AE0|\u5B8C\u672C\u611F\u8A00|\u9644\u5F55|\u89D2\u8272\u4ECB\u7ECD|\u4EBA\u7269\u4ECB\u7ECD|\u8BBE\u5B9A\u96C6)";
+function specialBoundaryOk(after, label) {
+  if (!after) return true;
+  if (/之$/.test(String(label ?? ""))) return true;
+  const a = String(after);
+  if (/^[\s\u3000:：\-—–_+＋（(]/.test(a)) return true;
+  return new RegExp("^" + SPECIAL_NUM_SRC).test(a);
+}
+function specialLabelAtStart(text) {
+  const t = String(text ?? "").trim();
+  if (!t) return null;
+  const m = new RegExp("^(" + SPECIAL_LABEL_SRC + ")").exec(t);
+  if (!m) return null;
+  const label = m[1];
+  const after = t.slice(label.length);
+  if (!specialBoundaryOk(after, label)) return null;
+  return { label, after };
+}
+function unwrapWholeParen(text) {
+  const t = String(text ?? "").trim();
+  if (t.length < 2) return null;
+  const open = t[0];
+  const close = t[t.length - 1];
+  if (!(open === "\uFF08" && close === "\uFF09" || open === "(" && close === ")")) return null;
+  let depth = 0;
+  for (let i = 0; i < t.length; i += 1) {
+    const ch = t[i];
+    if (ch === "\uFF08" || ch === "(") depth += 1;
+    else if (ch === "\uFF09" || ch === ")") {
+      depth -= 1;
+      if (depth < 0) return null;
+      if (depth === 0 && i < t.length - 1) return null;
+    }
+  }
+  if (depth !== 0) return null;
+  return t.slice(1, -1).trim();
+}
+function normalizeSpecialTitleText(rest) {
+  let t = String(rest ?? "").trim();
+  if (!t) return null;
+  const inner = unwrapWholeParen(t);
+  if (inner !== null && specialLabelAtStart(inner)) t = inner;
+  if (!specialLabelAtStart(t)) return null;
+  t = t.replace(
+    new RegExp(
+      "^((?:\u756A\u5916(?:\u7BC7)?|\u524D\u4F20|\u5916\u4F20|\u540E\u4F20|\u7EED\u7BC7|(?:(?:\u65B0\u6625|\u65B0\u5E74|\u8282\u65E5|\u5723\u8BDE|\u60C5\u4EBA\u8282|\u4E07\u5723|\u5468\u5E74|\u7EAA\u5FF5|\u7279\u522B)?\u7279\u522B\u7BC7)))\\s*[\uFF08(]\\s*(" + SPECIAL_NUM_SRC + ")\\s*[)\uFF09]\\s*"
+    ),
+    (all, label, num, offset, str) => {
+      const next = str.slice(offset + all.length);
+      return label + num + (next ? " " : "");
+    }
+  );
+  t = t.replace(
+    new RegExp(
+      "^((?:\u756A\u5916(?:\u7BC7)?(?:\u4E4B)?|\u524D\u4F20|\u5916\u4F20|\u540E\u4F20|\u7EED\u7BC7|(?:(?:\u65B0\u6625|\u65B0\u5E74|\u8282\u65E5|\u5723\u8BDE|\u60C5\u4EBA\u8282|\u4E07\u5723|\u5468\u5E74|\u7EAA\u5FF5|\u7279\u522B)?\u7279\u522B\u7BC7)|\u540E\u8BB0|\u5C3E\u58F0|\u7EC8\u7AE0|\u5B8C\u672C\u611F\u8A00|\u9644\u5F55|\u89D2\u8272\u4ECB\u7ECD|\u4EBA\u7269\u4ECB\u7ECD|\u8BBE\u5B9A\u96C6)(?:" + SPECIAL_NUM_SRC + ")?)\\s*[:\uFF1A\\-\u2014\u2013_]+\\s*"
+    ),
+    "$1 "
+  );
+  t = t.replace(/[\s\u3000]+/g, " ").trim();
+  return t;
+}
+function parseFolderSpecialTitle(stem, folderName) {
+  if (!folderName) return null;
+  const s = String(stem ?? "").trim();
+  if (!s) return null;
+  const positions = /* @__PURE__ */ new Set();
+  const tokenRe = new RegExp(SPECIAL_LABEL_SRC, "g");
+  let m;
+  while (m = tokenRe.exec(s)) positions.add(m.index);
+  for (let i = 1; i < s.length; i += 1) {
+    if (s[i] === "\uFF08" || s[i] === "(") positions.add(i);
+  }
+  const ordered = [...positions].sort((a, b) => a - b);
+  for (const idx of ordered) {
+    if (idx <= 0) continue;
+    const prefix = s.slice(0, idx).trim();
+    const rest = s.slice(idx).trim();
+    if (!prefix || !rest) continue;
+    let core = prefix.replace(/[\s_\-—–:：]+$/, "").trim();
+    const wrapped = /^([【\[（(《「『])(.*)([】\]）)》」』])$/.exec(core);
+    if (wrapped) core = wrapped[2].trim();
+    if (nameSimilarity(core, folderName) < 0.65) continue;
+    const title = normalizeSpecialTitleText(rest);
+    if (!title) continue;
+    return {
+      kind: "special",
+      number: null,
+      prefaceKind: "",
+      titleText: "",
+      specialTitle: title,
+      removedPrefix: prefix
+    };
+  }
+  return null;
+}
+function specialIdentityFromText(text) {
+  let t = String(text ?? "").trim();
+  if (!t) return null;
+  const inner = unwrapWholeParen(t);
+  if (inner !== null && specialLabelAtStart(inner)) t = inner;
+  const lm = specialLabelAtStart(t);
+  if (!lm) return null;
+  let after = lm.after;
+  let numText = "";
+  let nm;
+  if (nm = new RegExp("^[\uFF08(]\\s*(" + SPECIAL_NUM_SRC + ")\\s*[)\uFF09]").exec(after)) {
+    numText = nm[1];
+    after = after.slice(nm[0].length);
+  } else if (nm = new RegExp("^(" + SPECIAL_NUM_SRC + ")").exec(after)) {
+    numText = nm[1];
+    after = after.slice(nm[0].length);
+  }
+  let key = lm.label;
+  if (key === "\u756A\u5916\u4E4B") key = "\u756A\u5916\u4E4B";
+  return { key, number: numText ? readNumberToken(numText) : null };
+}
+function sameSpecialIdentity(finalTitle, rawLine) {
+  const a = specialIdentityFromText(finalTitle);
+  const b = specialIdentityFromText(rawLine);
+  if (!a || !b) return false;
+  if (a.key !== b.key) return false;
+  return a.number === b.number;
+}
 function isDownloaderHeader(paragraph) {
   const t = String(paragraph ?? "").trim();
   if (/^\*\*[^*]+\*\*$/.test(t)) return true;
@@ -651,7 +775,10 @@ function prefaceExtra(marker) {
 function formatTitle(marker, titleText, version) {
   let base = "";
   let extra = "";
-  if (marker.kind === "preface" || marker.kind === "cn" && marker.number === 0) {
+  if (marker.kind === "special") {
+    base = String(marker.specialTitle ?? "").trim();
+    extra = "";
+  } else if (marker.kind === "preface" || marker.kind === "cn" && marker.number === 0) {
     const cat = prefaceCategory(marker);
     base = `\u7B2C0\u7AE0 ${cat || "\u5E8F\u7AE0"}`;
     if (marker.kind === "preface") extra = String(titleText ?? "").trim();
@@ -812,7 +939,9 @@ function analyzeSource(sourcePath, file, suggestions, cleanup) {
   const sourceStem = stripMdExt(basename(sourcePath));
   const folderName = basename(dirname(sourcePath));
   let nameInfo = parseHeadingTitleText(sourceStem);
-  const folderOrdinal = !nameInfo ? parseFolderOrdinalTitle(sourceStem, folderName) : null;
+  const folderSpecial = !nameInfo ? parseFolderSpecialTitle(sourceStem, folderName) : null;
+  const folderOrdinal = !nameInfo && !folderSpecial ? parseFolderOrdinalTitle(sourceStem, folderName) : null;
+  if (!nameInfo && folderSpecial) nameInfo = folderSpecial;
   if (!nameInfo && folderOrdinal) {
     nameInfo = {
       kind: "cn",
@@ -906,6 +1035,8 @@ function analyzeSource(sourcePath, file, suggestions, cleanup) {
       } else if (folderOrdinal) {
         const oldOrd = /^[（(]\s*(\d+)\s*[)）]\s*$/.exec(rawFirst);
         if (oldOrd && Number.parseInt(oldOrd[1], 10) === folderOrdinal.number) h1Index = firstContentIndex;
+      } else if (folderSpecial && sameSpecialIdentity(folderSpecial.specialTitle, rawFirst)) {
+        h1Index = firstContentIndex;
       }
     }
   }
@@ -1042,10 +1173,25 @@ function reserveTitle(dir, baseTitle, usedPaths, sourcePath, allowSelfSource) {
   }
   return { title: safeBase, path: titlePath(dir, safeBase) };
 }
+function allowedSpecialTitle(s) {
+  const str = String(s ?? "");
+  const m = new RegExp("^(" + SPECIAL_LABEL_SRC + ")").exec(str);
+  if (!m) return false;
+  const label = m[1];
+  let rest = str.slice(label.length);
+  if (/之$/.test(label)) return true;
+  if (rest === "") return true;
+  if (/^[（(]\d+[)）]$/.test(rest)) return true;
+  if (new RegExp("^" + SPECIAL_NUM_SRC + "$").test(rest)) return true;
+  if (/^[+＋]/.test(rest)) return true;
+  if (new RegExp("^(?:" + SPECIAL_NUM_SRC + ")?[\uFF08(]").test(rest)) return true;
+  if (new RegExp("^(?:" + SPECIAL_NUM_SRC + ")?[\\s]\\S").test(rest)) return true;
+  return false;
+}
 function allowedFileName(stem) {
   const s = String(stem ?? "");
   if (/[\\/:*?"<>|]/.test(s)) return false;
-  return /^(?:第\d+章|第0章 (?:序章|前言)|Chapter \d+)(?:（\d+）)*(?: .+)?$/.test(s);
+  return /^(?:第\d+章|第0章 (?:序章|前言)|Chapter \d+)(?:（\d+）)*(?: .+)?$/.test(s) || allowedSpecialTitle(s);
 }
 function validatePlanInternal(plan) {
   const errors = [];

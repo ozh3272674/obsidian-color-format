@@ -395,7 +395,7 @@ test("organizer: 文件夹系列文档去除相似作品名前缀并把（1）�
     [`${folder}/${prefix}（1）.md`, "（1）\n正文一。\n"],
     [`${folder}/${prefix}（2）（调教小男娘，雌化，连锁堕落，5w+）.md`, "（2）\n正文二。\n"],
     [`${folder}/${prefix}（3）（乱伦，受孕，母子，媚药）.md`, "正文三。\n"],
-    [`${folder}/${prefix}番外一.md`, "番外正文。\n"],
+    [`${folder}/${prefix}番外一.md`, "番外（1）（卖淫，乱伦，小男娘，雌堕）\n\n番外正文。\n"],
   ];
   const plan = planFolder(folder, files);
   assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
@@ -404,11 +404,69 @@ test("organizer: 文件夹系列文档去除相似作品名前缀并把（1）�
     `${folder}/第1章.md`,
     `${folder}/第2章 调教小男娘，雌化，连锁堕落，5w+.md`,
     `${folder}/第3章 乱伦，受孕，母子，媚药.md`,
+    `${folder}/番外一.md`,
   ].sort());
   assert.equal(byTarget.get(`${folder}/第1章.md`).content, "# 第1章\n\n正文一。\n");
   assert.equal(byTarget.get(`${folder}/第2章 调教小男娘，雌化，连锁堕落，5w+.md`).content, "# 第2章 调教小男娘，雌化，连锁堕落，5w+\n\n正文二。\n");
   assert.equal(byTarget.get(`${folder}/第3章 乱伦，受孕，母子，媚药.md`).content, "# 第3章 乱伦，受孕，母子，媚药\n\n正文三。\n");
-  assert.equal(plan.operations.some((o) => o.sourcePath.endsWith("番外一.md")), false);
+  assert.equal(byTarget.get(`${folder}/番外一.md`).content, "# 番外一\n\n番外正文。\n");
+});
+
+test("organizer: 文件夹系列番外N去除相似作品名前缀并保留番外N 副标题", () => {
+  const folder = "被洗脑成性爱人偶的妈妈和妹妹将我调教成绿帽奴的故事";
+  const prefix = "【被洗脑成性爱人偶的妈妈和妹妹将我调教成绿帽奴的故事】";
+  const files = [
+    [`${folder}/${prefix}番外二 沈妙的应酬（NTR,常识改变,自愿受孕）.md`, "番外（2）沈妙的应酬\n\n正文二。\n"],
+    [`${folder}/${prefix}番外三 被删除的录像（解密篇，纯剧情）.md`, "番外三——被删除的记录\n\n正文三。\n"],
+    [`${folder}/${prefix}番外四（番外标签）.md`, "正文四。\n"],
+  ];
+  const plan = planFolder(folder, files);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  const byTarget = new Map(plan.operations.filter((o) => o.kind === "rename").map((o) => [o.targetPath, o]));
+  assert.deepEqual([...byTarget.keys()].sort(), [
+    `${folder}/番外二 沈妙的应酬（NTR,常识改变,自愿受孕）.md`,
+    `${folder}/番外三 被删除的录像（解密篇，纯剧情）.md`,
+    `${folder}/番外四（番外标签）.md`,
+  ].sort());
+  assert.equal(byTarget.get(`${folder}/番外二 沈妙的应酬（NTR,常识改变,自愿受孕）.md`).content, "# 番外二 沈妙的应酬（NTR,常识改变,自愿受孕）\n\n正文二。\n");
+  assert.equal(byTarget.get(`${folder}/番外三 被删除的录像（解密篇，纯剧情）.md`).content, "# 番外三 被删除的录像（解密篇，纯剧情）\n\n正文三。\n");
+  assert.equal(byTarget.get(`${folder}/番外四（番外标签）.md`).content, "# 番外四（番外标签）\n\n正文四。\n");
+});
+
+test("organizer: 扩展特殊篇目标题（括号整题/外传/后记/尾声）且不碰不相似前缀", () => {
+  const folderA = "黑丝女警队";
+  const planA = planFolder(folderA, [
+    [`${folderA}/【黑丝女警队】（番外篇一 紫韵失踪的神秘一周）.md`, "正文甲。\n"],
+    [`${folderA}/【黑丝女警队】（新春特别篇一）.md`, "正文乙。\n"],
+    [`${folderA}/【黑丝女警队】后记.md`, "后记正文。\n"],
+    [`${folderA}/【黑丝女警队】番外（1）旧标题.md`, "正文丙。\n"],
+  ]);
+  assert.equal(planA.validation.ok, true, planA.validation.errors.join("; "));
+  const byA = new Map(planA.operations.map((o) => [o.targetPath, o]));
+  assert.deepEqual([...byA.keys()].sort(), [
+    `${folderA}/番外篇一 紫韵失踪的神秘一周.md`,
+    `${folderA}/新春特别篇一.md`,
+    `${folderA}/后记.md`,
+    `${folderA}/番外1 旧标题.md`,
+  ].sort());
+  assert.equal(byA.get(`${folderA}/番外篇一 紫韵失踪的神秘一周.md`).content, "# 番外篇一 紫韵失踪的神秘一周\n\n正文甲。\n");
+  assert.equal(byA.get(`${folderA}/新春特别篇一.md`).content, "# 新春特别篇一\n\n正文乙。\n");
+  assert.equal(byA.get(`${folderA}/后记.md`).content, "# 后记\n\n后记正文。\n");
+  assert.equal(byA.get(`${folderA}/番外1 旧标题.md`).content, "# 番外1 旧标题\n\n正文丙。\n");
+
+  const folderB = "某作品";
+  const planB = planFolder(folderB, [
+    [`${folderB}/【某作品】外传一 漂流的开始.md`, "外传正文。\n"],
+    [`${folderB}/【某作品】尾声+完本感言.md`, "尾声正文。\n"],
+    [`${folderB}/【其他作品】番外二 无关.md`, "无关正文。\n"],
+  ]);
+  assert.equal(planB.validation.ok, true, planB.validation.errors.join("; "));
+  const byB = new Map(planB.operations.map((o) => [o.targetPath, o]));
+  assert.deepEqual([...byB.keys()].sort(), [
+    `${folderB}/外传一 漂流的开始.md`,
+    `${folderB}/尾声+完本感言.md`,
+  ].sort());
+  assert.equal(planB.skipped.some((s) => s.path.endsWith("【其他作品】番外二 无关.md")), true);
 });
 
 test("organizer: 设置默认值、旧配置兼容与设置页新 tab", () => {

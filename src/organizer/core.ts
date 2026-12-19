@@ -354,6 +354,149 @@ function parseFolderOrdinalTitle(stem: any, folderName: any) {
   return null;
 }
 
+var SPECIAL_NUM_SRC = "[0-9０-９零〇一二两三四五六七八九十百千万]+";
+var SPECIAL_LABEL_SRC =
+  "(?:番外(?:篇)?(?:之)?|前传|外传|后传|续篇|(?:(?:新春|新年|节日|圣诞|情人节|万圣|周年|纪念|特别)?特别篇)|后记|尾声|终章|完本感言|附录|角色介绍|人物介绍|设定集)";
+
+function specialBoundaryOk(after: any, label: any) {
+  if (!after) return true;
+  if (/之$/.test(String(label ?? ""))) return true;
+  const a = String(after);
+  if (/^[\s\u3000:：\-—–_+＋（(]/.test(a)) return true;
+  return new RegExp("^" + SPECIAL_NUM_SRC).test(a);
+}
+
+function specialLabelAtStart(text: any) {
+  const t = String(text ?? "").trim();
+  if (!t) return null;
+  const m = new RegExp("^(" + SPECIAL_LABEL_SRC + ")").exec(t);
+  if (!m) return null;
+  const label = m[1];
+  const after = t.slice(label.length);
+  if (!specialBoundaryOk(after, label)) return null;
+  return { label, after };
+}
+
+function unwrapWholeParen(text: any) {
+  const t = String(text ?? "").trim();
+  if (t.length < 2) return null;
+  const open = t[0];
+  const close = t[t.length - 1];
+  if (!((open === "（" && close === "）") || (open === "(" && close === ")"))) return null;
+  let depth = 0;
+  for (let i = 0; i < t.length; i += 1) {
+    const ch = t[i];
+    if (ch === "（" || ch === "(") depth += 1;
+    else if (ch === "）" || ch === ")") {
+      depth -= 1;
+      if (depth < 0) return null;
+      if (depth === 0 && i < t.length - 1) return null;
+    }
+  }
+  if (depth !== 0) return null;
+  return t.slice(1, -1).trim();
+}
+
+/**
+ * 把去掉相似作品名前缀后的剩余部分规范为特殊篇目标题：
+ * - 「番外二 沈妙的应酬（tag）」保持「番外N 副标题」；
+ * - 「番外（1）旧标题」→「番外1 旧标题」；「番外三——旧标题」→「番外三 旧标题」；
+ * - 「（番外篇一 副标题）」去掉整题外层括号；支持外传/前传/后传/续篇/特别篇/后记/尾声等。
+ */
+function normalizeSpecialTitleText(rest: any) {
+  let t = String(rest ?? "").trim();
+  if (!t) return null;
+  const inner = unwrapWholeParen(t);
+  if (inner !== null && specialLabelAtStart(inner)) t = inner;
+  if (!specialLabelAtStart(t)) return null;
+  t = t.replace(
+    new RegExp(
+      "^((?:番外(?:篇)?|前传|外传|后传|续篇|(?:(?:新春|新年|节日|圣诞|情人节|万圣|周年|纪念|特别)?特别篇)))\\s*[（(]\\s*(" +
+        SPECIAL_NUM_SRC +
+        ")\\s*[)）]\\s*"
+    ),
+    (all: any, label: any, num: any, offset: any, str: any) => {
+      const next = str.slice(offset + all.length);
+      return label + num + (next ? " " : "");
+    }
+  );
+  t = t.replace(
+    new RegExp(
+      "^((?:番外(?:篇)?(?:之)?|前传|外传|后传|续篇|(?:(?:新春|新年|节日|圣诞|情人节|万圣|周年|纪念|特别)?特别篇)|后记|尾声|终章|完本感言|附录|角色介绍|人物介绍|设定集)(?:" +
+        SPECIAL_NUM_SRC +
+        ")?)\\s*[:：\\-—–_]+\\s*"
+    ),
+    "$1 "
+  );
+  t = t.replace(/[\s\u3000]+/g, " ").trim();
+  return t;
+}
+
+function parseFolderSpecialTitle(stem: any, folderName: any) {
+  if (!folderName) return null;
+  const s = String(stem ?? "").trim();
+  if (!s) return null;
+  const positions = new Set<number>();
+  const tokenRe = new RegExp(SPECIAL_LABEL_SRC, "g");
+  let m: any;
+  while ((m = tokenRe.exec(s))) positions.add(m.index);
+  for (let i = 1; i < s.length; i += 1) {
+    if (s[i] === "（" || s[i] === "(") positions.add(i);
+  }
+  const ordered = [...positions].sort((a, b) => a - b);
+  for (const idx of ordered) {
+    if (idx <= 0) continue;
+    const prefix = s.slice(0, idx).trim();
+    const rest = s.slice(idx).trim();
+    if (!prefix || !rest) continue;
+    let core = prefix.replace(/[\s_\-—–:：]+$/, "").trim();
+    const wrapped = /^([【\[（(《「『])(.*)([】\]）)》」』])$/.exec(core);
+    if (wrapped) core = wrapped[2].trim();
+    if (nameSimilarity(core, folderName) < 0.65) continue;
+    const title = normalizeSpecialTitleText(rest);
+    if (!title) continue;
+    return {
+      kind: "special",
+      number: null,
+      prefaceKind: "",
+      titleText: "",
+      specialTitle: title,
+      removedPrefix: prefix,
+    };
+  }
+  return null;
+}
+
+function specialIdentityFromText(text: any) {
+  let t = String(text ?? "").trim();
+  if (!t) return null;
+  const inner = unwrapWholeParen(t);
+  if (inner !== null && specialLabelAtStart(inner)) t = inner;
+  const lm = specialLabelAtStart(t);
+  if (!lm) return null;
+  let after = lm.after;
+  let numText = "";
+  let nm: any;
+  if ((nm = new RegExp("^[（(]\\s*(" + SPECIAL_NUM_SRC + ")\\s*[)）]").exec(after))) {
+    numText = nm[1];
+    after = after.slice(nm[0].length);
+  } else if ((nm = new RegExp("^(" + SPECIAL_NUM_SRC + ")").exec(after))) {
+    numText = nm[1];
+    after = after.slice(nm[0].length);
+  }
+  let key = lm.label;
+  if (key === "番外之") key = "番外之";
+  return { key, number: numText ? readNumberToken(numText) : null };
+}
+
+function sameSpecialIdentity(finalTitle: any, rawLine: any) {
+  const a = specialIdentityFromText(finalTitle);
+  const b = specialIdentityFromText(rawLine);
+  if (!a || !b) return false;
+  if (a.key !== b.key) return false;
+  return a.number === b.number;
+}
+
 function isDownloaderHeader(paragraph: any) {
   const t = String(paragraph ?? "").trim();
   if (/^\*\*[^*]+\*\*$/.test(t)) return true;
@@ -463,7 +606,10 @@ function prefaceExtra(marker: any) {
 function formatTitle(marker: any, titleText: any, version: any) {
   let base = "";
   let extra = "";
-  if (marker.kind === "preface" || (marker.kind === "cn" && marker.number === 0)) {
+  if (marker.kind === "special") {
+    base = String(marker.specialTitle ?? "").trim();
+    extra = "";
+  } else if (marker.kind === "preface" || (marker.kind === "cn" && marker.number === 0)) {
     const cat = prefaceCategory(marker);
     base = `第0章 ${cat || "序章"}`;
     if (marker.kind === "preface") extra = String(titleText ?? "").trim();
@@ -633,8 +779,10 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
   const markerPages = rawPages.filter((p: any) => p.kind !== "untitled");
   const sourceStem = stripMdExt(basename(sourcePath));
   const folderName = basename(dirname(sourcePath));
-  let nameInfo = parseHeadingTitleText(sourceStem);
-  const folderOrdinal = !nameInfo ? parseFolderOrdinalTitle(sourceStem, folderName) : null;
+  let nameInfo: any = parseHeadingTitleText(sourceStem);
+  const folderSpecial = !nameInfo ? parseFolderSpecialTitle(sourceStem, folderName) : null;
+  const folderOrdinal = !nameInfo && !folderSpecial ? parseFolderOrdinalTitle(sourceStem, folderName) : null;
+  if (!nameInfo && folderSpecial) nameInfo = folderSpecial;
   if (!nameInfo && folderOrdinal) {
     nameInfo = {
       kind: "cn",
@@ -737,6 +885,9 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
         // 文件首行仅是旧序号（如「（2）」）时，把它当作旧标题行替换，不在正文里重复保留。
         const oldOrd = /^[（(]\s*(\d+)\s*[)）]\s*$/.exec(rawFirst);
         if (oldOrd && Number.parseInt(oldOrd[1], 10) === folderOrdinal.number) h1Index = firstContentIndex;
+      } else if (folderSpecial && sameSpecialIdentity(folderSpecial.specialTitle, rawFirst)) {
+        // 首行是旧特殊篇目标题（如「番外（2）沈妙的应酬」「番外三——被删除的记录」）时替换为规范 H1。
+        h1Index = firstContentIndex;
       }
     }
   }
@@ -879,10 +1030,28 @@ function reserveTitle(dir: any, baseTitle: any, usedPaths: any, sourcePath: any,
   return { title: safeBase, path: titlePath(dir, safeBase) };
 }
 
+function allowedSpecialTitle(s: any) {
+  const str = String(s ?? "");
+  const m = new RegExp("^(" + SPECIAL_LABEL_SRC + ")").exec(str);
+  if (!m) return false;
+  const label = m[1];
+  let rest = str.slice(label.length);
+  if (/之$/.test(label)) return true;
+  if (rest === "") return true;
+  if (/^[（(]\d+[)）]$/.test(rest)) return true; // 同名冲突后缀（2）
+  if (new RegExp("^" + SPECIAL_NUM_SRC + "$").test(rest)) return true;
+  if (/^[+＋]/.test(rest)) return true;
+  if (new RegExp("^(?:" + SPECIAL_NUM_SRC + ")?[（(]").test(rest)) return true;
+  if (new RegExp("^(?:" + SPECIAL_NUM_SRC + ")?[\\s]\\S").test(rest)) return true;
+  return false;
+}
+
 function allowedFileName(stem: any) {
   const s = String(stem ?? "");
   if (/[\\/:*?"<>|]/.test(s)) return false;
-  return /^(?:第\d+章|第0章 (?:序章|前言)|Chapter \d+)(?:（\d+）)*(?: .+)?$/.test(s);
+  return (
+    /^(?:第\d+章|第0章 (?:序章|前言)|Chapter \d+)(?:（\d+）)*(?: .+)?$/.test(s) || allowedSpecialTitle(s)
+  );
 }
 
 function validatePlanInternal(plan: any) {

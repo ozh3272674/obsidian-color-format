@@ -504,6 +504,81 @@ function isDownloaderHeader(paragraph: any) {
   return false;
 }
 
+var PURE_DECOR_LINE_RE = /^[\s\u3000\-—–―─━_=*＊~～·•\\\/|]+$/;
+var DIVIDER_WORD_STRIP_RE = /[\s\u3000\-—–―─━_=*＊~～·•\\\/|:：.。!！?？,，;；<>《》「」『』【】\[\]（）()]/g;
+var BODY_DIVIDER_WORD_RE = /^(?:以下正文|进入正文|开始正文|正文分界线?|正文分割线?|正文开始|正文结束|正文)$/;
+var AUTHOR_NOTE_HINT_RE = /作者的话|作者有话|作者\s*[:：]|作者PS|PS\s*[:：]|请假条|请假|上架感言|完本感言|新书|通知|公告|求票|求收藏|求推荐|求月票|求订阅|打赏|月票|推荐票|订阅|加更|爆肝|断更|停更|恢复更新|更新说明|码字|存稿|更新|下一章|下一?章|这一章|这章|本章|上一章|评论区|投票|感谢|谢谢|抱歉|不好意思|兄弟|老哥|读者|大家|各位/g;
+
+function dividerCoreText(line: any) {
+  return String(line ?? "").replace(DIVIDER_WORD_STRIP_RE, "");
+}
+
+function isExplicitBodyDividerLine(line: any) {
+  const raw = String(line ?? "").trim();
+  if (!raw) return false;
+  const core = dividerCoreText(raw);
+  return core !== "" && BODY_DIVIDER_WORD_RE.test(core);
+}
+
+function isBodyDividerLine(line: any) {
+  const raw = String(line ?? "").trim();
+  if (!raw) return false;
+  if (isExplicitBodyDividerLine(raw)) return true;
+  if (PURE_DECOR_LINE_RE.test(raw)) return raw.replace(/\s+/g, "").length >= 3;
+  return false;
+}
+
+function looksLikeAuthorNotePrefix(lines: any) {
+  const text = lines.map((l: any) => String(l ?? "")).join("\n").trim();
+  if (!text) return false;
+  const eff = text.replace(/[\s\u3000]/g, "");
+  if (eff.length < 8 || eff.length > 1600) return false;
+  const matches = text.match(AUTHOR_NOTE_HINT_RE) || [];
+  const unique = new Set(matches).size;
+  const strong = /作者的话|作者有话|作者\s*[:：]|请假条|上架感言|更新说明|这一章|这章|下一章|求票|求月票|求订阅|求推荐|加更|爆肝|评论区|恢复更新/.test(text);
+  if (!strong) return false;
+  if (unique < 2 && !/作者的话|作者有话|作者\s*[:：]|请假条|上架感言|更新说明/.test(text)) return false;
+  const dialogueChars = (text.match(/[「」『』“”"]/g) || []).length;
+  if (dialogueChars >= 8) return false;
+  return true;
+}
+
+/**
+ * 识别「首个章节标题前 = 作者的话 + 正文分界线」的前言结构（参照 zh-chapter-splitter / DeShelf / DSH 的前言与作者注处理思路）。
+ * - 最后一条非空前言行必须是正文分界线：显式「正文/正文开始/正文分界线/正文分割线」等（可夹杂横线或星号），
+ *   或普通装饰分割线 + 前言具备明显作者话/更新说明特征；
+ * - 该前言不生成第0章，而是并入第一章正文开头（分界线作为残留清理）。
+ */
+function detectAuthorNotePrefix(lines: any) {
+  if (!Array.isArray(lines) || lines.length < 2) return null;
+  let markerLineIndex = -1;
+  let marker: any = null;
+  for (let i = 0; i < lines.length; i += 1) {
+    const m = parseLineMarker(lines[i]);
+    if (m) {
+      markerLineIndex = i;
+      marker = m;
+      break;
+    }
+  }
+  if (markerLineIndex <= 0 || !marker) return null;
+  const preIdx: number[] = [];
+  for (let i = 0; i < markerLineIndex; i += 1) {
+    if (String(lines[i] ?? "").trim() !== "") preIdx.push(i);
+  }
+  if (preIdx.length < 2) return null;
+  const dividerIdx = preIdx[preIdx.length - 1];
+  const dividerLine = lines[dividerIdx];
+  if (!isBodyDividerLine(dividerLine)) return null;
+  const contentLines = preIdx.filter((i) => i !== dividerIdx).map((i) => lines[i]);
+  if (contentLines.length === 0) return null;
+  const eff = contentLines.join("").replace(/[\s\u3000]/g, "");
+  if (eff.length < 2) return null;
+  const explicit = isExplicitBodyDividerLine(dividerLine);
+  if (!explicit && !looksLikeAuthorNotePrefix(contentLines)) return null;
+  return { markerLineIndex, marker };
+}
+
 function residueKind(paragraph: any) {
   const t = String(paragraph ?? "").trim();
   if (!t) return "";
@@ -511,7 +586,7 @@ function residueKind(paragraph: any) {
   if (/^(?:white|horizontal)$/i.test(t)) return "styleWords";
   if (/^Include\s+(?:front\/back|front|back)\s+template$/i.test(t)) return "templateInstructions";
   if (/^\d{4}年\d{1,2}月\d{1,2}日(?:凌晨|早上|上午|中午|下午|晚上)?\d{1,2}[点时時]\d{1,2}分?$/.test(t)) return "timestamps";
-  if (/^[—–\-_=*~]{3,}$/.test(t.replace(/\s+/g, ""))) return "separators";
+  if (isBodyDividerLine(t)) return "separators";
   return "";
 }
 
@@ -688,15 +763,20 @@ function splitRawPages(lines: any, cleanup: any) {
   return pages;
 }
 
-function resolvePages(rawPages: any, sourcePath: any, cleanup: any, baseKey: any, suggestions: any, noHardJoin: any = false) {
+function resolvePages(rawPages: any, sourcePath: any, cleanup: any, baseKey: any, suggestions: any, noHardJoin: any = false, authorNoteOpening: any = false) {
   // baseKey 用于区分任务 id；suggestions 是 taskId -> title
   const resolved: any[] = [];
   const sourceNameInfo = parseHeadingTitleText(stripMdExt(basename(sourcePath)));
+  let pendingFrontParas: string[] = [];
   for (let rawIndex = 0; rawIndex < rawPages.length; rawIndex += 1) {
     const raw = rawPages[rawIndex];
     if (raw.kind === "untitled") {
       const paragraphs = buildParagraphs(raw.bodyLines, cleanup, true, noHardJoin);
       if (paragraphs.length === 0) continue;
+      if (authorNoteOpening) {
+        pendingFrontParas = paragraphs.slice();
+        continue;
+      }
       resolved.push({
         rawIndex,
         kind: "untitled",
@@ -724,6 +804,10 @@ function resolvePages(rawPages: any, sourcePath: any, cleanup: any, baseKey: any
           if (p0.bodyText) paragraphs.unshift(p0.bodyText);
         }
       }
+    }
+    if (pendingFrontParas.length > 0) {
+      paragraphs.unshift(...pendingFrontParas);
+      pendingFrontParas = [];
     }
     let titleSource = titleText ? (paragraphs.length >= 0 ? "source" : "source") : "";
     if (!titleText && raw.kind !== "cn" || (raw.kind === "cn" && raw.number === 0)) {
@@ -775,8 +859,24 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
   const nonBlankLines = lines.filter((l: any) => l.trim() !== "");
   const trailingTwoCount = nonBlankLines.filter((l: any) => / {2,}$/.test(l)).length;
   const uniformTrailingSpaces = nonBlankLines.length >= 3 && trailingTwoCount / nonBlankLines.length >= 0.8;
+  let detectLines = lines;
+  let detectOffset = 0;
+  if (lines.length > 0 && lines[0].trim() === "---") {
+    for (let i = 1; i < lines.length; i += 1) {
+      if (lines[i].trim() === "---" || lines[i].trim() === "...") {
+        detectLines = lines.slice(i + 1);
+        detectOffset = i + 1;
+        break;
+      }
+    }
+  }
+  const detectedNote = detectAuthorNotePrefix(detectLines);
+  const authorNotePrefix = detectedNote
+    ? { markerLineIndex: detectedNote.markerLineIndex + detectOffset, marker: detectedNote.marker }
+    : null;
   const rawPages = splitRawPages(lines, cleanup);
   const markerPages = rawPages.filter((p: any) => p.kind !== "untitled");
+  const hasAuthorNoteOpening = Boolean(authorNotePrefix && markerPages.length >= 1);
   const sourceStem = stripMdExt(basename(sourcePath));
   const folderName = basename(dirname(sourcePath));
   let nameInfo: any = parseHeadingTitleText(sourceStem);
@@ -797,9 +897,9 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
     const tmpClean = createEmptyCleanup();
     hasRealOpening = buildParagraphs(firstRaw.bodyLines, tmpClean, true).length > 0;
   }
-  const needRename = !(markerPages.length >= 2 || (markerPages.length >= 1 && hasRealOpening));
+  const needRename = !(markerPages.length >= 2 || (markerPages.length >= 1 && hasRealOpening && !hasAuthorNoteOpening));
   if (!needRename) {
-    const pages = resolvePages(rawPages, sourcePath, cleanup, `${sourcePath}:split`, suggestions, uniformTrailingSpaces);
+    const pages = resolvePages(rawPages, sourcePath, cleanup, `${sourcePath}:split`, suggestions, uniformTrailingSpaces, hasAuthorNoteOpening);
     // 来源元数据 + 异常
     const anomalies: string[] = [];
     const cleanupCounts = { ...cleanup };
@@ -891,6 +991,12 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
       }
     }
   }
+  let authorNoteTitleIndex = -1;
+  if (h1Index < 0 && authorNotePrefix && markerPages.length === 1) {
+    // 标题前为作者的话 + 正文分界线：单章文档按标题行重构为 H1 + 作者话 + 正文，不拆第0章。
+    authorNoteTitleIndex = authorNotePrefix.markerLineIndex;
+    if (!h1Info) h1Info = authorNotePrefix.marker;
+  }
   if (hasRangeBatchTitle(sourceStem) && !nameInfo) {
     return {
       mode: "skip",
@@ -957,6 +1063,8 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
     };
   }
   const baseTitle = formatTitle(marker, titleText, "");
+  const dividerCleanupCount = lines.slice(frontmatterEnd + 1).filter((l: any) => isBodyDividerLine(l)).length;
+  if (dividerCleanupCount > 0) cleanup.separators = (cleanup.separators || 0) + dividerCleanupCount;
   const linesCopy = lines.slice();
   const trailingNewline = normalized.endsWith("\n");
   return {
@@ -969,6 +1077,7 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
     titleText,
     marker,
     h1Index,
+    authorNoteTitleIndex,
     frontmatterEnd,
     lines: linesCopy,
     trailingNewline,
@@ -982,19 +1091,37 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
 
 function buildRenameContent(analysis: any, finalTitle: any) {
   const lines = analysis.lines.slice();
-  if (analysis.h1Index >= 0) {
-    lines[analysis.h1Index] = `# ${finalTitle}`;
-    const next = lines[analysis.h1Index + 1];
-    if (next !== undefined && next.trim() !== "") lines.splice(analysis.h1Index + 1, 0, "");
-  } else {
-    const insertAt = analysis.frontmatterEnd >= 0 ? analysis.frontmatterEnd + 1 : 0;
+  const fmEnd = analysis.frontmatterEnd ?? -1;
+  const authorNoteTitleIndex = analysis.authorNoteTitleIndex ?? -1;
+  const filterDividers = (arr: any[]) => arr.filter((l: any) => !isBodyDividerLine(l));
+  if (authorNoteTitleIndex >= 0) {
+    const insertAt = fmEnd >= 0 ? fmEnd + 1 : 0;
     const prefix = lines.slice(0, insertAt);
-    let rest = lines.slice(insertAt);
-    while (rest.length > 0 && rest[0].trim() === "") rest.shift();
-    const newLines = [...prefix, `# ${finalTitle}`, "", ...rest];
-    return newLines.join("\n");
+    const before = filterDividers(lines.slice(insertAt, authorNoteTitleIndex));
+    const after = filterDividers(lines.slice(authorNoteTitleIndex + 1));
+    while (before.length > 0 && before[0].trim() === "") before.shift();
+    while (before.length > 0 && before[before.length - 1].trim() === "") before.pop();
+    while (after.length > 0 && after[0].trim() === "") after.shift();
+    const out: any[] = [...prefix, `# ${finalTitle}`, ""];
+    if (before.length > 0) out.push(...before, "");
+    out.push(...after);
+    return out.join("\n");
   }
-  return lines.join("\n");
+  let outLines = lines.slice();
+  if (analysis.h1Index >= 0) {
+    outLines[analysis.h1Index] = `# ${finalTitle}`;
+    const next = outLines[analysis.h1Index + 1];
+    if (next !== undefined && next.trim() !== "") outLines.splice(analysis.h1Index + 1, 0, "");
+  } else {
+    const insertAt = fmEnd >= 0 ? fmEnd + 1 : 0;
+    const prefix = outLines.slice(0, insertAt);
+    let rest = outLines.slice(insertAt);
+    while (rest.length > 0 && rest[0].trim() === "") rest.shift();
+    outLines = [...prefix, `# ${finalTitle}`, "", ...rest];
+  }
+  const fmPrefix = fmEnd >= 0 ? outLines.slice(0, fmEnd + 1) : [];
+  const bodyPart = fmEnd >= 0 ? outLines.slice(fmEnd + 1) : outLines;
+  return [...fmPrefix, ...filterDividers(bodyPart)].join("\n");
 }
 
 function buildSplitContent(finalTitle: any, paragraphs: any) {

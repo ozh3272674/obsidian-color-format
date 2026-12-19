@@ -6,7 +6,7 @@ Obsidian 插件 **AI 一键美化（`color-format`）** 的重建仓库。阶段
 - 归档快照（只读）：`D:\项目\成品\color-format-0.2.0\`
 - 本仓库：`D:\项目\草稿\color-format-rebuild\`
 
-> 当前构建：`main.js` **422,789 B**，sha256 `3b58fd1dedb7f6ce31dbc460693a624da060b4a217c660c34b32f14c1baf1e20`。已不再与原部署产物 325,022 B / `7b6eeeff9f53f147` 逐字节一致；阶段一逐字节还原仅作为历史记录保留在 `重建说明.md`。
+> 当前构建：`main.js` **428,468 B**，sha256 `bb9aa878fe81cd76ea4e401b9356e987ad197f57d31c29b3def498843690121d`。已不再与原部署产物 325,022 B / `7b6eeeff9f53f147` 逐字节一致；阶段一逐字节还原仅作为历史记录保留在 `重建说明.md`。
 
 > 2026-12-19 新增「文档整理小助手」：左侧文件栏右键 .md 文件或文件夹显示「一键整理」，按《文档处理要求》拆分多章合集 / 规范化单章文件名，含预览确认、备份+回收站、校验失败整体回滚与手动勾选的 AI 标题辅助。
 
@@ -15,11 +15,11 @@ Obsidian 插件 **AI 一键美化（`color-format`）** 的重建仓库。阶段
 
 | 项 | 状态 |
 |---|---|
-| 可构建 | ✅ `npm run build` → 先 `tsc --noEmit`（strict 零错误）再 esbuild 打包 → `main.js` **422,789 B**（sha256 `3b58fd1dedb7f6ce`） |
-| 可装载 | ✅ 冒烟 + 行为 + 回归测试通过（**173 项**）：`onload` 完成、命令 15 条，核心结构/校验/清理/设置/配色/标题/管线/写回/主题覆盖均有回归覆盖 |
+| 可构建 | ✅ `npm run build` → 先 `tsc --noEmit`（strict 零错误）再 esbuild 打包 → `main.js` **428,468 B**（sha256 `bb9aa878fe81cd76`） |
+| 可装载 | ✅ 冒烟 + 行为 + 回归测试通过（**175 项**）：`onload` 完成、命令 15 条，核心结构/校验/清理/设置/配色/标题/管线/写回/主题覆盖均有回归覆盖 |
 | 模块结构 | ✅ **54 个真实 ES 模块**，位于 `src/` 下按原 `src/<path>` 路径组织，见 [模块地图](docs/模块地图.md)；阶段一 53 个分块中 4 个重复模块已合并 |
 | TypeScript 类型 | ✅ `tsconfig.json` 开启 `strict`、`moduleResolution: "Bundler"`、`isolatedModules`；使用 `obsidian` 与 `@codemirror/*` 实际类型；动态边界使用显式 `any` |
-| 原 `tests/` | ❌ 不可恢复（原 30 文件 / 569 项）；当前 173 项为重建回归测试 |
+| 原 `tests/` | ❌ 不可恢复（原 30 文件 / 569 项）；当前 175 项为重建回归测试 |
 | git 历史 | ❌ 不可恢复（原 26 次提交、标签 `0.1.0`、`release-2026-12-04`） |
 
 ## 目录
@@ -53,7 +53,7 @@ color-format-rebuild/
 npm install       # 首次安装 devDependencies：esbuild / typescript / obsidian 类型
 npm run typecheck # tsc --noEmit -p tsconfig.json（strict，零错误）
 npm run build     # 类型检查 + esbuild 打包 main.js + 生成测试导出包
-npm test          # pretest 自动构建；然后跑冒烟 + 行为 + 回归（173 项）
+npm test          # pretest 自动构建；然后跑冒烟 + 行为 + 回归（175 项）
 npm run docmap    # 重新生成 docs/模块地图.md
 ```
 
@@ -85,6 +85,6 @@ Winc 的 TypeScript/JavaScript 语言服务器来自共用工具包 `D:\项目\�
 1. 按 `src/<path>` 合并重复块：`main.ts`、`settings/tab.ts`、`ui/reviewModal.ts`、`palette/previewView.ts` 各由两段合并为单文件；删除 `src/prelude.ts` 的 CJS 脚手架与重复 `require("obsidian")`。
 2. 按依赖图改为真正的 ES 模块，补全 `import` / `export`，`main.ts` 改为 `export default ColorFormatPlugin`。
 3. 补 `tsconfig.json` + esbuild 构建，`tsc --noEmit` 在 `strict: true` 下零错误；测试通过 `.build/test-exports.cjs` 导出包执行真实模块代码。
-4. 继续扩充测试覆盖：当前 173 项（冒烟 2 + 行为 22 + 回归 149：core 26 + cleanup-config 29 + coverage 10 + organizer 21 + palette 42 + pipeline 21）；补齐 V20j、M11 真只读模拟、V20i 失败后徽标/lastSourceText 不变、慢速 `vault.read` 竞态等缺口。
+4. 继续扩充测试覆盖：当前 175 项（冒烟 2 + 行为 22 + 回归 151：core 26 + cleanup-config 29 + coverage 10 + organizer 23 + palette 42 + pipeline 21）；补齐 V20j、M11 真只读模拟、V20i 失败后徽标/lastSourceText 不变、慢速 `vault.read` 竞态等缺口。
 
 阶段一的重建过程、原始基线校验与历史细节见 [重建说明](重建说明.md)。

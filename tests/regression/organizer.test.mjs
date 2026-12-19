@@ -469,6 +469,128 @@ test("organizer: 扩展特殊篇目标题（括号整题/外传/后记/尾声）
   assert.equal(planB.skipped.some((s) => s.path.endsWith("【其他作品】番外二 无关.md")), true);
 });
 
+test("organizer: 标题前作者的话与正文分界线不识别为第0章（单章改名并保留作者话）", () => {
+  const src = [
+    "这一章发完，接下来一两章我会整理之前的剧情，下一章更新前会说明投票。",
+    "",
+    "说回本章内容，主要是第一次尝试写综艺游戏，希望大家多提建议，谢谢支持！",
+    "",
+    "***********正*********文*********分*********界*********线*********",
+    "",
+    "　　　　　　　　　　　　第四章 跑男特辑之塞班岛",
+    "",
+    "　　正文第一段。",
+    "",
+    "　　正文第二段。",
+  ].join("\n");
+  const plan = planSingle("第4章 跑男特辑之塞班岛.md", src);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  assert.equal(plan.operations.length, 1);
+  const op = plan.operations[0];
+  assert.equal(op.kind, "rename");
+  assert.equal(op.targetPath, "第4章 跑男特辑之塞班岛.md");
+  assert.match(op.content, /^# 第4章 跑男特辑之塞班岛\n\n这一章发完/);
+  assert.ok(op.content.includes("说回本章内容"));
+  assert.ok(op.content.includes("正文第一段。"));
+  assert.ok(op.content.includes("正文第二段。"));
+  assert.equal(op.content.includes("正文分界线"), false);
+  assert.equal(op.content.includes("***********正"), false);
+  assert.equal(op.content.includes("第四章 跑男特辑之塞班岛"), false);
+  assert.equal(plan.operations.some((o) => o.kind === "split" || (o.outputs || []).some((x) => x.title.includes("第0章"))), false);
+  assert.ok(op.cleanup.separators >= 1);
+});
+
+test("organizer: 作者的话分隔线变体与多章合并（正文开始/正文/横线/不误合并叙事开头）", () => {
+  const variants = [
+    {
+      name: "第5章 杀青宴.md",
+      title: "第五章 杀青宴",
+      divider: "—————————————————正文开始——————————————————",
+      note: "最近一直在写别的东西，所以更新慢了些。下一章会恢复更新，谢谢大家支持！",
+    },
+    {
+      name: "第6章 长夜.md",
+      title: "第六章 长夜",
+      divider: "——————————————————正文———————————————————",
+      note: "这一章其实可以更早写完，但最近忙；下一章会补上，希望大家多多评论、支持，谢谢！",
+    },
+    {
+      name: "第1章 开始.md",
+      title: "第一章 开始",
+      divider: "**********",
+      note: "这一章更新晚了，抱歉，下一章一定加更，谢谢大家支持！",
+    },
+  ];
+  for (const v of variants) {
+    const src = [v.note, "", v.divider, "", `　　${v.title}`, "", "　　正文内容。", ""].join("\n");
+    const plan = planSingle(v.name, src);
+    assert.equal(plan.validation.ok, true, `${v.name}: ${plan.validation.errors.join("; ")}`);
+    assert.equal(plan.operations.length, 1, v.name);
+    assert.equal(plan.operations[0].kind, "rename", v.name);
+    const content = plan.operations[0].content;
+    assert.match(content, new RegExp(`^# ${v.name.replace(/\.md$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\n\\n`), v.name);
+    assert.ok(content.includes(v.note), v.name);
+    assert.ok(content.includes("正文内容。"), v.name);
+    assert.equal(content.includes(v.divider), false, v.name);
+  }
+
+  // H1 已在首行、作者话与正文分界线在章内时同样清理分界线
+  const h1First = planSingle("第4章 标题.md", [
+    "# 第4章 标题",
+    "",
+    "作者的话：这一章更新晚了，谢谢大家。",
+    "",
+    "————正文分界线————",
+    "",
+    "正文段落。",
+    "",
+  ].join("\n"));
+  assert.equal(h1First.validation.ok, true, h1First.validation.errors.join("; "));
+  assert.equal(h1First.operations[0].content.includes("正文分界线"), false);
+  assert.ok(h1First.operations[0].content.includes("作者的话"));
+
+  // 叙事开头 + 普通装饰分割线：仍保留第0章，不误当成作者话
+  const narrative = planSingle("合集.md", [
+    "那是一个风雨交加的夜晚，少年站在山崖边。",
+    "",
+    "**********",
+    "",
+    "第一章 开始",
+    "",
+    "正文甲。",
+    "",
+    "第二章 继续",
+    "",
+    "正文乙。",
+    "",
+  ].join("\n"));
+  assert.equal(narrative.validation.ok, true, narrative.validation.errors.join("; "));
+  const titles = narrative.operations[0].outputs.map((o) => o.title);
+  assert.deepEqual(titles, ["第0章 序章", "第1章 开始", "第2章 继续"]);
+
+  // 多章合集：正文分界线前的作者话并入第一章，不产生第0章
+  const multi = planSingle("合集二.md", [
+    "更新说明：这一章写得慢，下一章会加更，谢谢大家支持！",
+    "",
+    "——————正文分界线——————",
+    "",
+    "第一章 开始",
+    "",
+    "正文甲。",
+    "",
+    "第二章 继续",
+    "",
+    "正文乙。",
+    "",
+  ].join("\n"));
+  assert.equal(multi.validation.ok, true, multi.validation.errors.join("; "));
+  assert.equal(multi.operations[0].kind, "split");
+  assert.deepEqual(multi.operations[0].outputs.map((o) => o.title), ["第1章 开始", "第2章 继续"]);
+  assert.ok(multi.operations[0].outputs[0].content.includes("更新说明"));
+  assert.ok(multi.operations[0].outputs[0].content.includes("正文甲。"));
+  assert.equal(multi.operations[0].outputs[0].content.includes("正文分界线"), false);
+});
+
 test("organizer: 设置默认值、旧配置兼容与设置页新 tab", () => {
   assert.equal(cf.DEFAULT_SETTINGS.docOrganizer.previewBeforeApply, true);
   assert.equal(cf.DEFAULT_SETTINGS.docOrganizer.recursive, true);

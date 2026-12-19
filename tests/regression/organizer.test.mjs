@@ -268,6 +268,42 @@ test("organizer: 校验能拦住正文被篡改、伪造段落、重复段落与
   assert.equal(v3.ok, false);
 });
 
+test("organizer: 纯标点/省略号分隔段重复不触发重复段落校验（确认执行可点击）", () => {
+  const src = [
+    "# 第1章 开始",
+    "",
+    "正文甲。",
+    "",
+    "……………………………………………………",
+    "",
+    "“……”",
+    "",
+    "正文乙。",
+    "",
+    "……………………………………………………",
+    "",
+    "# 第2章 继续",
+    "",
+    "正文丙。",
+    "",
+    "# 第3章 再现",
+    "",
+    "……………………………………………………",
+    "",
+    "正文丁。",
+    "",
+  ].join("\n");
+  const plan = planSingle("合集.md", src);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  assert.equal(plan.operations.length, 1);
+  // 真正重复的正文段落仍然拦截
+  const bad = structuredClone(plan);
+  bad.operations[0].outputs[1].content = "# 第2章 继续\n\n正文丙。\n\n正文丙。\n";
+  const v = cf.validateOrganizerPlan(bad);
+  assert.equal(v.ok, false);
+  assert.ok(v.errors.some((e) => e.includes("重复段落")));
+});
+
 test("organizer: AI 辅助任务仅标记缺失标题，手动应用建议后仍通过校验", () => {
   const src = "# 第1章\n\n这是正文，没有本地可确认标题。\n\n# 第2章 已有标题\n\n第二章正文。\n";
   const plan = planSingle("缺标题.md", src);

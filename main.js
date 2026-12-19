@@ -1328,8 +1328,9 @@ function validatePlanInternal(plan) {
         const seenParas = /* @__PURE__ */ new Set();
         for (const p of paras) {
           if (p === stem) errors.push(`\u6807\u9898\u91CD\u590D\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u6B63\u6587\u51FA\u73B0\u4E0E\u6807\u9898\u76F8\u540C\u7684\u6BB5\u843D`);
-          if (seenParas.has(p)) errors.push(`\u91CD\u590D\u6BB5\u843D\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u51FA\u73B0\u91CD\u590D\u6BB5\u843D\u300C${p.slice(0, 20)}\u300D`);
-          seenParas.add(p);
+          const hasProse = /[A-Za-z0-9０-９\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF]/.test(p);
+          if (hasProse && seenParas.has(p)) errors.push(`\u91CD\u590D\u6BB5\u843D\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u51FA\u73B0\u91CD\u590D\u6BB5\u843D\u300C${p.slice(0, 20)}\u300D`);
+          if (hasProse) seenParas.add(p);
           const pStrip = p.replace(/\s+/g, "");
           if (op.sourceComparableText && pStrip && !String(op.sourceComparableText).includes(pStrip)) {
             errors.push(`\u6BB5\u843D\u7EA7\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u7684\u6BB5\u843D\u300C${p.slice(0, 24)}\u300D\u65E0\u6CD5\u5728\u539F\u6587\u4E2D\u9010\u5B57\u627E\u5230`);

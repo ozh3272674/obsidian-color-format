@@ -1204,8 +1204,10 @@ function validatePlanInternal(plan: any) {
         const seenParas = new Set();
         for (const p of paras) {
           if (p === stem) errors.push(`标题重复校验失败：${out.path} 正文出现与标题相同的段落`);
-          if (seenParas.has(p)) errors.push(`重复段落校验失败：${out.path} 出现重复段落「${p.slice(0, 20)}」`);
-          seenParas.add(p);
+          // 纯标点/省略号（如「……………………………………………………」）常作为场景停顿重复出现，不是伪造重复正文。
+          const hasProse = /[A-Za-z0-9０-９\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF]/.test(p);
+          if (hasProse && seenParas.has(p)) errors.push(`重复段落校验失败：${out.path} 出现重复段落「${p.slice(0, 20)}」`);
+          if (hasProse) seenParas.add(p);
           const pStrip = p.replace(/\s+/g, "");
           if (op.sourceComparableText && pStrip && !String(op.sourceComparableText).includes(pStrip)) {
             errors.push(`段落级校验失败：${out.path} 的段落「${p.slice(0, 24)}」无法在原文中逐字找到`);

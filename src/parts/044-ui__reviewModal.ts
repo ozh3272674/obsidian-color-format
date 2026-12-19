@@ -60,7 +60,7 @@ var ReviewModal = class extends import_obsidian5.Modal {
     if (partial) {
       contentEl.createEl("p", {
         cls: "cf-review__note",
-        text: "\u672C\u6B21\u4E3A\u4E2D\u6B62\u540E\u7684\u90E8\u5206\u7ED3\u679C\uFF1A\u53EA\u5305\u542B\u5DF2\u5B8C\u6210\u7684\u5757\uFF0C\u5176\u4F59\u6BB5\u843D\u4FDD\u6301\u539F\u6837\u3002"
+        text: "本次为中止后的部分结果：只包含已完成的块，其余段落保持原样。未点击「应用已完成部分」前不会写入任何修改；关闭窗口或点「取消」会丢弃本次结果。"
       });
     }
     if (note) contentEl.createEl("p", { cls: "cf-review__note", text: note });

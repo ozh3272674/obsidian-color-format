@@ -185,6 +185,20 @@ test("heading: annotateHeadingLines 无跳过时 skipped 为 0", () => {
   assert.equal(out.skipped, 0);
 });
 
+test("D-02: 序章/楔子/引言/前言/附录/后记/尾声/番外 作为一级候选", () => {
+  const words = ["序章", "楔子", "引言", "前言", "附录", "后记", "尾声", "番外"];
+  for (const w of words) {
+    const out = cf.annotateHeadingLines(`${w} 标题\n正文。\n`);
+    assert.equal(out.candidates, 1, w);
+    assert.equal(out.promoted, 1, w);
+    assert.equal(out.edits[0].text, `# ${w} 标题`, w);
+  }
+});
+
+test("D-02: 普通正文以章节词开头但无分隔时不误标", () => {
+  assert.equal(cf.annotateHeadingLines("前言不搭后语\n正文。\n").candidates, 0);
+});
+
 test("heading: headingLevelRange/shiftHeadingLevels/resetHeadingLevels", () => {
   const md = "## 一\n### 二\n#### 三\n";
   assert.deepEqual(cf.headingLevelRange(md), { min: 2, max: 4 });
@@ -195,6 +209,32 @@ test("heading: headingLevelRange/shiftHeadingLevels/resetHeadingLevels", () => {
   assert.equal(blocked.blocked, true);
   const reset = cf.resetHeadingLevels("## 一\n### 二\n### 三\n## 四\n");
   assert.equal(reset.markdown, "# 一\n## 二\n## 三\n# 四\n");
+});
+
+test("D-03: resetHeadingLevels 消除既有标题跳级并保持兄弟关系", () => {
+  const r = cf.resetHeadingLevels("## 一\n#### 二\n#### 三\n");
+  assert.equal(r.changed, true);
+  assert.equal(r.markdown, "# 一\n## 二\n## 三\n");
+  assert.equal(r.count, 3);
+});
+
+test("D-03: resetHeadingLevels 嵌套子标题保持相对层级", () => {
+  const r = cf.resetHeadingLevels("## 一\n#### 二\n##### 三\n### 四\n");
+  assert.equal(r.markdown, "# 一\n## 二\n### 三\n## 四\n");
+});
+
+test("D-03: resetHeadingLevels 在已从 h1 起始时仍消除跳级", () => {
+  const r = cf.resetHeadingLevels("# 一\n### 二\n### 三\n");
+  assert.equal(r.changed, true);
+  assert.equal(r.from, 1);
+  assert.equal(r.markdown, "# 一\n## 二\n## 三\n");
+});
+
+test("D-03: resetHeadingLevels 无跳级且已从 h1 起始时不变", () => {
+  const src = "# 一\n## 二\n## 三\n";
+  const r = cf.resetHeadingLevels(src);
+  assert.equal(r.changed, false);
+  assert.equal(r.markdown, src);
 });
 
 test("heading: applyPaletteToMarkdown 支持标题等级重置并保留行尾样式", () => {
@@ -227,4 +267,108 @@ test("scrollSync: 滚动比例映射与边界", () => {
   assert.equal(cf.mapScrollTop(50, { scrollHeight: 300, clientHeight: 100 }, { scrollHeight: 500, clientHeight: 100 }), 100);
   assert.equal(cf.mapScrollTop(0, { scrollHeight: 300, clientHeight: 100 }, { scrollHeight: 500, clientHeight: 100 }), 0);
   assert.equal(cf.mapScrollTop(200, { scrollHeight: 300, clientHeight: 100 }, { scrollHeight: 500, clientHeight: 100 }), 400);
+});
+
+test("D-01: pickHeadingLevel 默认开启，显式 false 关闭", () => {
+  assert.deepEqual(cf.pickHeadingLevel(undefined), { enabled: true });
+  assert.deepEqual(cf.pickHeadingLevel({}), { enabled: true });
+  assert.deepEqual(cf.pickHeadingLevel({ enabled: false }), { enabled: false });
+});
+
+test("D-01: refreshLevelUi 关闭时徽标为 —、三按钮全灰、开关关闭", () => {
+  const makeBtn = () => ({
+    disabled: false, title: "",
+    setAttribute(k, v) { this[k] = v; }
+  });
+  const badge = { text: "", attrs: {}, setText(t) { this.text = t; }, setAttribute(k, v) { this.attrs[k] = v; } };
+  const classes = new Set(["is-on"]);
+  const toggle = {
+    attrs: {},
+    classList: { add(c) { classes.add(c); }, remove(c) { classes.delete(c); } },
+    setAttribute(k, v) { this.attrs[k] = v; }
+  };
+  const ctx = {
+    lastSourceText: "## 一\n",
+    plugin: { paletteState: { headingLevel: { enabled: false } } },
+    levelBadge: badge, levelToggle: toggle,
+    levelBtnPromote: makeBtn(), levelBtnUp: makeBtn(), levelBtnDown: makeBtn()
+  };
+  cf.PreviewView.prototype.refreshLevelUi.call(ctx);
+  assert.equal(badge.text, "—");
+  assert.equal(classes.has("is-on"), false);
+  assert.equal(toggle.attrs["aria-checked"], "false");
+  for (const b of [ctx.levelBtnPromote, ctx.levelBtnUp, ctx.levelBtnDown]) {
+    assert.equal(b.disabled, true);
+    assert.equal(b.title, "标题等级已在配置里关闭");
+  }
+});
+
+test("D-01: refreshLevelUi 开启时徽标显示当前等级、开关开启", () => {
+  const makeBtn = () => ({ disabled: false, title: "", setAttribute(k, v) { this[k] = v; } });
+  const badge = { text: "", attrs: {}, setText(t) { this.text = t; }, setAttribute(k, v) { this.attrs[k] = v; } };
+  const classes = new Set();
+  const toggle = {
+    attrs: {},
+    classList: { add(c) { classes.add(c); }, remove(c) { classes.delete(c); } },
+    setAttribute(k, v) { this.attrs[k] = v; }
+  };
+  const ctx = {
+    lastSourceText: "# 一\n### 二\n",
+    plugin: { paletteState: { headingLevel: { enabled: true } } },
+    levelBadge: badge, levelToggle: toggle,
+    levelBtnPromote: makeBtn(), levelBtnUp: makeBtn(), levelBtnDown: makeBtn()
+  };
+  cf.PreviewView.prototype.refreshLevelUi.call(ctx);
+  assert.equal(badge.text, "h1");
+  assert.equal(classes.has("is-on"), true);
+  assert.equal(toggle.attrs["aria-checked"], "true");
+  assert.equal(ctx.levelBtnPromote.disabled, false);
+  assert.equal(ctx.levelBtnUp.disabled, true);
+  assert.equal(ctx.levelBtnDown.disabled, false);
+});
+
+test("D-07: writeMarkdown 编辑器路径保留多选/区间选区并映射偏移", async () => {
+  const oldText = "## 一\n正文\n";
+  const newText = "# 一\n正文\n";
+  const posToOffset = (text) => (pos) => {
+    const lines = text.split("\n");
+    let off = 0;
+    for (let i = 0; i < pos.line; i += 1) off += lines[i].length + 1;
+    return off + pos.ch;
+  };
+  const offsetToPos = (text) => (off) => {
+    const lines = text.split("\n");
+    let remain = off;
+    for (let i = 0; i < lines.length; i += 1) {
+      if (remain <= lines[i].length || i === lines.length - 1) return { line: i, ch: Math.min(remain, lines[i].length) };
+      remain -= lines[i].length + 1;
+    }
+    return { line: lines.length - 1, ch: lines[lines.length - 1].length };
+  };
+  let current = oldText;
+  let selections = [];
+  const editor = {
+    getValue: () => current,
+    lastLine: () => current.split("\n").length - 1,
+    getLine: (n) => current.split("\n")[n],
+    getCursor: () => ({ line: 0, ch: 0 }),
+    listSelections: () => [
+      { anchor: { line: 1, ch: 0 }, head: { line: 1, ch: 2 } },
+      { anchor: { line: 0, ch: 3 }, head: { line: 0, ch: 4 } }
+    ],
+    posToOffset: (pos) => posToOffset(oldText)(pos),
+    offsetToPos: (off) => offsetToPos(current)(off),
+    transaction: (tx) => { current = tx.changes[0].text; },
+    setSelections: (ranges) => { selections = ranges; },
+    setCursor: () => { throw new Error("不应退化到 setCursor"); }
+  };
+  const ctx = {
+    findEditorView: () => ({ editor }),
+    app: { vault: { process: async () => { throw new Error("不应走 vault.process"); } } }
+  };
+  await cf.PreviewView.prototype.writeMarkdown.call(ctx, { path: "x.md" }, newText);
+  assert.equal(current, newText);
+  assert.equal(selections.length, 2);
+  assert.deepEqual(selections[0], { anchor: { line: 1, ch: 0 }, head: { line: 1, ch: 2 } });
+  assert.deepEqual(selections[1], { anchor: { line: 0, ch: 2 }, head: { line: 0, ch: 3 } });
 });

@@ -422,25 +422,37 @@ function resetHeadingLevels(markdown) {
   const range2 = headingLevelRange(markdown);
   if (range2 === null) return { markdown, changed: false, blocked: false, count: 0, from: null };
   const delta = 1 - range2.min;
-  if (delta === 0) return { markdown, changed: false, blocked: false, count: 0, from: range2.min };
   if (range2.max + delta > 6) return { markdown, changed: false, blocked: true, count: 0, from: range2.min };
   const { lines, eol } = splitLines2(markdown);
   const protect = scanProtectedLines(lines);
   const out = lines.slice();
+  const stack = [];
   let count2 = 0;
   for (let i = 0; i < lines.length; i += 1) {
     if (protect[i]) continue;
     const m = HEADING_RE.exec(lines[i] ?? "");
     if (!m) continue;
-    const level = (m[1] ?? "#").length + delta;
-    if (level < 1 || level > 6) return { markdown, changed: false, blocked: true, count: 0, from: range2.min };
+    const origLevel = (m[1] ?? "#").length;
+    let level = origLevel + delta;
+    // D-03：按标题树消除既有标题之间的跳级——若当前标题比最近的父标题深
+    // 超过 1 级，就压到「父标题新级别 + 1」；同级兄弟共享同一个父标题，
+    // 所以会落到同一级别。只改 #，不改标题文字。
+    while (stack.length > 0 && stack[stack.length - 1].origLevel >= origLevel) stack.pop();
+    if (stack.length > 0) {
+      const parentLevel = stack[stack.length - 1].level;
+      if (level > parentLevel + 1) level = parentLevel + 1;
+    }
+    stack.push({ origLevel, level });
+    if (level === origLevel && delta === 0) continue;
+    count2 += 1;
     const text = headingTextOf(m);
     out[i] = text ? `${"#".repeat(level)} ${text}` : "#".repeat(level);
-    count2 += 1;
   }
+  if (count2 === 0) return { markdown, changed: false, blocked: false, count: 0, from: range2.min };
   return { markdown: out.join(eol), changed: true, blocked: false, count: count2, from: range2.min };
 }
 var RE_CHAPTER = new RegExp(`^\u7B2C[${CN_NUM}]{1,12}[\u5377\u7BC7\u90E8\u7AE0]`);
+var RE_CHAPTER_WORD = /^(?:序章|楔子|引言|前言|附录|后记|尾声|番外)(?:$|[\s：:、.．\-—])/;
 var RE_SECTION = new RegExp(`^\u7B2C[${CN_NUM}]{1,12}[\u8282\u56DE\u96C6]`);
 var RE_CN_ORDINAL = new RegExp(`^[${CN_HAN}]+\u3001`);
 var RE_CN_PAREN = new RegExp(`^[\uFF08(][${CN_HAN}]+[\uFF09)]`);
@@ -454,6 +466,7 @@ function hasChapterFamily(lines) {
 }
 var HEADING_RANK_RULES = [
   { rank: 1, re: RE_CHAPTER },
+  { rank: 1, re: RE_CHAPTER_WORD },
   { rank: 1, re: RE_CN_ORDINAL },
   { rank: 2, re: RE_SECTION },
   { rank: 2, re: RE_CN_PAREN },

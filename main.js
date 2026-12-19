@@ -2813,7 +2813,7 @@ function validatePreserved(orig, next, opts = {}) {
   const growRatio = a.length === 0 ? b.length === 0 ? 0 : 1 : (b.length - a.length) / a.length;
   const coreEqual = a === b;
   const base = { ok: false, coreEqual, similarity: coreEqual ? 1 : -1, growRatio };
-  if (growRatio > maxGrow) {
+  if (a.length >= 20 && growRatio > maxGrow) {
     return { ...base, ok: false, reason: `\u957F\u5EA6\u589E\u5E45 ${(growRatio * 100).toFixed(1)}% \u8D85\u8FC7\u4E0A\u9650 ${(maxGrow * 100).toFixed(0)}%` };
   }
   if (-growRatio > maxShrink) {
@@ -4626,25 +4626,37 @@ function resetHeadingLevels(markdown) {
   const range2 = headingLevelRange(markdown);
   if (range2 === null) return { markdown, changed: false, blocked: false, count: 0, from: null };
   const delta = 1 - range2.min;
-  if (delta === 0) return { markdown, changed: false, blocked: false, count: 0, from: range2.min };
   if (range2.max + delta > 6) return { markdown, changed: false, blocked: true, count: 0, from: range2.min };
   const { lines, eol } = splitLines2(markdown);
   const protect = scanProtectedLines(lines);
   const out = lines.slice();
+  const stack = [];
   let count2 = 0;
   for (let i = 0; i < lines.length; i += 1) {
     if (protect[i]) continue;
     const m = HEADING_RE.exec(lines[i] ?? "");
     if (!m) continue;
-    const level = (m[1] ?? "#").length + delta;
-    if (level < 1 || level > 6) return { markdown, changed: false, blocked: true, count: 0, from: range2.min };
+    const origLevel = (m[1] ?? "#").length;
+    let level = origLevel + delta;
+    // D-03：按标题树消除既有标题之间的跳级——若当前标题比最近的父标题深
+    // 超过 1 级，就压到「父标题新级别 + 1」；同级兄弟共享同一个父标题，
+    // 所以会落到同一级别。只改 #，不改标题文字。
+    while (stack.length > 0 && stack[stack.length - 1].origLevel >= origLevel) stack.pop();
+    if (stack.length > 0) {
+      const parentLevel = stack[stack.length - 1].level;
+      if (level > parentLevel + 1) level = parentLevel + 1;
+    }
+    stack.push({ origLevel, level });
+    if (level === origLevel && delta === 0) continue;
+    count2 += 1;
     const text = headingTextOf(m);
     out[i] = text ? `${"#".repeat(level)} ${text}` : "#".repeat(level);
-    count2 += 1;
   }
+  if (count2 === 0) return { markdown, changed: false, blocked: false, count: 0, from: range2.min };
   return { markdown: out.join(eol), changed: true, blocked: false, count: count2, from: range2.min };
 }
 var RE_CHAPTER = new RegExp(`^\u7B2C[${CN_NUM}]{1,12}[\u5377\u7BC7\u90E8\u7AE0]`);
+var RE_CHAPTER_WORD = /^(?:序章|楔子|引言|前言|附录|后记|尾声|番外)(?:$|[\s：:、.．\-—])/;
 var RE_SECTION = new RegExp(`^\u7B2C[${CN_NUM}]{1,12}[\u8282\u56DE\u96C6]`);
 var RE_CN_ORDINAL = new RegExp(`^[${CN_HAN}]+\u3001`);
 var RE_CN_PAREN = new RegExp(`^[\uFF08(][${CN_HAN}]+[\uFF09)]`);
@@ -4658,6 +4670,7 @@ function hasChapterFamily(lines) {
 }
 var HEADING_RANK_RULES = [
   { rank: 1, re: RE_CHAPTER },
+  { rank: 1, re: RE_CHAPTER_WORD },
   { rank: 1, re: RE_CN_ORDINAL },
   { rank: 2, re: RE_SECTION },
   { rank: 2, re: RE_CN_PAREN },
@@ -5609,7 +5622,7 @@ var ReviewModal = class extends import_obsidian5.Modal {
     if (partial) {
       contentEl.createEl("p", {
         cls: "cf-review__note",
-        text: "\u672C\u6B21\u4E3A\u4E2D\u6B62\u540E\u7684\u90E8\u5206\u7ED3\u679C\uFF1A\u53EA\u5305\u542B\u5DF2\u5B8C\u6210\u7684\u5757\uFF0C\u5176\u4F59\u6BB5\u843D\u4FDD\u6301\u539F\u6837\u3002"
+        text: "本次为中止后的部分结果：只包含已完成的块，其余段落保持原样。未点击「应用已完成部分」前不会写入任何修改；关闭窗口或点「取消」会丢弃本次结果。"
       });
     }
     if (note) contentEl.createEl("p", { cls: "cf-review__note", text: note });
@@ -6259,6 +6272,7 @@ var PreviewView = class extends import_obsidian6.ItemView {
   lastSourceText = null;
   /** 标题等级小节的 DOM（重画面板时更新，不重建） */
   levelBadge = null;
+  levelToggle = null;
   levelBtnPromote = null;
   levelBtnUp = null;
   levelBtnDown = null;
@@ -6671,6 +6685,23 @@ var PreviewView = class extends import_obsidian6.ItemView {
       this.levelBadge = head.createSpan({ cls: "cf-level-badge", text: "\u2014" });
       this.levelBadge.setAttribute("aria-label", "\u6B63\u6587\u5F53\u524D\u6700\u9AD8\u6807\u9898\u7B49\u7EA7\uFF08\u53EA\u8BFB\uFF09");
       this.levelBadge.setAttribute("title", "\u6B63\u6587\u5F53\u524D\u6700\u9AD8\u6807\u9898\u7B49\u7EA7\uFF08\u53EA\u8BFB\uFF0C\u4E0D\u53EF\u70B9\u51FB\uFF09");
+      const levelEnabled = this.plugin.paletteState.headingLevel?.enabled !== false;
+      this.levelToggle = head.createEl("button", {
+        cls: `cf-palette-row__toggle${levelEnabled ? " is-on" : ""}`,
+        attr: {
+          "aria-label": "标题等级开关",
+          title: levelEnabled ? "点击关闭标题等级功能" : "点击开启标题等级功能",
+          role: "switch",
+          "aria-checked": levelEnabled ? "true" : "false"
+        }
+      });
+      this.levelToggle.addEventListener("click", () => {
+        const state = this.plugin.paletteState;
+        const cur = state.headingLevel?.enabled !== false;
+        state.headingLevel = { enabled: !cur };
+        this.persist();
+        this.renderSettings();
+      });
       const grid = box.createDiv({ cls: "cf-heading-grid cf-level-grid" });
       const make = (label, title, op) => {
         const btn = grid.createEl("button", {
@@ -6807,7 +6838,14 @@ var PreviewView = class extends import_obsidian6.ItemView {
     const range2 = md === null ? null : headingLevelRange(md);
     const disabled = this.plugin.paletteState.headingLevel?.enabled === false;
     if (this.levelBadge) {
-      this.levelBadge.setText(range2 ? `h${range2.min}` : "\u2014");
+      this.levelBadge.setText(disabled ? "\u2014" : range2 ? `h${range2.min}` : "\u2014");
+      this.levelBadge.setAttribute("title", disabled ? "标题等级功能已关闭（只读）" : "正文当前最高标题等级（只读，不可点击）");
+    }
+    if (this.levelToggle) {
+      if (disabled) this.levelToggle.classList.remove("is-on");
+      else this.levelToggle.classList.add("is-on");
+      this.levelToggle.setAttribute("aria-checked", disabled ? "false" : "true");
+      this.levelToggle.setAttribute("title", disabled ? "点击开启标题等级功能" : "点击关闭标题等级功能");
     }
     if (disabled) {
       for (const btn of [this.levelBtnPromote, this.levelBtnUp, this.levelBtnDown]) {
@@ -6889,7 +6927,9 @@ var PreviewView = class extends import_obsidian6.ItemView {
           return;
         }
         next = out.markdown;
-        message = `\u6807\u9898\u5DF2\u4ECE h1 \u91CD\u65B0\u8D77\u7EA7\uFF08\u539F\u4E3A h${out.from}\uFF0C\u5171 ${out.count} \u6761\uFF09\uFF0CCtrl+Z \u53EF\u64A4\u9500`;
+        message = out.from === 1
+          ? `标题跳级已排顺（共 ${out.count} 条），Ctrl+Z 可撤销`
+          : `标题已从 h1 重新起级（原为 h${out.from}，共 ${out.count} 条），Ctrl+Z 可撤销`;
       }
       try {
         await this.writeMarkdown(file, next);
@@ -6916,6 +6956,36 @@ var PreviewView = class extends import_obsidian6.ItemView {
     const view = this.findEditorView(file);
     if (view) {
       const { editor } = view;
+      const before = typeof editor.getValue === "function" ? editor.getValue() : "";
+      const selections = typeof editor.listSelections === "function" ? editor.listSelections() : [];
+      const mappedOffsets = [];
+      if (before && selections.length > 0 && typeof editor.getCursor === "function" && typeof editor.posToOffset === "function" && typeof editor.offsetToPos === "function") {
+        // D-07：整篇替换后保留原多选/区间选区。用新旧文本的公共前后缀做偏移映射：
+        // 前缀/后缀内的位置不动，中段按比例映射；映射后夹在新文本范围内。
+        let prefix = 0;
+        const maxPrefix = Math.min(before.length, markdown.length);
+        while (prefix < maxPrefix && before[prefix] === markdown[prefix]) prefix += 1;
+        let suffix = 0;
+        const maxSuffix = Math.min(before.length - prefix, markdown.length - prefix);
+        while (suffix < maxSuffix && before[before.length - 1 - suffix] === markdown[markdown.length - 1 - suffix]) suffix += 1;
+        const mapOffset = (offset) => {
+          const oldLen = before.length;
+          const newLen = markdown.length;
+          if (offset <= prefix) return offset;
+          if (offset >= oldLen - suffix) return newLen - (oldLen - offset);
+          const oldMid = oldLen - suffix - prefix;
+          const newMid = newLen - suffix - prefix;
+          if (oldMid <= 0) return prefix;
+          const mapped = prefix + Math.round((offset - prefix) / oldMid * newMid);
+          return Math.max(prefix, Math.min(newLen - suffix, mapped));
+        };
+        for (const sel of selections) {
+          mappedOffsets.push({
+            anchor: mapOffset(editor.posToOffset(sel.anchor)),
+            head: mapOffset(editor.posToOffset(sel.head))
+          });
+        }
+      }
       const last = editor.lastLine();
       const cursor = editor.getCursor();
       editor.transaction({
@@ -6927,6 +6997,14 @@ var PreviewView = class extends import_obsidian6.ItemView {
           }
         ]
       });
+      if (mappedOffsets.length > 0 && typeof editor.setSelections === "function") {
+        // 偏移转行列必须在新文本已写入编辑器之后做，否则 offsetToPos 仍按旧文档计算。
+        editor.setSelections(mappedOffsets.map((r) => ({
+          anchor: editor.offsetToPos(r.anchor),
+          head: editor.offsetToPos(r.head)
+        })));
+        return;
+      }
       const line = Math.min(cursor.line, editor.lastLine());
       editor.setCursor({ line, ch: Math.min(cursor.ch, editor.getLine(line).length) });
       return;
@@ -7886,7 +7964,7 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
           rejected: finalResult.rejected,
           partial: finalResult.aborted,
           usageText,
-          note: `\u5C06\u5199\u5165 ${changes.length} \u5904\u4FEE\u6539\uFF1B\u672C\u6B21\u5171\u53D1\u9001 ${finalResult.requests} \u6B21\u8BF7\u6C42${finalResult.skipped.length > 0 ? `\uFF1B\u53E6\u6709 ${finalResult.skipped.length} \u4E2A\u7A7A\u767D\u5757\u88AB\u8DF3\u8FC7` : ""}\u3002`
+          note: `${finalResult.aborted ? "已中止：将写入" : "将写入"} ${changes.length} 处修改；本次共发送 ${finalResult.requests} 次请求${finalResult.skipped.length > 0 ? `；另有 ${finalResult.skipped.length} 个空白块被跳过` : ""}。`
         },
         commit
       ).open();

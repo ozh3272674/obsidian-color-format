@@ -166,10 +166,20 @@ test("validatePreserved: 核心字序被改动时拒绝", () => {
 });
 
 test("validatePreserved: 长度增幅与减幅超限时拒绝", () => {
-  const grow = cf.validatePreserved("短句", "短句" + "很长".repeat(20));
+  const grow = cf.validatePreserved("甲".repeat(20), "甲".repeat(30));
   assert.equal(grow.ok, false);
+  assert.match(grow.reason, /长度增幅/);
   const shrink = cf.validatePreserved("这是一段很长的正文内容", "短");
   assert.equal(shrink.ok, false);
+  assert.match(shrink.reason, /长度减幅/);
+});
+
+test("D-09: 原文核心字数不足 20 时不判长度增幅", () => {
+  const orig = "甲乙丙丁戊己庚辛壬癸";
+  const next = orig + "子丑寅卯辰";
+  const r = cf.validatePreserved(orig, next, { maxGrow: 0.15, minSimilarity: 0.5 });
+  assert.equal(r.ok, true);
+  assert.equal(r.growRatio > 0.15, true);
 });
 
 test("validatePreserved: 允许子序列（删广告/水印）时通过", () => {

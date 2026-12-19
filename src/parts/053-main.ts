@@ -723,7 +723,7 @@ var ColorFormatPlugin = class extends import_obsidian7.Plugin {
           rejected: finalResult.rejected,
           partial: finalResult.aborted,
           usageText,
-          note: `\u5C06\u5199\u5165 ${changes.length} \u5904\u4FEE\u6539\uFF1B\u672C\u6B21\u5171\u53D1\u9001 ${finalResult.requests} \u6B21\u8BF7\u6C42${finalResult.skipped.length > 0 ? `\uFF1B\u53E6\u6709 ${finalResult.skipped.length} \u4E2A\u7A7A\u767D\u5757\u88AB\u8DF3\u8FC7` : ""}\u3002`
+          note: `${finalResult.aborted ? "已中止：将写入" : "将写入"} ${changes.length} 处修改；本次共发送 ${finalResult.requests} 次请求${finalResult.skipped.length > 0 ? `；另有 ${finalResult.skipped.length} 个空白块被跳过` : ""}。`
         },
         commit
       ).open();

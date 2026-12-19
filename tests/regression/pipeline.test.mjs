@@ -110,6 +110,16 @@ test("decideOutcome: 中止且无部分结果返回 aborted skip", () => {
   assert.equal(out.reason, "aborted");
 });
 
+test("D-08: 中止且有部分结果仍返回 write，保持审阅窗流程", () => {
+  const p = cf.prepare("正文。\n");
+  const out = cf.decideOutcome({
+    aborted: true, abortedWithPartial: true, structureOk: true,
+    accepted: [0], rejected: [], replacements: new Map([[0, "正文！"]]), skipped: [], requests: 1,
+  }, p);
+  assert.equal(out.kind, "write");
+  assert.equal(out.changes.length, 1);
+});
+
 test("gate: resolveCommitRange 文档指纹相同才放行", () => {
   const fp = cf.fingerprint;
   assert.equal(cf.resolveCommitRange({ docBefore: "甲", docNow: "甲", fingerprint: fp }).ok, true);

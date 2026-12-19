@@ -40,7 +40,7 @@ function validatePreserved(orig, next, opts = {}) {
   const growRatio = a.length === 0 ? b.length === 0 ? 0 : 1 : (b.length - a.length) / a.length;
   const coreEqual = a === b;
   const base = { ok: false, coreEqual, similarity: coreEqual ? 1 : -1, growRatio };
-  if (growRatio > maxGrow) {
+  if (a.length >= 20 && growRatio > maxGrow) {
     return { ...base, ok: false, reason: `\u957F\u5EA6\u589E\u5E45 ${(growRatio * 100).toFixed(1)}% \u8D85\u8FC7\u4E0A\u9650 ${(maxGrow * 100).toFixed(0)}%` };
   }
   if (-growRatio > maxShrink) {

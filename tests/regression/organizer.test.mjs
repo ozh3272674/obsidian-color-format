@@ -388,6 +388,29 @@ test("organizer: 每行统一带两个半角空格时按残留处理，不把整
   assert.equal(outs[1].content, "# 第2章 继续\n\n第三段。\n");
 });
 
+test("organizer: 文件夹系列文档去除相似作品名前缀并把（1）（2）改为第N章", () => {
+  const folder = "被洗脑成性爱人偶的妈妈和妹妹将我调教成绿帽奴的故事";
+  const prefix = "【被洗脑成性爱人偶的妈妈和妹妹将我调教成受虐绿奴的故事】";
+  const files = [
+    [`${folder}/${prefix}（1）.md`, "（1）\n正文一。\n"],
+    [`${folder}/${prefix}（2）（调教小男娘，雌化，连锁堕落，5w+）.md`, "（2）\n正文二。\n"],
+    [`${folder}/${prefix}（3）（乱伦，受孕，母子，媚药）.md`, "正文三。\n"],
+    [`${folder}/${prefix}番外一.md`, "番外正文。\n"],
+  ];
+  const plan = planFolder(folder, files);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  const byTarget = new Map(plan.operations.filter((o) => o.kind === "rename").map((o) => [o.targetPath, o]));
+  assert.deepEqual([...byTarget.keys()].sort(), [
+    `${folder}/第1章.md`,
+    `${folder}/第2章 调教小男娘，雌化，连锁堕落，5w+.md`,
+    `${folder}/第3章 乱伦，受孕，母子，媚药.md`,
+  ].sort());
+  assert.equal(byTarget.get(`${folder}/第1章.md`).content, "# 第1章\n\n正文一。\n");
+  assert.equal(byTarget.get(`${folder}/第2章 调教小男娘，雌化，连锁堕落，5w+.md`).content, "# 第2章 调教小男娘，雌化，连锁堕落，5w+\n\n正文二。\n");
+  assert.equal(byTarget.get(`${folder}/第3章 乱伦，受孕，母子，媚药.md`).content, "# 第3章 乱伦，受孕，母子，媚药\n\n正文三。\n");
+  assert.equal(plan.operations.some((o) => o.sourcePath.endsWith("番外一.md")), false);
+});
+
 test("organizer: 设置默认值、旧配置兼容与设置页新 tab", () => {
   assert.equal(cf.DEFAULT_SETTINGS.docOrganizer.previewBeforeApply, true);
   assert.equal(cf.DEFAULT_SETTINGS.docOrganizer.recursive, true);

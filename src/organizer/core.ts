@@ -298,6 +298,62 @@ function hasRangeBatchTitle(stem: any) {
   return /第?\s*\d+\s*[-~—–至]\s*\d+\s*章/.test(s) || /^[（(]?\d+\s*[-~—–至]\s*\d+[)）]?$/.test(s.trim());
 }
 
+function normalizeNameForCompare(s: any) {
+  return String(s ?? "")
+    .replace(/^[\s【\[（(《「『]+|[\s】\]）)》」』]+$/g, "")
+    .replace(/[\s_\-·:：,，.。]+/g, "");
+}
+
+function nameSimilarity(a: any, b: any) {
+  const x = normalizeNameForCompare(a);
+  const y = normalizeNameForCompare(b);
+  if (x.length < 2 || y.length < 2) return 0;
+  if (x === y) return 1;
+  const m = x.length;
+  const n = y.length;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 1; i <= m; i += 1) {
+    for (let j = 1; j <= n; j += 1) {
+      dp[i][j] = x[i - 1] === y[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
+    }
+  }
+  return (2 * dp[m][n]) / (m + n);
+}
+
+function ordinalTitleExtra(rest: any) {
+  let t = String(rest ?? "").trim();
+  const m = /^[（(](.*)[)）]$/.exec(t);
+  if (m && m[1].trim()) t = m[1].trim();
+  return t.replace(/[\s_]+$/, "").trim();
+}
+
+/**
+ * 处理「与所属文件夹相似的作品名前缀 + （1）（2）序号」的单章文档名。
+ * 例：文件夹「某作品」/+「【某作品】（2）（副标题）.md」→「第2章 副标题.md」。
+ * 只接受前缀与所属文件夹名相似度 ≥ 0.65 的情形，不碰普通（1）.md 或无关文件。
+ */
+function parseFolderOrdinalTitle(stem: any, folderName: any) {
+  if (!folderName) return null;
+  const s = String(stem ?? "").trim();
+  if (!s) return null;
+  const markerRe = /[（(]\s*(\d+)\s*[)）]/g;
+  let m: any;
+  while ((m = markerRe.exec(s))) {
+    const num = Number.parseInt(m[1], 10);
+    if (!Number.isFinite(num) || num <= 0) continue;
+    const before = s.slice(0, m.index).trim();
+    if (!before) continue;
+    let removed = before;
+    let core = before;
+    const wrapped = /^([【\[（(《「『])(.*)([】\]）)》」』])$/.exec(before);
+    if (wrapped) core = wrapped[2].trim();
+    if (nameSimilarity(core, folderName) < 0.65) continue;
+    const rest = s.slice(m.index + m[0].length).trim();
+    return { number: num, titleText: ordinalTitleExtra(rest), removedPrefix: removed };
+  }
+  return null;
+}
+
 function isDownloaderHeader(paragraph: any) {
   const t = String(paragraph ?? "").trim();
   if (/^\*\*[^*]+\*\*$/.test(t)) return true;
@@ -576,7 +632,17 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
   const rawPages = splitRawPages(lines, cleanup);
   const markerPages = rawPages.filter((p: any) => p.kind !== "untitled");
   const sourceStem = stripMdExt(basename(sourcePath));
-  const nameInfo = parseHeadingTitleText(sourceStem);
+  const folderName = basename(dirname(sourcePath));
+  let nameInfo = parseHeadingTitleText(sourceStem);
+  const folderOrdinal = !nameInfo ? parseFolderOrdinalTitle(sourceStem, folderName) : null;
+  if (!nameInfo && folderOrdinal) {
+    nameInfo = {
+      kind: "cn",
+      number: folderOrdinal.number,
+      prefaceKind: "",
+      titleText: folderOrdinal.titleText,
+    };
+  }
   const firstRaw = rawPages[0];
   let hasRealOpening = false;
   if (firstRaw && firstRaw.kind === "untitled") {
@@ -667,6 +733,10 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
       if (firstMarker) {
         h1Info = firstMarker;
         h1Index = firstContentIndex;
+      } else if (folderOrdinal) {
+        // 文件首行仅是旧序号（如「（2）」）时，把它当作旧标题行替换，不在正文里重复保留。
+        const oldOrd = /^[（(]\s*(\d+)\s*[)）]\s*$/.exec(rawFirst);
+        if (oldOrd && Number.parseInt(oldOrd[1], 10) === folderOrdinal.number) h1Index = firstContentIndex;
       }
     }
   }

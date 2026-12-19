@@ -109,7 +109,7 @@ function stripMdExt(name: any) {
   return String(name ?? "").replace(/\.md$/i, "");
 }
 function stripLeadingSep(s: any) {
-  return String(s ?? "").replace(/^[\s\u3000:：.、\-]+/, "");
+  return String(s ?? "").replace(/^[\s\u3000:：.、\-）)\]】]+/, "");
 }
 
 function readNumberToken(tok: any) {
@@ -123,9 +123,21 @@ var CN_NO_DI_RE = /^([0-9０-９]+)\s*章/;
 var EN_RE = /^Chapter\s+0*([0-9]+)\b/i;
 var PREFACE_RE = /^(序章|前言|引子|楔子)(?=$|[\s\u3000:：])/;
 
+function splitTitleBody(stripped: any) {
+  const re = /\s{2,}/g;
+  let m: any;
+  while ((m = re.exec(stripped))) {
+    if (stripped.slice(m.index).trim() !== "") {
+      return { titleText: stripped.slice(0, m.index).trim(), bodyText: stripped.slice(m.index).trimStart() };
+    }
+  }
+  return { titleText: stripped.trim(), bodyText: "" };
+}
+
 function shouldRejectNarrative(restRaw: any, titleText: any) {
   if (/^[\s\u3000:：.、\-]/.test(restRaw)) return false;
   const t = String(titleText ?? "").trim();
+  if (/^[，。！？、；：,.!?;:]/.test(t)) return true;
   return t.length > 12 || /[。！？；…]$/.test(t);
 }
 
@@ -135,67 +147,45 @@ function parseMarkerAtStart(content: any, isHeading: any) {
     const n = readNumberToken(m[1]);
     if (!Number.isFinite(n)) return null;
     const restRaw = content.slice(m[0].length);
-    const sep = /\s{2,}/.exec(stripLeadingSep(restRaw));
-    const stripped = stripLeadingSep(restRaw);
-    let titleText = "";
-    let bodyText = "";
-    if (sep) {
-      titleText = stripped.slice(0, sep.index).trim();
-      bodyText = stripped.slice(sep.index).trimStart();
-    } else {
-      titleText = stripped.trim();
-    }
-    if (!isHeading && shouldRejectNarrative(restRaw, titleText)) return null;
-    return { kind: "cn", number: n, prefaceKind: "", titleText, bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
+    const parts = splitTitleBody(stripLeadingSep(restRaw));
+    if (!isHeading && shouldRejectNarrative(restRaw, parts.titleText)) return null;
+    return { kind: "cn", number: n, prefaceKind: "", titleText: parts.titleText, bodyText: parts.bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
   }
   if ((m = CN_NO_DI_RE.exec(content))) {
     const n = readNumberToken(m[1]);
     if (!Number.isFinite(n)) return null;
     const restRaw = content.slice(m[0].length);
-    const stripped = stripLeadingSep(restRaw);
-    const sep = /\s{2,}/.exec(stripped);
-    let titleText = "";
-    let bodyText = "";
-    if (sep) {
-      titleText = stripped.slice(0, sep.index).trim();
-      bodyText = stripped.slice(sep.index).trimStart();
-    } else {
-      titleText = stripped.trim();
-    }
-    if (!isHeading && shouldRejectNarrative(restRaw, titleText)) return null;
-    return { kind: "cn", number: n, prefaceKind: "", titleText, bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
+    const parts = splitTitleBody(stripLeadingSep(restRaw));
+    if (!isHeading && shouldRejectNarrative(restRaw, parts.titleText)) return null;
+    return { kind: "cn", number: n, prefaceKind: "", titleText: parts.titleText, bodyText: parts.bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
   }
   if ((m = EN_RE.exec(content))) {
     const n = Number.parseInt(m[1], 10);
     const restRaw = content.slice(m[0].length);
-    const stripped = stripLeadingSep(restRaw);
-    const sep = /\s{2,}/.exec(stripped);
-    let titleText = "";
-    let bodyText = "";
-    if (sep) {
-      titleText = stripped.slice(0, sep.index).trim();
-      bodyText = stripped.slice(sep.index).trimStart();
-    } else {
-      titleText = stripped.trim();
-    }
-    if (!isHeading && shouldRejectNarrative(restRaw, titleText)) return null;
-    return { kind: "en", number: n, prefaceKind: "", titleText, bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
+    const parts = splitTitleBody(stripLeadingSep(restRaw));
+    if (!isHeading && shouldRejectNarrative(restRaw, parts.titleText)) return null;
+    return { kind: "en", number: n, prefaceKind: "", titleText: parts.titleText, bodyText: parts.bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
   }
   if ((m = PREFACE_RE.exec(content))) {
     const restRaw = content.slice(m[0].length);
-    const stripped = stripLeadingSep(restRaw);
-    const sep = /\s{2,}/.exec(stripped);
-    let titleText = "";
-    let bodyText = "";
-    if (sep) {
-      titleText = stripped.slice(0, sep.index).trim();
-      bodyText = stripped.slice(sep.index).trimStart();
-    } else {
-      titleText = stripped.trim();
-    }
-    return { kind: "preface", number: 0, prefaceKind: m[1], titleText, bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
+    const parts = splitTitleBody(stripLeadingSep(restRaw));
+    return { kind: "preface", number: 0, prefaceKind: m[1], titleText: parts.titleText, bodyText: parts.bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
   }
   return null;
+}
+
+function isPlausibleGluedLine(content: any, idx: any, restRaw: any, parts: any) {
+  if (idx <= 0) return false;
+  const before = content[idx - 1] ?? "";
+  // 参照常见小说分章项目：正文中的「第N章」提及不能当章节切点。
+  // 粘连标题只接受标记前为空白或句末/引号类标点，且标题后必须有非空正文；
+  // 这样「时隔两个多月的第四章，希望大家……」这类作者话/正文提及会被拒绝。
+  if (!/[\s\u3000。！？!?；;：:”"’'」』）)\]】]/.test(before)) return false;
+  if (!parts.titleText || !parts.bodyText) return false;
+  if (/^[，。！？、；：,.!?;:]/.test(parts.titleText)) return false;
+  if (parts.titleText.length > 40) return false;
+  if (/^[，。！？、；：,.!?;:]/.test(restRaw.trim())) return false;
+  return true;
 }
 
 function findGluedMarker(content: any) {
@@ -206,15 +196,14 @@ function findGluedMarker(content: any) {
     const idx = m.index;
     if (idx <= 0 || content.slice(0, idx).trim() === "") continue;
     const restRaw = content.slice(idx + m[0].length);
-    const stripped = stripLeadingSep(restRaw);
-    const sep = /\s{2,}/.exec(stripped);
-    if (!sep) continue;
+    const parts = splitTitleBody(stripLeadingSep(restRaw));
+    if (!isPlausibleGluedLine(content, idx, restRaw, parts)) continue;
     candidates.push({
       kind: "cn",
       number: readNumberToken(m[1]),
       prefaceKind: "",
-      titleText: stripped.slice(0, sep.index).trim(),
-      bodyText: stripped.slice(sep.index).trimStart(),
+      titleText: parts.titleText,
+      bodyText: parts.bodyText,
       markerStart: idx,
       markerEnd: idx + m[0].length,
     });
@@ -224,15 +213,14 @@ function findGluedMarker(content: any) {
     const idx = m.index;
     if (idx <= 0 || content.slice(0, idx).trim() === "") continue;
     const restRaw = content.slice(idx + m[0].length);
-    const stripped = stripLeadingSep(restRaw);
-    const sep = /\s{2,}/.exec(stripped);
-    if (!sep) continue;
+    const parts = splitTitleBody(stripLeadingSep(restRaw));
+    if (!isPlausibleGluedLine(content, idx, restRaw, parts)) continue;
     candidates.push({
       kind: "en",
       number: Number.parseInt(m[1], 10),
       prefaceKind: "",
-      titleText: stripped.slice(0, sep.index).trim(),
-      bodyText: stripped.slice(sep.index).trimStart(),
+      titleText: parts.titleText,
+      bodyText: parts.bodyText,
       markerStart: idx,
       markerEnd: idx + m[0].length,
     });
@@ -328,7 +316,7 @@ function residueKind(paragraph: any) {
   return "";
 }
 
-function buildParagraphs(lines: any, cleanup: any, leadingDownloader: any) {
+function buildParagraphs(lines: any, cleanup: any, leadingDownloader: any, noHardJoin: any = false) {
   const rawParas: string[] = [];
   let cur = "";
   let joinNext = false;
@@ -342,7 +330,7 @@ function buildParagraphs(lines: any, cleanup: any, leadingDownloader: any) {
       flush();
       continue;
     }
-    const cont = / {2,}$/.test(String(rawLine));
+    const cont = !noHardJoin && / {2,}$/.test(String(rawLine));
     const text = String(rawLine).replace(/^[\s\u3000]+/, "").replace(/[\s\u3000]+$/, "");
     if (!text) {
       flush();
@@ -498,14 +486,14 @@ function splitRawPages(lines: any, cleanup: any) {
   return pages;
 }
 
-function resolvePages(rawPages: any, sourcePath: any, cleanup: any, baseKey: any, suggestions: any) {
+function resolvePages(rawPages: any, sourcePath: any, cleanup: any, baseKey: any, suggestions: any, noHardJoin: any = false) {
   // baseKey 用于区分任务 id；suggestions 是 taskId -> title
   const resolved: any[] = [];
   const sourceNameInfo = parseHeadingTitleText(stripMdExt(basename(sourcePath)));
   for (let rawIndex = 0; rawIndex < rawPages.length; rawIndex += 1) {
     const raw = rawPages[rawIndex];
     if (raw.kind === "untitled") {
-      const paragraphs = buildParagraphs(raw.bodyLines, cleanup, true);
+      const paragraphs = buildParagraphs(raw.bodyLines, cleanup, true, noHardJoin);
       if (paragraphs.length === 0) continue;
       resolved.push({
         rawIndex,
@@ -522,7 +510,7 @@ function resolvePages(rawPages: any, sourcePath: any, cleanup: any, baseKey: any
       });
       continue;
     }
-    const paragraphs = buildParagraphs(raw.bodyLines, cleanup, false);
+    const paragraphs = buildParagraphs(raw.bodyLines, cleanup, false, noHardJoin);
     let titleText = String(raw.titleText ?? "").trim();
     if (!titleText) {
       // 正文开头残留同章标题行：取标题并移除该行
@@ -582,6 +570,9 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
   const hadCr = /\r/.test(decoded.text);
   cleanup.frontmatterLines = cleanup.frontmatterLines || 0;
   const lines = normalized.split("\n");
+  const nonBlankLines = lines.filter((l: any) => l.trim() !== "");
+  const trailingTwoCount = nonBlankLines.filter((l: any) => / {2,}$/.test(l)).length;
+  const uniformTrailingSpaces = nonBlankLines.length >= 3 && trailingTwoCount / nonBlankLines.length >= 0.8;
   const rawPages = splitRawPages(lines, cleanup);
   const markerPages = rawPages.filter((p: any) => p.kind !== "untitled");
   const sourceStem = stripMdExt(basename(sourcePath));
@@ -594,7 +585,7 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
   }
   const needRename = !(markerPages.length >= 2 || (markerPages.length >= 1 && hasRealOpening));
   if (!needRename) {
-    const pages = resolvePages(rawPages, sourcePath, cleanup, `${sourcePath}:split`, suggestions);
+    const pages = resolvePages(rawPages, sourcePath, cleanup, `${sourcePath}:split`, suggestions, uniformTrailingSpaces);
     // 来源元数据 + 异常
     const anomalies: string[] = [];
     const cleanupCounts = { ...cleanup };
@@ -656,8 +647,10 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
   })();
   let h1Index = -1;
   let h1Info: any = null;
+  let firstContentIndex = -1;
   for (let i = frontmatterEnd + 1; i < lines.length; i += 1) {
     if (lines[i].trim() === "") continue;
+    firstContentIndex = i;
     const hm = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(lines[i]);
     if (hm) h1Index = i;
     break;
@@ -666,6 +659,16 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
     const h1m = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(lines[h1Index]);
     const content = (h1m ? h1m[1] : "").trim();
     h1Info = parseHeadingTitleText(content);
+  } else if (firstContentIndex >= 0) {
+    // 许多下载稿首行是纯文本章节标题（无 #），命名模式同样把它当作 H1 候选并规范化。
+    const rawFirst = lines[firstContentIndex].trim();
+    if (rawFirst && !rawFirst.startsWith("#")) {
+      const firstMarker = parseMarkerAtStart(rawFirst, false);
+      if (firstMarker) {
+        h1Info = firstMarker;
+        h1Index = firstContentIndex;
+      }
+    }
   }
   if (hasRangeBatchTitle(sourceStem) && !nameInfo) {
     return {
@@ -760,6 +763,8 @@ function buildRenameContent(analysis: any, finalTitle: any) {
   const lines = analysis.lines.slice();
   if (analysis.h1Index >= 0) {
     lines[analysis.h1Index] = `# ${finalTitle}`;
+    const next = lines[analysis.h1Index + 1];
+    if (next !== undefined && next.trim() !== "") lines.splice(analysis.h1Index + 1, 0, "");
   } else {
     const insertAt = analysis.frontmatterEnd >= 0 ? analysis.frontmatterEnd + 1 : 0;
     const prefix = lines.slice(0, insertAt);

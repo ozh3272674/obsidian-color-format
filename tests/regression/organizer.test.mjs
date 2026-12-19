@@ -357,6 +357,37 @@ test("organizer: 校验失败时执行器零写入", async () => {
   assert.equal(touched, false);
 });
 
+test("organizer: 正文提及「第四章」不误判为新章节（文件名含章节号 + 纯文本首行标题）", () => {
+  const name = "【作品】（第4章）.md";
+  const src = [
+    "第四章 傲娇毒舌jk美少女的初次调教  ",
+    "　　旭日东升，美好的一天从万物复苏的早晨开始。  ",
+    "　　于睡梦中逐渐苏醒，他首先感觉到的就是清晨的微风。  ",
+    "　　　　　　　　　　　　———作者的话———  ",
+    "　　时隔两个多月的第四章，希望大家能看得开心，也欢迎在下面评论提出建议  ",
+    "与批评，我都会认真看完，然后在后面加以改进。  ",
+  ].join("\n");
+  const plan = planSingle(name, src);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  assert.equal(plan.operations.length, 1);
+  const op = plan.operations[0];
+  assert.equal(op.kind, "rename");
+  assert.equal(op.targetPath, "第4章 傲娇毒舌jk美少女的初次调教.md");
+  assert.match(op.content, /^# 第4章 傲娇毒舌jk美少女的初次调教\n\n/);
+  assert.ok(op.content.includes("时隔两个多月的第四章"));
+  assert.ok(op.content.includes("作者的话"));
+  assert.equal(plan.anomalies.some((a) => a.includes("重复章号")), false);
+});
+
+test("organizer: 每行统一带两个半角空格时按残留处理，不把整章段落硬折行合并", () => {
+  const src = "第1章 开始  \n第一段。  \n第二段。  \n第2章 继续  \n第三段。  \n";
+  const plan = planSingle("全行尾空格.md", src);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  const outs = plan.operations[0].outputs;
+  assert.equal(outs[0].content, "# 第1章 开始\n\n第一段。\n\n第二段。\n");
+  assert.equal(outs[1].content, "# 第2章 继续\n\n第三段。\n");
+});
+
 test("organizer: 设置默认值、旧配置兼容与设置页新 tab", () => {
   assert.equal(cf.DEFAULT_SETTINGS.docOrganizer.previewBeforeApply, true);
   assert.equal(cf.DEFAULT_SETTINGS.docOrganizer.recursive, true);

@@ -1,0 +1,173 @@
+// 文档整理小助手 · 事务执行器（备份 → 临时目录 → 写入 → 删源 / 回滚）
+import { validateOrganizerPlan } from "./core";
+
+function toBytesOfText(text: any) {
+  return new TextEncoder().encode(String(text ?? ""));
+}
+
+function uniqueByPath(entries: any[]) {
+  const seen = new Set();
+  const out: any[] = [];
+  for (const e of entries) {
+    const key = String(e.path).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(e);
+  }
+  return out;
+}
+
+function outputPlan(plan: any) {
+  const writes: any[] = [];
+  for (const op of plan.operations || []) {
+    if (op.kind === "split") {
+      for (const out of op.outputs || []) writes.push({ path: out.path, bytes: toBytesOfText(out.content), kind: "split", op });
+    } else if (op.kind === "rename") {
+      writes.push({ path: op.targetPath, bytes: toBytesOfText(op.content), kind: "rename", op });
+    }
+  }
+  return writes;
+}
+
+function baseReport(plan: any): any {
+  return {
+    ok: false,
+    targetPath: plan.targetPath,
+    isFolder: plan.isFolder,
+    generatedCount: plan.generatedCount || 0,
+    operations: plan.operations || [],
+    skipped: plan.skipped || [],
+    anomalies: plan.anomalies || [],
+    cleanup: plan.cleanup,
+    overwrites: plan.overwrites || [],
+    aiUsed: (plan.operations || []).some((op: any) => op.aiUsed),
+    sources: (plan.operations || []).map((op: any) => ({
+      kind: op.kind,
+      sourcePath: op.sourcePath,
+      targetPath: op.targetPath,
+      title: op.title,
+      outputs: op.kind === "split" ? (op.outputs || []).map((o: any) => ({ path: o.path, title: o.title })) : [],
+    })),
+    validationErrors: [],
+    errors: [],
+    backupPath: "",
+    rolledBack: false,
+  };
+}
+
+export async function executeOrganizerPlan(plan: any, io: any) {
+  const report: any = baseReport(plan);
+  const validation = validateOrganizerPlan(plan);
+  report.validationErrors = validation.errors;
+  if (!validation.ok) {
+    report.summary = "校验未通过：未写入任何文件、源文件未删除。";
+    return report;
+  }
+  if ((plan.operations || []).length === 0) {
+    report.ok = true;
+    report.summary = "没有需要执行的整理操作。";
+    return report;
+  }
+  const writes = outputPlan(plan);
+  if (writes.length === 0) {
+    report.ok = true;
+    report.summary = "没有需要写入的文档。";
+    return report;
+  }
+  const ops = plan.operations || [];
+  const sourcePaths = ops.map((op: any) => String(op.sourcePath));
+  const sourceKeySet = new Set(sourcePaths.map((p: string) => p.toLowerCase()));
+
+  // 1) 备份：源文件 + 将被覆盖的既有目标
+  const backupEntries: any[] = [];
+  const preExisting = new Map();
+  let stagePath = "";
+  try {
+    for (const op of ops) {
+      const bytes = new Uint8Array(await io.readBytes(op.sourcePath));
+      backupEntries.push({ path: op.sourcePath, bytes });
+      preExisting.set(op.sourcePath, bytes);
+    }
+    for (const w of writes) {
+      if (preExisting.has(w.path)) continue;
+      if (sourceKeySet.has(w.path.toLowerCase())) continue;
+      if (await io.exists(w.path)) {
+        const bytes = new Uint8Array(await io.readBytes(w.path));
+        backupEntries.push({ path: w.path, bytes });
+        preExisting.set(w.path, bytes);
+      }
+    }
+    const dedupedBackups = uniqueByPath(backupEntries);
+    report.backupPath = await io.backupFiles(dedupedBackups);
+  } catch (err: any) {
+    report.errors.push(`备份失败：${err?.message || String(err)}`);
+    report.summary = "备份失败：未写入任何文件、源文件未删除。";
+    return report;
+  }
+
+  // 2) 写入临时目录；全部成功后才进入替换阶段
+  try {
+    stagePath = await io.stageFiles(writes.map((w: any) => ({ path: w.path, bytes: w.bytes })));
+  } catch (err: any) {
+    report.errors.push(`临时目录写入失败：${err?.message || String(err)}`);
+    report.summary = "临时目录写入失败：目标文件与源文件均未改动。";
+    return report;
+  }
+
+  // 3) 写入目标
+  const written: string[] = [];
+  const writeErrors: string[] = [];
+  for (const w of writes) {
+    try {
+      await io.writeFile(w.path, w.bytes);
+      written.push(w.path);
+    } catch (err: any) {
+      writeErrors.push(`${w.path}：${err?.message || String(err)}`);
+      break;
+    }
+  }
+  if (writeErrors.length > 0) {
+    report.rolledBack = true;
+    for (const p of written.slice().reverse()) {
+      try {
+        if (preExisting.has(p)) await io.writeFile(p, preExisting.get(p));
+        else await io.trash(p);
+      } catch {
+        // 回滚尽力而为；继续恢复其他文件
+      }
+    }
+    try {
+      if (stagePath) await io.cleanupStage(stagePath);
+    } catch {
+    }
+    report.errors.push(...writeErrors);
+    report.summary = "写入阶段失败：已整体回滚，源文件未删除，既有目标已恢复。";
+    return report;
+  }
+
+  // 4) 核对无遗漏后删除源文件（移入 Obsidian 回收站）
+  const trashErrors: string[] = [];
+  for (const op of ops) {
+    for (const p of op.trashPaths || []) {
+      try {
+        await io.trash(p);
+      } catch (err: any) {
+        trashErrors.push(`源文件移入回收站失败 ${p}：${err?.message || String(err)}`);
+      }
+    }
+  }
+  try {
+    if (stagePath) await io.cleanupStage(stagePath);
+  } catch {
+  }
+  if (trashErrors.length > 0) {
+    report.errors.push(...trashErrors);
+    report.summary = "目标文件已写入，但源文件移入回收站失败，原文件仍保留；详见错误。";
+    report.ok = false;
+    return report;
+  }
+  report.ok = true;
+  const overwriteNote = (plan.overwrites || []).length > 0 ? `；覆盖已有文件 ${plan.overwrites.length} 个（已备份）` : "";
+  report.summary = `整理完成：生成 ${plan.generatedCount || 0} 个文档${overwriteNote}；源文件已移入回收站。`;
+  return report;
+}

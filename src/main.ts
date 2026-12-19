@@ -25,6 +25,7 @@ import { runPipeline } from "./pipeline/runner";
 import { decideOutcome } from "./pipeline/outcome";
 import { fingerprint } from "./ai/transport";
 import { ReviewModal } from "./ui/reviewModal";
+import { registerOrganizerFileMenu } from "./organizer/runtime";
 import * as obsidian from "obsidian";
 
 var PRESET_OF: Record<string, string> = {
@@ -129,6 +130,11 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       diag("plugin: \u53F3\u952E\u83DC\u5355\u5DF2\u6CE8\u518C", {});
     } catch (e: any) {
       diag("plugin: \u53F3\u952E\u83DC\u5355\u6CE8\u518C\u5931\u8D25\uFF08\u8BBE\u7F6E\u9875\u4ECD\u53EF\u7528\uFF09", { error: errText(e) });
+    }
+    try {
+      registerOrganizerFileMenu(this);
+    } catch (e: any) {
+      diag("plugin: 文档整理右键菜单注册失败", { error: errText(e) });
     }
     try {
       const el = this.addStatusBarItem();

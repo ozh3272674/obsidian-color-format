@@ -188,6 +188,60 @@ function buildLayout() {
       ]
     },
     {
+      id: "organizer",
+      title: "文档整理小助手",
+      lead: "在左侧文件栏右键 **.md 文件或文件夹** 选择「一键整理」，按《文档处理要求》拆分多章合集 / 规范化单章文件名；仅桌面端可用。",
+      sections: [
+        {
+          id: "organizer-options",
+          title: "执行选项",
+          controls: [
+            {
+              kind: "toggle",
+              path: "docOrganizer.previewBeforeApply",
+              name: "执行前先预览",
+              desc: "默认开启：先列出将拆分/重命名的文档、标题、覆盖项、异常与备份位置，确认后才写入。关闭后点击「一键整理」将直接执行并弹出报告。",
+              after: "save"
+            },
+            {
+              kind: "toggle",
+              path: "docOrganizer.recursive",
+              name: "文件夹递归子目录",
+              desc: "右键文件夹时递归处理其下所有子目录的 Markdown 文档；关闭则只处理当前文件夹第一层。",
+              after: "save"
+            },
+            {
+              kind: "text",
+              path: "docOrganizer.backupDir",
+              name: "备份目录",
+              desc: "删除或覆盖前先把源文件与将被覆盖的目标备份到该目录（相对库根路径，或绝对路径）；默认在插件目录下。",
+              placeholder: ".obsidian/plugins/color-format/backups/doc-organizer",
+              after: "save"
+            }
+          ]
+        },
+        {
+          id: "organizer-rules",
+          title: "整理规则（只读说明）",
+          controls: [],
+          info: [
+            {
+              name: "适用范围与拆分",
+              desc: "仅处理 .md 与文件夹（当前不处理 .txt）。多章合集按「第N章 / 12 章 / Chapter N / 序章·前言·引子·楔子」标题标记拆分；单章文件按标题规范化文件名并同步 H1。"
+            },
+            {
+              name: "命名与保护",
+              desc: "标题规范为「第N章 标题」或「第0章 序章 XX / 第0章 前言 XX」；英文 Chapter N 保留原标记。正文原样保留，模板残留默认清理、删除/覆盖前备份并移入 Obsidian 回收站，校验失败整体回滚。"
+            },
+            {
+              name: "AI 辅助（手动）",
+              desc: "默认完全本地执行；仅在预览弹窗中手动勾选「AI 辅助判断」时，才会对本地无法确定的缺失标题等少量片段调用已配置模型（需 API Key 与发送确认）。"
+            }
+          ]
+        }
+      ]
+    },
+    {
       // 产品名：外部的两个「小助手」——脏文本处理（会写文件）与上色（只改显示）。
       // 设置页 tab 条上必须一眼能认出来点哪个，不能只写「排版 / 配色」这类内部术语。
       id: "typeset",

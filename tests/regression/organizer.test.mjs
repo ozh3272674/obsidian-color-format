@@ -1,0 +1,433 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { loadMain, obsidianStub } from "../_harness.mjs";
+
+const cf = loadMain();
+const enc = new TextEncoder();
+const bytesOf = (s) => enc.encode(s);
+const settings = { previewBeforeApply: true, recursive: true, backupDir: ".obsidian/plugins/color-format/backups/doc-organizer" };
+
+function planSingle(path, text, existingPaths = []) {
+  return cf.planOrganizer({
+    targetPath: path,
+    isFolder: false,
+    files: [{ path, text }],
+    existingPaths,
+    settings,
+  });
+}
+function planFolder(path, files, existingPaths = []) {
+  return cf.planOrganizer({
+    targetPath: path,
+    isFolder: true,
+    files: files.map(([p, text]) => ({ path: p, text })),
+    existingPaths: existingPaths.length ? existingPaths : files.map(([p]) => p),
+    settings,
+  });
+}
+
+test("organizer: 中文数字与换行归一/编码探测", () => {
+  assert.equal(cf.parseChineseNumber("一"), 1);
+  assert.equal(cf.parseChineseNumber("十"), 10);
+  assert.equal(cf.parseChineseNumber("十一"), 11);
+  assert.equal(cf.parseChineseNumber("二十一"), 21);
+  assert.equal(cf.parseChineseNumber("一百零二"), 102);
+  assert.equal(cf.parseChineseNumber("两千"), 2000);
+  assert.equal(cf.normalizeLineEndings("a\r\nb\rc\n\rd"), "a\nb\nc\nd");
+  const utf = cf.decodeSourceBytes(bytesOf("第一段"));
+  assert.equal(utf.text, "第一段");
+  assert.equal(utf.encoding, "UTF-8");
+});
+
+test("organizer: 多章拆分、标题规范化、前置内容、清理与标题补全", () => {
+  const src = [
+    "---",
+    "title: 下载元数据",
+    "---",
+    "【测试书】作者：某人",
+    "——————",
+    "第一章 下山",
+    "",
+    "　　正文甲。",
+    "",
+    "第 2 章：约定",
+    "",
+    "正文乙。",
+    "",
+    "引子 雪夜",
+    "",
+    "正文丙。",
+    "",
+    "第3章",
+    "第3章：空山新雨后",
+    "",
+    "正文丁。",
+    "",
+    "第4章 尾声",
+    "",
+    "正文戊。",
+    "",
+  ].join("\n");
+  const plan = planSingle("合集.md", src);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  assert.equal(plan.operations.length, 1);
+  const op = plan.operations[0];
+  assert.equal(op.kind, "split");
+  assert.equal(op.sourcePath, "合集.md");
+  assert.deepEqual(op.trashPaths, ["合集.md"]);
+  assert.deepEqual(op.outputs.map((o) => o.title), [
+    "第1章 下山",
+    "第2章 约定",
+    "第0章 序章 雪夜",
+    "第3章 空山新雨后",
+    "第4章 尾声",
+  ]);
+  assert.deepEqual(op.outputs.map((o) => o.path), [
+    "第1章 下山.md",
+    "第2章 约定.md",
+    "第0章 序章 雪夜.md",
+    "第3章 空山新雨后.md",
+    "第4章 尾声.md",
+  ]);
+  assert.equal(op.outputs[0].content, "# 第1章 下山\n\n正文甲。\n");
+  assert.equal(op.outputs[2].content, "# 第0章 序章 雪夜\n\n正文丙。\n");
+  assert.equal(op.outputs[3].content, "# 第3章 空山新雨后\n\n正文丁。\n");
+  assert.equal(plan.cleanup.frontmatterLines, 3);
+  assert.equal(plan.cleanup.downloaderHeaders, 1);
+  assert.equal(plan.cleanup.separators, 1);
+});
+
+test("organizer: 模板残留清理、硬折行、段首缩进与行尾空格", () => {
+  const src = [
+    "**标题 作者**",
+    "",
+    "第1章 开始",
+    "",
+    "1",
+    "",
+    "white",
+    "",
+    "Include front/back template",
+    "",
+    "2024年11月12日晚上8点31分",
+    "",
+    "——————",
+    "",
+    "　　第一段被硬  ",
+    "折行。",
+    "",
+    "第二段  ",
+    "",
+    "第三段尾行两个空格  ",
+    "续行。",
+    "",
+    "第2章 继续",
+    "",
+    "第二章正文。",
+    "",
+  ].join("\n");
+  const plan = planSingle("清理.md", src);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  const out = plan.operations[0].outputs[0];
+  assert.equal(out.content, "# 第1章 开始\n\n第一段被硬折行。\n\n第二段\n\n第三段尾行两个空格续行。\n");
+  assert.equal(plan.cleanup.isolatedNumbers, 1);
+  assert.equal(plan.cleanup.styleWords, 1);
+  assert.equal(plan.cleanup.templateInstructions, 1);
+  assert.equal(plan.cleanup.timestamps, 1);
+  assert.equal(plan.cleanup.separators, 1);
+  assert.equal(plan.cleanup.downloaderHeaders, 1);
+});
+
+test("organizer: 粘连标题拆分，前缀归入上一章", () => {
+  const src = [
+    "# 第1章 开始",
+    "",
+    "正文第一段。",
+    "",
+    '这是上一章末句 第2章 约定  "很真实。"陈旭泽评价道。',
+    "",
+    "后续正文。",
+    "",
+  ].join("\n");
+  const plan = planSingle("粘连.md", src);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  const outs = plan.operations[0].outputs;
+  assert.deepEqual(outs.map((o) => o.title), ["第1章 开始", "第2章 约定"]);
+  assert.equal(outs[0].content, "# 第1章 开始\n\n正文第一段。\n\n这是上一章末句\n");
+  assert.equal(outs[1].content, '# 第2章 约定\n\n"很真实。"陈旭泽评价道。\n\n后续正文。\n');
+});
+
+test("organizer: 无标题开头内容不丢弃，作为第0章序章保存", () => {
+  const src = ["开头没有标题的内容。", "", "# 第1章 开始", "", "正文。", ""].join("\n");
+  const plan = planSingle("开头.md", src);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  const outs = plan.operations[0].outputs;
+  assert.deepEqual(outs.map((o) => o.title), ["第0章 序章", "第1章 开始"]);
+  assert.equal(outs[0].content, "# 第0章 序章\n\n开头没有标题的内容。\n");
+});
+
+test("organizer: 重复标题加后缀并同步 H1；重号/缺号/数据问题进报告，不擅自改号", () => {
+  const src = [
+    "# 第1章 同一个标题",
+    "甲。",
+    "# 第1章 同一个标题",
+    "乙。",
+    "# 第3章 另一个标题",
+    "丙。",
+  ].join("\n");
+  const plan = planSingle("重号.md", src);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  const outs = plan.operations[0].outputs;
+  assert.deepEqual(outs.map((o) => o.title), ["第1章 同一个标题", "第1章 同一个标题（2）", "第3章 另一个标题"]);
+  assert.deepEqual(outs.map((o) => o.path), ["第1章 同一个标题.md", "第1章 同一个标题（2）.md", "第3章 另一个标题.md"]);
+  assert.match(outs[1].content, /^# 第1章 同一个标题（2）\n\n乙。\n$/);
+  assert.ok(plan.anomalies.some((a) => a.includes("重复章号") && a.includes("1")));
+  assert.ok(plan.anomalies.some((a) => a.includes("缺号") && a.includes("2")));
+});
+
+test("organizer: 显式版本标题保留双版本并加版本后缀", () => {
+  const src = [
+    "# 原版",
+    "# 第1章 开始",
+    "原版正文。",
+    "2024修订版",
+    "# 第1章 开始",
+    "修订版正文。",
+  ].join("\n");
+  const plan = planSingle("多版本.md", src);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  const outs = plan.operations[0].outputs;
+  assert.deepEqual(outs.map((o) => o.title), ["第1章 开始（原版）", "第1章 开始（2024修订版）"]);
+  assert.deepEqual(outs.map((o) => o.content), [
+    "# 第1章 开始（原版）\n\n原版正文。\n",
+    "# 第1章 开始（2024修订版）\n\n修订版正文。\n",
+  ]);
+});
+
+test("organizer: 文件夹递归自动判定——单章改名、多章拆分、区间/无关文件跳过", () => {
+  const files = [
+    ["作品/【娱乐圈的不正常系统】第一章 狐媚性奴杨幂.md", "# 第一章 狐媚性奴杨幂\n\n正文甲。\n"],
+    ["作品/【书】12 章 偷窥妈妈.md", "# 12 章 偷窥妈妈\n\n正文十二。\n"],
+    ["作品/第 2 章：约定.md", "# 第02章：约定\n\n正文乙。\n"],
+    ["作品/Chapter 03: Intro.md", "# Chapter 03: Intro\n\nEnglish body.\n"],
+    ["作品/第1-3章.md", "# 区间文件\n"],
+    ["作品/普通文档.md", "普通内容。\n"],
+    ["作品/子目录/合集.md", "第1章 开始\n甲。\n第2章 继续\n乙。\n"],
+  ];
+  const plan = planFolder("作品", files);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  const bySource = new Map(plan.operations.map((o) => [o.sourcePath, o]));
+  const op1 = bySource.get("作品/【娱乐圈的不正常系统】第一章 狐媚性奴杨幂.md");
+  assert.equal(op1.kind, "rename");
+  assert.equal(op1.targetPath, "作品/第1章 狐媚性奴杨幂.md");
+  assert.equal(op1.content, "# 第1章 狐媚性奴杨幂\n\n正文甲。\n");
+  assert.equal(bySource.get("作品/【书】12 章 偷窥妈妈.md").targetPath, "作品/第12章 偷窥妈妈.md");
+  assert.equal(bySource.get("作品/第 2 章：约定.md").targetPath, "作品/第2章 约定.md");
+  assert.equal(bySource.get("作品/第 2 章：约定.md").content, "# 第2章 约定\n\n正文乙。\n");
+  assert.equal(bySource.get("作品/Chapter 03: Intro.md").targetPath, "作品/Chapter 3 Intro.md");
+  assert.equal(bySource.get("作品/Chapter 03: Intro.md").content, "# Chapter 3 Intro\n\nEnglish body.\n");
+  const split = bySource.get("作品/子目录/合集.md");
+  assert.equal(split.kind, "split");
+  assert.deepEqual(split.outputs.map((o) => o.path), ["作品/子目录/第1章 开始.md", "作品/子目录/第2章 继续.md"]);
+  assert.ok(plan.skipped.some((s) => s.path === "作品/第1-3章.md" && s.reason.includes("区间")));
+  assert.ok(plan.skipped.some((s) => s.path === "作品/普通文档.md"));
+});
+
+test("organizer: 同一目录跨文件重名加后缀，校验通过且 H1 与文件名一致", () => {
+  const files = [
+    ["a/第一章 同名.md", "# 第一章 同名\n\n甲。\n"],
+    ["a/第1章 同名.md", "# 第1章 同名\n\n乙。\n"],
+  ];
+  const plan = planFolder("a", files);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  const targets = plan.operations.filter((o) => o.kind === "rename").map((o) => o.targetPath).sort();
+  assert.deepEqual(targets, ["a/第1章 同名（2）.md"]);
+  const suffixed = plan.operations.find((o) => o.targetPath === "a/第1章 同名（2）.md");
+  assert.match(suffixed.content, /^# 第1章 同名（2）\n\n/);
+  assert.ok(plan.skipped.some((s) => s.path === "a/第1章 同名.md"));
+});
+
+test("organizer: 校验能拦住正文被篡改、伪造段落、重复段落与 H1 不一致", () => {
+  const plan = planSingle("校验.md", "# 第1章 标题\n\n原文一段。\n\n原文二段。\n\n# 第2章 另一章\n\n原文三。\n");
+  assert.equal(plan.validation.ok, true);
+  const tampered = structuredClone(plan);
+  tampered.operations[0].outputs[0].content = "# 第1章 标题\n\n原文一段。\n\n编造的内容。\n";
+  const v1 = cf.validateOrganizerPlan(tampered);
+  assert.equal(v1.ok, false);
+  assert.ok(v1.errors.some((e) => e.includes("字符级") || e.includes("段落")));
+
+  const dup = structuredClone(plan);
+  dup.operations[0].outputs[0].content = "# 第1章 标题\n\n重复段。\n\n重复段。\n";
+  const v2 = cf.validateOrganizerPlan(dup);
+  assert.equal(v2.ok, false);
+  assert.ok(v2.errors.some((e) => e.includes("重复段落")));
+
+  const badName = structuredClone(plan);
+  badName.operations[0].outputs[0].path = "作品/乱名.md";
+  const v3 = cf.validateOrganizerPlan(badName);
+  assert.equal(v3.ok, false);
+});
+
+test("organizer: AI 辅助任务仅标记缺失标题，手动应用建议后仍通过校验", () => {
+  const src = "# 第1章\n\n这是正文，没有本地可确认标题。\n\n# 第2章 已有标题\n\n第二章正文。\n";
+  const plan = planSingle("缺标题.md", src);
+  assert.equal(plan.aiTasks.length, 1);
+  assert.equal(plan.aiTasks[0].kind, "title");
+  assert.equal(plan.operations[0].outputs[0].title, "第1章");
+  const next = cf.applyOrganizerAiSuggestions(plan, [{ taskId: plan.aiTasks[0].id, title: "雪夜来客" }]);
+  assert.equal(next.validation.ok, true, next.validation.errors.join("; "));
+  assert.deepEqual(next.operations[0].outputs.map((o) => o.title), ["第1章 雪夜来客", "第2章 已有标题"]);
+  assert.match(next.operations[0].outputs[0].content, /^# 第1章 雪夜来客\n\n/);
+});
+
+test("organizer: 执行器备份源与覆盖目标、临时目录校验后写入、源移入回收站", async () => {
+  const splitSrc = "# 第1章 开始\n\n新正文。\n\n# 第2章 继续\n\n新二。\n";
+  const plan = planSingle("作品/合集.md", splitSrc, ["作品/合集.md", "作品/第1章 开始.md"]);
+  const files = new Map([
+    ["作品/合集.md", splitSrc],
+    ["作品/第1章 开始.md", "旧同名文件"],
+  ]);
+  const log = [];
+  const io = {
+    exists: async (p) => files.has(p),
+    readBytes: async (p) => bytesOf(files.get(p)),
+    writeFile: async (p, bytes) => { log.push(["write", p]); files.set(p, new TextDecoder().decode(bytes)); },
+    trash: async (p) => { log.push(["trash", p]); files.delete(p); },
+    backupFiles: async (entries) => { log.push(["backup", entries.map((e) => e.path)]); return ".obsidian/plugins/color-format/backups/doc-organizer/test"; },
+    stageFiles: async (entries) => { log.push(["stage", entries.map((e) => e.path)]); return ".obsidian/plugins/color-format/tmp/test"; },
+    cleanupStage: async (p) => { log.push(["cleanup", p]); },
+  };
+  const report = await cf.executeOrganizerPlan(plan, io);
+  assert.equal(report.ok, true, report.errors.join("; "));
+  assert.equal(files.get("作品/第1章 开始.md"), "# 第1章 开始\n\n新正文。\n");
+  assert.equal(files.has("作品/合集.md"), false);
+  const backup = log.find((x) => x[0] === "backup");
+  assert.ok(backup && backup[1].includes("作品/合集.md") && backup[1].includes("作品/第1章 开始.md"));
+  assert.ok(log.some((x) => x[0] === "stage"));
+  assert.ok(log.some((x) => x[0] === "cleanup"));
+  assert.ok(log.some((x) => x[0] === "trash" && x[1] === "作品/合集.md"));
+  const text = cf.formatOrganizerReport(report);
+  assert.match(text, /生成.*2/);
+  assert.match(text, /第1章 开始/);
+  assert.match(text, /备份/);
+});
+
+test("organizer: 写入阶段失败整体回滚，不删源、恢复已覆盖目标", async () => {
+  const splitSrc = "# 第1章 开始\n\n新正文。\n\n# 第2章 继续\n\n新二。\n";
+  const plan = planSingle("作品/合集.md", splitSrc, ["作品/合集.md", "作品/第1章 开始.md"]);
+  const files = new Map([
+    ["作品/合集.md", splitSrc],
+    ["作品/第1章 开始.md", "旧同名文件"],
+  ]);
+  let writes = 0;
+  const io = {
+    exists: async (p) => files.has(p),
+    readBytes: async (p) => bytesOf(files.get(p)),
+    writeFile: async (p, bytes) => {
+      writes += 1;
+      if (p !== "作品/第2章 继续.md") files.set(p, new TextDecoder().decode(bytes));
+      else throw new Error("disk full");
+    },
+    trash: async (p) => { files.delete(p); },
+    backupFiles: async () => "backup/test",
+    stageFiles: async () => "tmp/test",
+    cleanupStage: async () => {},
+  };
+  const report = await cf.executeOrganizerPlan(plan, io);
+  assert.equal(report.ok, false);
+  assert.equal(files.get("作品/第1章 开始.md"), "旧同名文件");
+  assert.ok(files.has("作品/合集.md"));
+});
+
+test("organizer: 校验失败时执行器零写入", async () => {
+  const plan = planSingle("作品/合集.md", "# 第1章 开始\n\n新正文。\n\n# 第2章 继续\n\n新二。\n");
+  plan.operations[0].outputs[0].content = "# 第1章 开始\n\n被篡改。\n";
+  let touched = false;
+  const io = {
+    exists: async () => { touched = true; return false; },
+    readBytes: async () => { touched = true; return bytesOf(""); },
+    writeFile: async () => { touched = true; },
+    trash: async () => { touched = true; },
+    backupFiles: async () => { touched = true; return ""; },
+    stageFiles: async () => { touched = true; return ""; },
+    cleanupStage: async () => {},
+  };
+  const report = await cf.executeOrganizerPlan(plan, io);
+  assert.equal(report.ok, false);
+  assert.equal(touched, false);
+});
+
+test("organizer: 设置默认值、旧配置兼容与设置页新 tab", () => {
+  assert.equal(cf.DEFAULT_SETTINGS.docOrganizer.previewBeforeApply, true);
+  assert.equal(cf.DEFAULT_SETTINGS.docOrganizer.recursive, true);
+  assert.ok(cf.DEFAULT_SETTINGS.docOrganizer.backupDir.includes("backups/doc-organizer"));
+  const merged = cf.mergeSettings({});
+  assert.deepEqual(merged.docOrganizer, cf.DEFAULT_SETTINGS.docOrganizer);
+  const custom = cf.mergeSettings({ docOrganizer: { previewBeforeApply: false, recursive: false, backupDir: " 我的备份 " } });
+  assert.equal(custom.docOrganizer.previewBeforeApply, false);
+  assert.equal(custom.docOrganizer.recursive, false);
+  assert.equal(custom.docOrganizer.backupDir, "我的备份");
+  assert.deepEqual(cf.SETTINGS_TABS.map((t) => t.id), ["ai", "organizer", "typeset", "palette", "about"]);
+  const tab = cf.SETTINGS_TABS.find((t) => t.id === "organizer");
+  assert.equal(tab.title, "文档整理小助手");
+  const paths = tab.sections.flatMap((s) => s.controls).map((c) => c.path);
+  assert.ok(paths.includes("docOrganizer.previewBeforeApply"));
+  assert.ok(paths.includes("docOrganizer.recursive"));
+  assert.ok(paths.includes("docOrganizer.backupDir"));
+  assert.equal(cf.isFileExplorerMenuSource("file-explorer-context-menu"), true);
+  assert.equal(cf.isFileExplorerMenuSource("file-explorer"), true);
+  assert.equal(cf.isFileExplorerMenuSource("editor-menu"), false);
+});
+
+test("organizer: 文件栏右键菜单注册——仅 .md/文件夹显示「一键整理」", () => {
+  const handlers = [];
+  const plugin = {
+    registerEvent() {},
+    app: {
+      workspace: {
+        on(name, cb) {
+          if (name === "file-menu") handlers.push(cb);
+          return { name };
+        },
+      },
+    },
+  };
+  cf.registerOrganizerFileMenu(plugin);
+  assert.equal(handlers.length, 1);
+  const makeMenu = () => {
+    const items = [];
+    return {
+      items,
+      addItem(cb) {
+        const item = {
+          title: "",
+          icon: "",
+          click: null,
+          setTitle(t) { this.title = t; return this; },
+          setIcon(i) { this.icon = i; return this; },
+          onClick(fn) { this.click = fn; return this; },
+        };
+        cb(item);
+        items.push(item);
+      },
+    };
+  };
+  let menu = makeMenu();
+  handlers[0](menu, new obsidianStub.TFile("a.md"), "file-explorer-context-menu");
+  assert.equal(menu.items.length, 1);
+  assert.equal(menu.items[0].title, "一键整理");
+  assert.equal(menu.items[0].icon, "folder-tree");
+  assert.equal(typeof menu.items[0].click, "function");
+
+  menu = makeMenu();
+  handlers[0](menu, new obsidianStub.TFolder("作品"), "file-explorer-context-menu");
+  assert.equal(menu.items.length, 1);
+
+  menu = makeMenu();
+  handlers[0](menu, new obsidianStub.TFile("a.txt"), "file-explorer-context-menu");
+  assert.equal(menu.items.length, 0);
+
+  menu = makeMenu();
+  handlers[0](menu, new obsidianStub.TFile("a.md"), "tab-header");
+  assert.equal(menu.items.length, 0);
+});

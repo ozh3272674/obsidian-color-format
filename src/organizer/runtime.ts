@@ -1,0 +1,344 @@
+// 文档整理小助手 · Obsidian 运行时胶水（菜单、Vault/备份 IO、AI 可用性、报告）
+import * as obsidian from "obsidian";
+import { diag, errText } from "../debug/diag";
+import { ReportModal } from "../ui/reportModal";
+import { OrganizerPreviewModal } from "../ui/organizerModal";
+import {
+  DEFAULT_ORGANIZER_BACKUP_DIR,
+  formatOrganizerReport,
+  isFileExplorerMenuSource,
+  planOrganizer,
+} from "./core";
+import { executeOrganizerPlan } from "./executor";
+import { runOrganizerAiAssist } from "./ai";
+
+declare const require: ((id: string) => any) | undefined;
+
+function nodeFs() {
+  try {
+    return typeof require === "function" ? require("fs") : null;
+  } catch {
+    return null;
+  }
+}
+function nodePath() {
+  try {
+    return typeof require === "function" ? require("path") : null;
+  } catch {
+    return null;
+  }
+}
+
+function pad2(n: any) {
+  return String(n).padStart(2, "0");
+}
+function timestamp() {
+  const d = new Date();
+  return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}-${String(d.getMilliseconds()).padStart(3, "0")}`;
+}
+
+function isFolderTarget(target: any) {
+  return target instanceof obsidian.TFolder || Array.isArray(target?.children);
+}
+
+function isOrganizerDesktop() {
+  return !(obsidian.Platform && obsidian.Platform.isDesktopApp === false);
+}
+
+export function registerOrganizerFileMenu(plugin: any) {
+  if (!isOrganizerDesktop()) return;
+  plugin.registerEvent(
+    plugin.app.workspace.on("file-menu", (menu: any, file: any, source: any) => {
+      if (!isFileExplorerMenuSource(source)) return;
+      const isFile = file instanceof obsidian.TFile;
+      const isFolder = file instanceof obsidian.TFolder || Array.isArray(file?.children);
+      if (!isFile && !isFolder) return;
+      if (isFile && file.extension !== "md") return;
+      menu.addItem((item: any) =>
+        item
+          .setTitle("一键整理")
+          .setIcon("folder-tree")
+          .onClick(() => {
+            void runOrganizerForTarget(plugin, file);
+          })
+      );
+    })
+  );
+  diag("organizer: 文件栏右键菜单已注册", {});
+}
+
+function defaultOrganizerSettings(plugin: any) {
+  return Object.assign(
+    { previewBeforeApply: true, recursive: true, backupDir: DEFAULT_ORGANIZER_BACKUP_DIR },
+    plugin.settings?.docOrganizer || {}
+  );
+}
+
+async function collectSources(app: any, target: any, settings: any) {
+  const file = target;
+  const folderTarget = isFolderTarget(target);
+  const allFiles = app.vault.getFiles ? app.vault.getFiles() : app.vault.getMarkdownFiles ? app.vault.getMarkdownFiles() : [];
+  const existingPaths = allFiles.map((f: any) => f.path);
+  if (!folderTarget) {
+    if (!file || file.extension !== "md") throw new Error("只能整理 Markdown（.md）文档");
+    const bytes = await app.vault.readBinary(file);
+    return {
+      targetPath: file.path,
+      isFolder: false,
+      files: [{ path: file.path, bytes }],
+      existingPaths,
+    };
+  }
+  const folderPath = String(file.path || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  const backupDir = String(settings.backupDir || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  const backupIsRelative = backupDir && !/^[A-Za-z]:\//.test(backupDir) && !backupDir.startsWith("/");
+  const mdFiles = (app.vault.getMarkdownFiles ? app.vault.getMarkdownFiles() : allFiles).filter((f: any) => {
+    const p = String(f.path).replace(/\\/g, "/");
+    if (folderPath && !p.startsWith(folderPath + "/")) return false;
+    if (settings.recursive === false && folderPath) {
+      const rel = p.slice(folderPath.length + 1);
+      if (rel.includes("/")) return false;
+    }
+    if (backupIsRelative && (p === backupDir || p.startsWith(backupDir + "/"))) return false;
+    if (p.startsWith(".obsidian/")) return false;
+    return /\.md$/i.test(p);
+  });
+  const files: any[] = [];
+  for (const f of mdFiles) {
+    const bytes = await app.vault.readBinary(f);
+    files.push({ path: f.path, bytes });
+  }
+  return {
+    targetPath: folderPath || "/",
+    isFolder: true,
+    files,
+    existingPaths,
+  };
+}
+
+function createVaultOrganizerIO(plugin: any) {
+  const app = plugin.app;
+  const fs = nodeFs();
+  const path = nodePath();
+  const basePath = typeof app.vault.adapter?.getBasePath === "function" ? app.vault.adapter.getBasePath() : "";
+  const organizerSettings = defaultOrganizerSettings(plugin);
+  const backupSetting = String(organizerSettings.backupDir || DEFAULT_ORGANIZER_BACKUP_DIR).trim() || DEFAULT_ORGANIZER_BACKUP_DIR;
+
+  function resolveBackupRoot() {
+    if (!fs || !path) throw new Error("桌面文件系统模块不可用");
+    if (path.isAbsolute(backupSetting)) return backupSetting;
+    return path.join(basePath || ".", backupSetting.replace(/^\/+/, ""));
+  }
+  function resolveTempRoot() {
+    if (!fs || !path) throw new Error("桌面文件系统模块不可用");
+    return path.join(basePath || ".", ".obsidian", "plugins", "color-format", ".tmp");
+  }
+  function toBytes(input: any) {
+    if (input instanceof Uint8Array) return input;
+    if (input instanceof ArrayBuffer) return new Uint8Array(input);
+    if (ArrayBuffer.isView(input)) return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+    return new Uint8Array(input || []);
+  }
+  function toText(bytes: any) {
+    return new TextDecoder("utf-8").decode(toBytes(bytes));
+  }
+  async function ensureParentFolder(filePath: string) {
+    const dir = filePath.replace(/\\/g, "/").split("/").slice(0, -1).join("/");
+    if (!dir) return;
+    const parts = dir.split("/").filter(Boolean);
+    let cur = "";
+    for (const part of parts) {
+      cur = cur ? `${cur}/${part}` : part;
+      if (app.vault.getAbstractFileByPath(cur)) continue;
+      try {
+        await app.vault.createFolder(cur);
+      } catch (e: any) {
+        if (!app.vault.getAbstractFileByPath(cur)) throw e;
+      }
+    }
+  }
+  return {
+    async exists(p: string) {
+      const hit = app.vault.getAbstractFileByPath(p);
+      if (hit) return true;
+      if (app.vault.adapter?.exists) {
+        try {
+          return Boolean(await app.vault.adapter.exists(p));
+        } catch {
+          return false;
+        }
+      }
+      return false;
+    },
+    async readBytes(p: string) {
+      const hit = app.vault.getAbstractFileByPath(p);
+      if (hit instanceof obsidian.TFile) {
+        return new Uint8Array(await app.vault.readBinary(hit));
+      }
+      if (app.vault.adapter?.readBinary) {
+        return new Uint8Array(await app.vault.adapter.readBinary(p));
+      }
+      throw new Error(`读取失败：${p}`);
+    },
+    async writeFile(p: string, bytes: any) {
+      const text = toText(bytes);
+      const hit = app.vault.getAbstractFileByPath(p);
+      if (hit instanceof obsidian.TFile) {
+        await app.vault.modify(hit, text);
+        return;
+      }
+      await ensureParentFolder(p);
+      await app.vault.create(p, text);
+    },
+    async trash(p: string) {
+      const hit = app.vault.getAbstractFileByPath(p);
+      if (!hit) return;
+      if (app.fileManager?.trashFile) {
+        await app.fileManager.trashFile(hit);
+        return;
+      }
+      if (app.vault.delete) {
+        await app.vault.delete(hit);
+        return;
+      }
+      throw new Error(`无法移入回收站：${p}`);
+    },
+    async backupFiles(entries: any[]) {
+      if (!fs || !path) throw new Error("桌面文件系统模块不可用");
+      const root = resolveBackupRoot();
+      let dir = path.join(root, timestamp());
+      let n = 2;
+      while (fs.existsSync(dir)) {
+        dir = path.join(root, `${timestamp()}-${n}`);
+        n += 1;
+      }
+      fs.mkdirSync(dir, { recursive: true });
+      const manifest: any[] = [];
+      for (const entry of entries) {
+        const rel = String(entry.path).replace(/\\/g, "/").replace(/^\/+/, "");
+        if (rel.split("/").some((seg: string) => seg === "..")) throw new Error(`非法备份路径：${entry.path}`);
+        const dest = path.join(dir, ...rel.split("/"));
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        const bytes = toBytes(entry.bytes);
+        fs.writeFileSync(dest, bytes);
+        manifest.push({ path: rel, bytes: bytes.byteLength });
+      }
+      fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ createdAt: new Date().toISOString(), files: manifest }, null, 2), "utf8");
+      return dir;
+    },
+    async stageFiles(entries: any[]) {
+      if (!fs || !path) throw new Error("桌面文件系统模块不可用");
+      const dir = path.join(resolveTempRoot(), `doc-organizer-${timestamp()}`);
+      fs.mkdirSync(dir, { recursive: true });
+      try {
+        for (let i = 0; i < entries.length; i += 1) {
+          const entry = entries[i];
+          const rel = String(entry.path).replace(/\\/g, "/").replace(/^\/+/, "");
+          if (rel.split("/").some((seg: string) => seg === "..")) throw new Error(`非法临时路径：${entry.path}`);
+          const dest = path.join(dir, ...rel.split("/"));
+          fs.mkdirSync(path.dirname(dest), { recursive: true });
+          fs.writeFileSync(dest, toBytes(entry.bytes));
+        }
+      } catch (err) {
+        try {
+          fs.rmSync(dir, { recursive: true, force: true });
+        } catch {
+        }
+        throw err;
+      }
+      return dir;
+    },
+    async cleanupStage(stagePath: string) {
+      if (!fs) return;
+      try {
+        fs.rmSync(stagePath, { recursive: true, force: true });
+      } catch {
+      }
+    },
+  };
+}
+
+async function executeOrganizerFinal(plugin: any, plan: any) {
+  const report = await executeOrganizerPlan(plan, createVaultOrganizerIO(plugin));
+  report.targetPath = plan.targetPath;
+  diag("organizer: 执行结束", {
+    target: plan.targetPath,
+    ok: report.ok,
+    generated: report.generatedCount,
+    errors: (report.errors || []).length,
+    validationErrors: (report.validationErrors || []).length,
+  });
+  new ReportModal(plugin.app, report.ok ? "文档整理小助手 · 完成报告" : "文档整理小助手 · 失败报告", formatOrganizerReport(report)).open();
+  if (report.ok) new obsidian.Notice(`一键整理完成：生成 ${report.generatedCount} 个文档`);
+  else new obsidian.Notice("一键整理失败：未完成，详见报告", 6e3);
+  return report;
+}
+
+export async function runOrganizerForTarget(plugin: any, target: any) {
+  try {
+    diag("organizer: 开始", { target: target?.path || "", isFolder: isFolderTarget(target) });
+    const settings = defaultOrganizerSettings(plugin);
+    const collected = await collectSources(plugin.app, target, settings);
+    const plan = planOrganizer({
+      targetPath: collected.targetPath,
+      isFolder: collected.isFolder,
+      files: collected.files,
+      existingPaths: collected.existingPaths,
+      settings,
+    });
+    const finish = async (finalPlan: any) => {
+      try {
+        await executeOrganizerFinal(plugin, finalPlan);
+      } catch (err: any) {
+        diag("organizer: 执行异常", { error: errText(err) });
+        new obsidian.Notice(`一键整理失败：${err?.message || String(err)}`, 8e3);
+        const failReport = {
+          ok: false,
+          targetPath: plan.targetPath,
+          generatedCount: 0,
+          operations: plan.operations,
+          skipped: plan.skipped,
+          anomalies: plan.anomalies,
+          cleanup: plan.cleanup,
+          errors: [`执行异常：${err?.message || String(err)}`],
+          validationErrors: [],
+        };
+        new ReportModal(plugin.app, "文档整理小助手 · 失败报告", formatOrganizerReport(failReport)).open();
+      }
+    };
+    if (!settings.previewBeforeApply) {
+      await finish(plan);
+      return;
+    }
+    const apiKey = (typeof plugin.resolveApiKey === "function" ? plugin.resolveApiKey() : plugin.settings?.model?.apiKey) || "";
+    const aiUnavailable = !apiKey
+      ? "未配置 API Key"
+      : !plugin.settings?.consentAccepted
+        ? "尚未确认「已阅览发送范围说明」"
+        : "";
+    const modal = new OrganizerPreviewModal(plugin.app, plan, {
+      aiUnavailable,
+      onConfirm: finish,
+      onAiAssist: async (localPlan: any) => {
+        const res = await runOrganizerAiAssist(localPlan, {
+          apiKey,
+          consentAccepted: Boolean(plugin.settings?.consentAccepted),
+          baseUrl: plugin.settings?.model?.baseUrl,
+          model: plugin.settings?.model?.model,
+        });
+        if (res.errors && res.errors.length > 0) {
+          new obsidian.Notice(res.errors.join("；"), 6e3);
+          diag("organizer: AI 辅助有错误", { errors: res.errors });
+        }
+        if (res.errors && res.errors.length > 0) {
+          res.plan.anomalies = [...(res.plan.anomalies || []), ...res.errors.map((e: string) => `AI 辅助：${e}`)];
+        }
+        return res.plan;
+      },
+    });
+    modal.open();
+  } catch (err: any) {
+    diag("organizer: 规划失败", { error: errText(err) });
+    new obsidian.Notice(`一键整理失败：${err?.message || String(err)}`, 8e3);
+  }
+}

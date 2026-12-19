@@ -1,4 +1,5 @@
 import { MAX_SKILL_CHARS } from "../prompt/assemble";
+import { DEFAULT_ORGANIZER_BACKUP_DIR } from "../organizer/core";
 var FEATURE_META = [
   // ===== 纯规则：不调模型 =====
   { key: "htmlClean", code: "H01", name: "\u6E05\u7406 HTML \u6B8B\u7559", desc: "\u89E3\u7801 HTML \u5B9E\u4F53\uFF0C\u53BB\u6389\u6B8B\u7559\u6807\u7B7E\u4E0E\u6CE8\u91CA", engine: "rule", risky: false },
@@ -49,7 +50,12 @@ var DEFAULT_SETTINGS = {
   taskPrompts: {},
   sectionCollapsed: [],
   features: DEFAULT_FEATURES,
-  oneClickPicks: []
+  oneClickPicks: [],
+  docOrganizer: {
+    previewBeforeApply: true,
+    recursive: true,
+    backupDir: DEFAULT_ORGANIZER_BACKUP_DIR
+  }
 };
 function mergeSettings(raw: any) {
   const s = raw ?? {};
@@ -83,7 +89,17 @@ function mergeSettings(raw: any) {
     taskPrompts: pickTaskPrompts(s.taskPrompts),
     // 折叠状态：只收字符串、去重、长度封顶；不校验 id 是否存在——
     // 删掉的分节残留的 id 只是无效项，硬校验反而让升级后整份设置被判坏。
-    sectionCollapsed: pickCollapsed(s.sectionCollapsed)
+    sectionCollapsed: pickCollapsed(s.sectionCollapsed),
+    docOrganizer: pickDocOrganizer(s.docOrganizer)
+  };
+}
+function pickDocOrganizer(raw: any) {
+  const o = raw && typeof raw === "object" ? raw : {};
+  const dir = typeof o.backupDir === "string" ? o.backupDir.trim().slice(0, 500) : "";
+  return {
+    previewBeforeApply: o.previewBeforeApply !== false,
+    recursive: o.recursive !== false,
+    backupDir: dir || DEFAULT_ORGANIZER_BACKUP_DIR
   };
 }
 function pickModel(raw: any) {
@@ -137,4 +153,4 @@ function toDiskShape(settings: any) {
   };
 }
 
-export { FEATURE_META, DEFAULT_FEATURES, DEFAULT_SETTINGS, mergeSettings, pickModel, pickTaskPrompts, pickCollapsed, numOr0, pickRefreshMinutes, toDiskShape };
+export { FEATURE_META, DEFAULT_FEATURES, DEFAULT_SETTINGS, mergeSettings, pickModel, pickTaskPrompts, pickCollapsed, pickDocOrganizer, numOr0, pickRefreshMinutes, toDiskShape };

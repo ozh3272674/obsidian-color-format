@@ -208,6 +208,1065 @@ function rangeLabel(range2) {
   return "\u5168\u6587\u5206\u6BB5\u5904\u7406";
 }
 
+// src/organizer/core.ts
+var DEFAULT_ORGANIZER_BACKUP_DIR = ".obsidian/plugins/color-format/backups/doc-organizer";
+function createEmptyCleanup() {
+  return {
+    isolatedNumbers: 0,
+    styleWords: 0,
+    templateInstructions: 0,
+    timestamps: 0,
+    downloaderHeaders: 0,
+    separators: 0,
+    frontmatterLines: 0,
+    versionHeadings: 0
+  };
+}
+function normalizeLineEndings(text) {
+  return String(text ?? "").replace(/\r\n|\n\r|\r|\n/g, "\n");
+}
+function toBytes(input) {
+  if (input instanceof Uint8Array) return input;
+  if (input instanceof ArrayBuffer) return new Uint8Array(input);
+  if (ArrayBuffer.isView(input)) return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+  if (typeof input === "string") return new TextEncoder().encode(input);
+  return new Uint8Array();
+}
+function decodeSourceBytes(input) {
+  let bytes = toBytes(input);
+  let hadBom = false;
+  if (bytes.length >= 3 && bytes[0] === 239 && bytes[1] === 187 && bytes[2] === 191) {
+    hadBom = true;
+    bytes = bytes.slice(3);
+  }
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return { text: text.replace(/^\uFEFF/, ""), encoding: hadBom ? "UTF-8 (BOM)" : "UTF-8", hadBom };
+  } catch {
+    try {
+      const text = new TextDecoder("gb18030").decode(bytes);
+      return { text: text.replace(/^\uFEFF/, ""), encoding: "GB18030", hadBom };
+    } catch {
+      return {
+        text: new TextDecoder("utf-8").decode(bytes).replace(/^\uFEFF/, ""),
+        encoding: "UTF-8 (\u5BB9\u9519)",
+        hadBom
+      };
+    }
+  }
+}
+function parseChineseNumber(raw) {
+  let s = String(raw ?? "").trim().replace(/[０-９]/g, (ch) => String(ch.charCodeAt(0) - 65296));
+  if (/^\d+$/.test(s)) return Number.parseInt(s, 10);
+  const digits = {
+    \u96F6: 0,
+    "\u3007": 0,
+    \u4E00: 1,
+    \u58F9: 1,
+    \u4E8C: 2,
+    \u4E24: 2,
+    \u8D30: 2,
+    \u4E09: 3,
+    \u53C1: 3,
+    \u56DB: 4,
+    \u8086: 4,
+    \u4E94: 5,
+    \u4F0D: 5,
+    \u516D: 6,
+    \u9646: 6,
+    \u4E03: 7,
+    \u67D2: 7,
+    \u516B: 8,
+    \u634C: 8,
+    \u4E5D: 9,
+    \u7396: 9
+  };
+  const units = { \u5341: 10, \u62FE: 10, \u767E: 100, \u4F70: 100, \u5343: 1e3, \u4EDF: 1e3 };
+  let total = 0;
+  let section = 0;
+  let number = 0;
+  let any = false;
+  for (const ch of s) {
+    if (ch in digits) {
+      number = digits[ch];
+      any = true;
+    } else if (ch in units) {
+      any = true;
+      if (number === 0) number = 1;
+      section += number * units[ch];
+      number = 0;
+    } else if (ch === "\u4E07" || ch === "\u842C") {
+      any = true;
+      section += number;
+      if (section === 0) section = 1;
+      total += section * 1e4;
+      section = 0;
+      number = 0;
+    } else {
+      return Number.NaN;
+    }
+  }
+  if (!any) return Number.NaN;
+  return total + section + number;
+}
+function normalizePath(path) {
+  return String(path ?? "").replace(/\\/g, "/").replace(/\/+/g, "/").replace(/^\/+/, "").replace(/\/+$/, "");
+}
+function dirname(path) {
+  const p = normalizePath(path);
+  const i = p.lastIndexOf("/");
+  return i < 0 ? "" : p.slice(0, i);
+}
+function basename(path) {
+  const p = normalizePath(path);
+  const i = p.lastIndexOf("/");
+  return i < 0 ? p : p.slice(i + 1);
+}
+function joinPath(dir, name) {
+  const d = normalizePath(dir);
+  return d ? `${d}/${name}` : name;
+}
+function stripMdExt(name) {
+  return String(name ?? "").replace(/\.md$/i, "");
+}
+function stripLeadingSep(s) {
+  return String(s ?? "").replace(/^[\s\u3000:：.、\-]+/, "");
+}
+function readNumberToken(tok) {
+  const normalized = String(tok ?? "").replace(/[０-９]/g, (ch) => String(ch.charCodeAt(0) - 65296));
+  if (/^\d+$/.test(normalized)) return Number.parseInt(normalized, 10);
+  return parseChineseNumber(tok);
+}
+var CN_DI_RE = /^第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/;
+var CN_NO_DI_RE = /^([0-9０-９]+)\s*章/;
+var EN_RE = /^Chapter\s+0*([0-9]+)\b/i;
+var PREFACE_RE = /^(序章|前言|引子|楔子)(?=$|[\s\u3000:：])/;
+function shouldRejectNarrative(restRaw, titleText) {
+  if (/^[\s\u3000:：.、\-]/.test(restRaw)) return false;
+  const t = String(titleText ?? "").trim();
+  return t.length > 12 || /[。！？；…]$/.test(t);
+}
+function parseMarkerAtStart(content, isHeading) {
+  let m;
+  if (m = CN_DI_RE.exec(content)) {
+    const n = readNumberToken(m[1]);
+    if (!Number.isFinite(n)) return null;
+    const restRaw = content.slice(m[0].length);
+    const sep = /\s{2,}/.exec(stripLeadingSep(restRaw));
+    const stripped = stripLeadingSep(restRaw);
+    let titleText = "";
+    let bodyText = "";
+    if (sep) {
+      titleText = stripped.slice(0, sep.index).trim();
+      bodyText = stripped.slice(sep.index).trimStart();
+    } else {
+      titleText = stripped.trim();
+    }
+    if (!isHeading && shouldRejectNarrative(restRaw, titleText)) return null;
+    return { kind: "cn", number: n, prefaceKind: "", titleText, bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
+  }
+  if (m = CN_NO_DI_RE.exec(content)) {
+    const n = readNumberToken(m[1]);
+    if (!Number.isFinite(n)) return null;
+    const restRaw = content.slice(m[0].length);
+    const stripped = stripLeadingSep(restRaw);
+    const sep = /\s{2,}/.exec(stripped);
+    let titleText = "";
+    let bodyText = "";
+    if (sep) {
+      titleText = stripped.slice(0, sep.index).trim();
+      bodyText = stripped.slice(sep.index).trimStart();
+    } else {
+      titleText = stripped.trim();
+    }
+    if (!isHeading && shouldRejectNarrative(restRaw, titleText)) return null;
+    return { kind: "cn", number: n, prefaceKind: "", titleText, bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
+  }
+  if (m = EN_RE.exec(content)) {
+    const n = Number.parseInt(m[1], 10);
+    const restRaw = content.slice(m[0].length);
+    const stripped = stripLeadingSep(restRaw);
+    const sep = /\s{2,}/.exec(stripped);
+    let titleText = "";
+    let bodyText = "";
+    if (sep) {
+      titleText = stripped.slice(0, sep.index).trim();
+      bodyText = stripped.slice(sep.index).trimStart();
+    } else {
+      titleText = stripped.trim();
+    }
+    if (!isHeading && shouldRejectNarrative(restRaw, titleText)) return null;
+    return { kind: "en", number: n, prefaceKind: "", titleText, bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
+  }
+  if (m = PREFACE_RE.exec(content)) {
+    const restRaw = content.slice(m[0].length);
+    const stripped = stripLeadingSep(restRaw);
+    const sep = /\s{2,}/.exec(stripped);
+    let titleText = "";
+    let bodyText = "";
+    if (sep) {
+      titleText = stripped.slice(0, sep.index).trim();
+      bodyText = stripped.slice(sep.index).trimStart();
+    } else {
+      titleText = stripped.trim();
+    }
+    return { kind: "preface", number: 0, prefaceKind: m[1], titleText, bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
+  }
+  return null;
+}
+function findGluedMarker(content) {
+  const candidates = [];
+  var re1 = /第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/g;
+  let m;
+  while (m = re1.exec(content)) {
+    const idx = m.index;
+    if (idx <= 0 || content.slice(0, idx).trim() === "") continue;
+    const restRaw = content.slice(idx + m[0].length);
+    const stripped = stripLeadingSep(restRaw);
+    const sep = /\s{2,}/.exec(stripped);
+    if (!sep) continue;
+    candidates.push({
+      kind: "cn",
+      number: readNumberToken(m[1]),
+      prefaceKind: "",
+      titleText: stripped.slice(0, sep.index).trim(),
+      bodyText: stripped.slice(sep.index).trimStart(),
+      markerStart: idx,
+      markerEnd: idx + m[0].length
+    });
+  }
+  var re2 = /Chapter\s+0*([0-9]+)\b/gi;
+  while (m = re2.exec(content)) {
+    const idx = m.index;
+    if (idx <= 0 || content.slice(0, idx).trim() === "") continue;
+    const restRaw = content.slice(idx + m[0].length);
+    const stripped = stripLeadingSep(restRaw);
+    const sep = /\s{2,}/.exec(stripped);
+    if (!sep) continue;
+    candidates.push({
+      kind: "en",
+      number: Number.parseInt(m[1], 10),
+      prefaceKind: "",
+      titleText: stripped.slice(0, sep.index).trim(),
+      bodyText: stripped.slice(sep.index).trimStart(),
+      markerStart: idx,
+      markerEnd: idx + m[0].length
+    });
+  }
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => a.markerStart - b.markerStart);
+  return candidates[0];
+}
+function parseLineMarker(line) {
+  const hm = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
+  const isHeading = Boolean(hm);
+  const contentRaw = hm ? hm[1].trim() : line;
+  const leadMatch = /^[\s\u3000]*/.exec(contentRaw);
+  const lead = (leadMatch ? leadMatch[0] : "").length;
+  const content = contentRaw.slice(lead);
+  if (!content) return null;
+  const start = parseMarkerAtStart(content, isHeading);
+  if (start) return { ...start, prefix: "" };
+  if (isHeading) return null;
+  const glued = findGluedMarker(content);
+  if (!glued) return null;
+  return { ...glued, prefix: content.slice(0, glued.markerStart) };
+}
+function parseVersionHeading(line) {
+  const hm = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
+  const content = (hm ? hm[1] : line).trim();
+  if (!content) return null;
+  const m = /^(?:【|\[|（|\()?\s*((?:\d{4}\s*年?\s*)?(?:原版|旧版|新版|修订版|修订|修改版|重制版|精校版|校对版|完结版|正式版)(?:\s*[0-9一二三四五六七八九十]*)?)\s*(?:】|\]|）|\))?\s*[:：]?\s*$/i.exec(content);
+  if (!m) return null;
+  return m[1].replace(/\s+/g, "");
+}
+function parseHeadingTitleText(text) {
+  const t = String(text ?? "").trim();
+  var m;
+  if (m = /第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/.exec(t)) {
+    const n = readNumberToken(m[1]);
+    const rest = t.slice(m.index + m[0].length);
+    return {
+      kind: "cn",
+      number: n,
+      prefaceKind: "",
+      titleText: stripLeadingSep(rest).replace(/\s*[（(]\d+\s*[-~—–至]\s*\d+[)）]\s*$/, "").replace(/[_\s]+$/, "").trim()
+    };
+  }
+  if (m = /(?:^|[^0-9０-９第\-~—–至])([0-9０-９]+)\s*章/.exec(t)) {
+    const rest = t.slice(m.index + m[0].length);
+    return {
+      kind: "cn",
+      number: readNumberToken(m[1]),
+      prefaceKind: "",
+      titleText: stripLeadingSep(rest).replace(/\s*[（(]\d+\s*[-~—–至]\s*\d+[)）]\s*$/, "").replace(/[_\s]+$/, "").trim()
+    };
+  }
+  if (m = /Chapter\s+0*([0-9]+)\b/i.exec(t)) {
+    const rest = t.slice(m.index + m[0].length);
+    return {
+      kind: "en",
+      number: Number.parseInt(m[1], 10),
+      prefaceKind: "",
+      titleText: stripLeadingSep(rest).replace(/\s*[（(]\d+\s*[-~—–至]\s*\d+[)）]\s*$/, "").trim()
+    };
+  }
+  if (m = /(序章|前言|引子|楔子)(?=$|[\s\u3000:：])/.exec(t)) {
+    const rest = t.slice(m.index + m[0].length);
+    return { kind: "preface", number: 0, prefaceKind: m[1], titleText: stripLeadingSep(rest).replace(/[_\s]+$/, "").trim() };
+  }
+  return null;
+}
+function hasRangeBatchTitle(stem) {
+  const s = String(stem ?? "");
+  return /第?\s*\d+\s*[-~—–至]\s*\d+\s*章/.test(s) || /^[（(]?\d+\s*[-~—–至]\s*\d+[)）]?$/.test(s.trim());
+}
+function isDownloaderHeader(paragraph) {
+  const t = String(paragraph ?? "").trim();
+  if (/^\*\*[^*]+\*\*$/.test(t)) return true;
+  if (/^【[^】]+】/.test(t) && /作者\s*[:：]/.test(t)) return true;
+  return false;
+}
+function residueKind(paragraph) {
+  const t = String(paragraph ?? "").trim();
+  if (!t) return "";
+  if (/^\d+$/.test(t)) return "isolatedNumbers";
+  if (/^(?:white|horizontal)$/i.test(t)) return "styleWords";
+  if (/^Include\s+(?:front\/back|front|back)\s+template$/i.test(t)) return "templateInstructions";
+  if (/^\d{4}年\d{1,2}月\d{1,2}日(?:凌晨|早上|上午|中午|下午|晚上)?\d{1,2}[点时時]\d{1,2}分?$/.test(t)) return "timestamps";
+  if (/^[—–\-_=*~]{3,}$/.test(t.replace(/\s+/g, ""))) return "separators";
+  return "";
+}
+function buildParagraphs(lines, cleanup, leadingDownloader) {
+  const rawParas = [];
+  let cur = "";
+  let joinNext = false;
+  const flush = () => {
+    if (cur !== "") rawParas.push(cur);
+    cur = "";
+    joinNext = false;
+  };
+  for (const rawLine of lines) {
+    if (String(rawLine ?? "").trim() === "") {
+      flush();
+      continue;
+    }
+    const cont = / {2,}$/.test(String(rawLine));
+    const text = String(rawLine).replace(/^[\s\u3000]+/, "").replace(/[\s\u3000]+$/, "");
+    if (!text) {
+      flush();
+      continue;
+    }
+    if (joinNext && cur !== "") cur += text;
+    else {
+      flush();
+      cur = text;
+    }
+    joinNext = cont;
+  }
+  flush();
+  const cleaned = [];
+  let atStart = leadingDownloader;
+  for (const p of rawParas) {
+    if (atStart && cleaned.length === 0 && isDownloaderHeader(p)) {
+      cleanup.downloaderHeaders += 1;
+      continue;
+    }
+    const kind = residueKind(p);
+    if (kind) {
+      cleanup[kind] += 1;
+      continue;
+    }
+    cleaned.push(p);
+  }
+  return cleaned;
+}
+function stripFrontmatterLines(lines, cleanup) {
+  if (lines.length === 0 || lines[0].trim() !== "---") return lines;
+  for (let i = 1; i < lines.length; i += 1) {
+    if (lines[i].trim() === "---" || lines[i].trim() === "...") {
+      cleanup.frontmatterLines += i + 1;
+      return lines.slice(i + 1);
+    }
+  }
+  return lines;
+}
+function sameIdentity(a, b) {
+  if (!a || !b) return false;
+  if (a.kind === "preface" || a.kind === "cn" && a.number === 0) {
+    const ca = prefaceCategory(a);
+    const cb = prefaceCategory(b);
+    return cb !== "" && ca === cb && (b.kind === "preface" || b.kind === "cn" && b.number === 0);
+  }
+  return a.kind === b.kind && a.number === b.number;
+}
+function prefaceCategory(marker) {
+  if (marker.kind === "preface") {
+    return marker.prefaceKind === "\u524D\u8A00" ? "\u524D\u8A00" : "\u5E8F\u7AE0";
+  }
+  if (marker.kind === "cn" && marker.number === 0) {
+    const t = String(marker.titleText ?? "").trim();
+    if (/^前言(?=$|[\s\u3000:：])/.test(t)) return "\u524D\u8A00";
+    return "\u5E8F\u7AE0";
+  }
+  return "";
+}
+function prefaceExtra(marker) {
+  if (marker.kind === "preface") return String(marker.titleText ?? "").trim();
+  if (marker.kind === "cn" && marker.number === 0) {
+    const t = String(marker.titleText ?? "").trim();
+    const m = /^(序章|前言|引子|楔子)(?=$|[\s\u3000:：])\s*[:：]?\s*(.*)$/.exec(t);
+    return m ? m[2].trim() : t;
+  }
+  return "";
+}
+function formatTitle(marker, titleText, version) {
+  let base = "";
+  let extra = "";
+  if (marker.kind === "preface" || marker.kind === "cn" && marker.number === 0) {
+    const cat = prefaceCategory(marker);
+    base = `\u7B2C0\u7AE0 ${cat || "\u5E8F\u7AE0"}`;
+    if (marker.kind === "preface") extra = String(titleText ?? "").trim();
+    else extra = prefaceExtra({ ...marker, titleText: titleText || marker.titleText });
+  } else if (marker.kind === "en") {
+    base = `Chapter ${marker.number}`;
+    extra = stripLeadingSep(titleText).trim();
+  } else {
+    base = `\u7B2C${marker.number}\u7AE0`;
+    extra = stripLeadingSep(titleText).trim();
+  }
+  let title = base + (extra ? ` ${extra}` : "");
+  if (version) title += `\uFF08${version}\uFF09`;
+  return title;
+}
+function splitRawPages(lines, cleanup) {
+  const pages = [];
+  let opening = null;
+  let current = null;
+  let currentVersion = "";
+  const getOpening = () => {
+    if (!opening) opening = { kind: "untitled", number: null, prefaceKind: "", titleText: "", bodyLines: [], version: "", marker: null };
+    return opening;
+  };
+  const appendBody = (s) => {
+    if (current) current.bodyLines.push(s);
+    else getOpening().bodyLines.push(s);
+  };
+  const freshLines = stripFrontmatterLines(lines, cleanup);
+  for (const line of freshLines) {
+    const version = parseVersionHeading(line);
+    const marker = parseLineMarker(line);
+    if (marker) {
+      if (marker.prefix && marker.prefix.trim() !== "") appendBody(marker.prefix.replace(/[\s\u3000]+$/, ""));
+      if (current && sameIdentity(current.marker, marker) && !String(current.titleText ?? "").trim()) {
+        const hasBody = current.bodyLines.some((l) => String(l).trim() !== "");
+        if (!hasBody && String(marker.titleText ?? "").trim()) {
+          current.titleText = marker.titleText;
+          if (marker.bodyText) current.bodyLines.push(marker.bodyText);
+          continue;
+        }
+        if (!hasBody && !String(marker.titleText ?? "").trim()) continue;
+      }
+      if (current) pages.push(current);
+      current = {
+        kind: marker.kind,
+        number: marker.number,
+        prefaceKind: marker.prefaceKind,
+        titleText: marker.titleText,
+        bodyLines: [],
+        version: currentVersion,
+        marker
+      };
+      if (marker.bodyText) current.bodyLines.push(marker.bodyText);
+      continue;
+    }
+    if (version) {
+      currentVersion = version;
+      cleanup.versionHeadings += 1;
+      continue;
+    }
+    if (String(line ?? "").trim() === "") {
+      if (current) current.bodyLines.push("");
+      else if (opening) opening.bodyLines.push("");
+      continue;
+    }
+    appendBody(line);
+  }
+  if (current) pages.push(current);
+  if (opening) pages.unshift(opening);
+  return pages;
+}
+function resolvePages(rawPages, sourcePath, cleanup, baseKey, suggestions) {
+  const resolved = [];
+  const sourceNameInfo = parseHeadingTitleText(stripMdExt(basename(sourcePath)));
+  for (let rawIndex = 0; rawIndex < rawPages.length; rawIndex += 1) {
+    const raw = rawPages[rawIndex];
+    if (raw.kind === "untitled") {
+      const paragraphs2 = buildParagraphs(raw.bodyLines, cleanup, true);
+      if (paragraphs2.length === 0) continue;
+      resolved.push({
+        rawIndex,
+        kind: "untitled",
+        number: 0,
+        marker: { kind: "preface", number: 0, prefaceKind: "\u5E8F\u7AE0", titleText: "" },
+        titleText: "",
+        paragraphs: paragraphs2,
+        version: raw.version || "",
+        baseTitle: "\u7B2C0\u7AE0 \u5E8F\u7AE0",
+        titleSource: "untitled",
+        needsAiTitle: false,
+        taskId: ""
+      });
+      continue;
+    }
+    const paragraphs = buildParagraphs(raw.bodyLines, cleanup, false);
+    let titleText = String(raw.titleText ?? "").trim();
+    if (!titleText) {
+      if (paragraphs.length > 0) {
+        const p0 = parseMarkerAtStart(paragraphs[0].trim(), false);
+        if (p0 && p0.titleText && sameIdentity(raw.marker, p0)) {
+          titleText = p0.titleText;
+          paragraphs.shift();
+          if (p0.bodyText) paragraphs.unshift(p0.bodyText);
+        }
+      }
+    }
+    let titleSource = titleText ? paragraphs.length >= 0 ? "source" : "source" : "";
+    if (!titleText && raw.kind !== "cn" || raw.kind === "cn" && raw.number === 0) {
+    }
+    const isPreface = raw.kind === "preface" || raw.kind === "cn" && raw.number === 0;
+    const hasNumberedTitle = !isPreface && (raw.kind === "cn" || raw.kind === "en");
+    if (hasNumberedTitle && !titleText && sourceNameInfo && sameIdentity(raw.marker, sourceNameInfo) && String(sourceNameInfo.titleText ?? "").trim()) {
+      titleText = sourceNameInfo.titleText;
+      titleSource = "filename";
+    }
+    const taskId = `${baseKey}#${rawIndex}`;
+    if (hasNumberedTitle && !titleText && suggestions && String(suggestions[taskId] ?? "").trim()) {
+      titleText = String(suggestions[taskId]).trim();
+      titleSource = "ai";
+    }
+    const needsAiTitle = Boolean(hasNumberedTitle && !titleText);
+    const marker = raw.marker;
+    const baseTitle = formatTitle(marker, titleText, raw.version || "");
+    resolved.push({
+      rawIndex,
+      kind: raw.kind,
+      number: raw.number,
+      marker,
+      titleText,
+      paragraphs,
+      version: raw.version || "",
+      baseTitle,
+      titleSource,
+      needsAiTitle,
+      taskId: hasNumberedTitle ? taskId : ""
+    });
+  }
+  return resolved;
+}
+function analyzeSource(sourcePath, file, suggestions, cleanup) {
+  let decoded;
+  if (typeof file.text === "string") {
+    decoded = { text: file.text.replace(/^\uFEFF/, ""), encoding: "UTF-8", hadBom: false };
+  } else {
+    decoded = decodeSourceBytes(file.bytes);
+  }
+  const hadBom = Boolean(decoded.hadBom);
+  const normalized = normalizeLineEndings(decoded.text);
+  const hadCr = /\r/.test(decoded.text);
+  cleanup.frontmatterLines = cleanup.frontmatterLines || 0;
+  const lines = normalized.split("\n");
+  const rawPages = splitRawPages(lines, cleanup);
+  const markerPages = rawPages.filter((p) => p.kind !== "untitled");
+  const sourceStem = stripMdExt(basename(sourcePath));
+  const nameInfo = parseHeadingTitleText(sourceStem);
+  const firstRaw = rawPages[0];
+  let hasRealOpening = false;
+  if (firstRaw && firstRaw.kind === "untitled") {
+    const tmpClean = createEmptyCleanup();
+    hasRealOpening = buildParagraphs(firstRaw.bodyLines, tmpClean, true).length > 0;
+  }
+  const needRename = !(markerPages.length >= 2 || markerPages.length >= 1 && hasRealOpening);
+  if (!needRename) {
+    const pages = resolvePages(rawPages, sourcePath, cleanup, `${sourcePath}:split`, suggestions);
+    const anomalies = [];
+    const cleanupCounts = { ...cleanup };
+    const numbers = [];
+    for (const p of pages) {
+      if (p.kind === "cn" || p.kind === "en") {
+        if (p.number && p.number > 0) numbers.push(p.number);
+        if (p.needsAiTitle) anomalies.push(`\u7B2C${p.number}\u7AE0\u7F3A\u5C11\u6807\u9898\u6587\u5B57\uFF0C\u5DF2\u4FDD\u7559\u300C${p.baseTitle}\u300D\uFF08\u53EF\u5728\u9884\u89C8\u4E2D\u52FE\u9009 AI \u8F85\u52A9\u8865\u5168\uFF09`);
+      }
+    }
+    const counts = {};
+    for (const n of numbers) counts[n] = (counts[n] || 0) + 1;
+    const dupNums = Object.keys(counts).filter((k) => counts[k] > 1).map(Number).sort((a, b) => a - b);
+    if (dupNums.length > 0) anomalies.push(`\u91CD\u590D\u7AE0\u53F7\uFF1A${dupNums.map((n) => n).join("\u3001")}\uFF08\u5DF2\u6309\u51FA\u73B0\u987A\u5E8F\u5168\u90E8\u4FDD\u7559\uFF09`);
+    if (numbers.length > 0) {
+      const uniq = [...new Set(numbers)].sort((a, b) => a - b);
+      const missing = [];
+      const min = uniq[0];
+      const max = uniq[uniq.length - 1];
+      for (let n = min; n <= max; n += 1) if (!uniq.includes(n)) missing.push(n);
+      if (missing.length > 0) anomalies.push(`\u7F3A\u53F7\uFF1A${missing.join("\u3001")}\uFF08\u672A\u64C5\u81EA\u589E\u8865\uFF09`);
+    }
+    const expectedBodyChars = pages.map((p) => p.paragraphs.join("\n\n")).join("\n\n").replace(/\s+/g, "");
+    const sourceComparableText = normalized.replace(/\s+/g, "");
+    return {
+      mode: "split",
+      sourcePath: normalizePath(sourcePath),
+      encoding: decoded.encoding,
+      hadBom,
+      hadCr,
+      pages,
+      anomalies,
+      cleanup: cleanupCounts,
+      sourceComparableText,
+      expectedBodyChars,
+      sourceText: normalized,
+      rawTitleTasks: pages.filter((p) => p.needsAiTitle).map((p) => ({
+        id: p.taskId,
+        sourcePath: normalizePath(sourcePath),
+        pageIndex: p.rawIndex,
+        kind: "title",
+        number: p.number,
+        marker: p.kind === "en" ? `Chapter ${p.number}` : `\u7B2C${p.number}\u7AE0`,
+        snippet: p.paragraphs.slice(0, 2).join("\n").slice(0, 1200)
+      }))
+    };
+  }
+  const frontmatterEnd = (() => {
+    if (lines.length > 0 && lines[0].trim() === "---") {
+      for (let i = 1; i < lines.length; i += 1) if (lines[i].trim() === "---" || lines[i].trim() === "...") return i;
+    }
+    return -1;
+  })();
+  let h1Index = -1;
+  let h1Info = null;
+  for (let i = frontmatterEnd + 1; i < lines.length; i += 1) {
+    if (lines[i].trim() === "") continue;
+    const hm = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(lines[i]);
+    if (hm) h1Index = i;
+    break;
+  }
+  if (h1Index >= 0) {
+    const h1m = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(lines[h1Index]);
+    const content = (h1m ? h1m[1] : "").trim();
+    h1Info = parseHeadingTitleText(content);
+  }
+  if (hasRangeBatchTitle(sourceStem) && !nameInfo) {
+    return {
+      mode: "skip",
+      sourcePath: normalizePath(sourcePath),
+      encoding: decoded.encoding,
+      hadBom,
+      hadCr,
+      reason: "\u7AE0\u8282\u533A\u95F4\u6279\u91CF\u6587\u4EF6\uFF08\u5982 571-575 / \u7B2C1-3\u7AE0\uFF09\uFF0C\u4FDD\u6301\u539F\u540D\u4E0D\u52A8",
+      anomalies: [],
+      cleanup: { ...cleanup },
+      sourceText: normalized
+    };
+  }
+  if (!h1Info && !nameInfo && markerPages.length === 0) {
+    return {
+      mode: "skip",
+      sourcePath: normalizePath(sourcePath),
+      encoding: decoded.encoding,
+      hadBom,
+      hadCr,
+      reason: "\u672A\u8BC6\u522B\u5230\u7AE0\u8282\u6807\u9898\uFF08\u4E0D\u662F\u6309\u7AE0\u72EC\u7ACB\u6587\u6863\uFF09\uFF0C\u4FDD\u6301\u539F\u540D\u4E0D\u52A8",
+      anomalies: [],
+      cleanup: { ...cleanup },
+      sourceText: normalized
+    };
+  }
+  if (markerPages.length === 1 && !h1Info && !nameInfo) {
+    h1Info = markerPages[0].marker;
+  }
+  let marker = h1Info || nameInfo;
+  if (!marker) {
+    return {
+      mode: "skip",
+      sourcePath: normalizePath(sourcePath),
+      encoding: decoded.encoding,
+      hadBom,
+      hadCr,
+      reason: "\u672A\u8BC6\u522B\u5230\u7AE0\u8282\u6807\u9898\uFF0C\u4FDD\u6301\u539F\u540D\u4E0D\u52A8",
+      anomalies: [],
+      cleanup: { ...cleanup },
+      sourceText: normalized
+    };
+  }
+  let titleText = String(marker.titleText ?? "").trim();
+  if (!titleText && h1Info && nameInfo && sameIdentity(h1Info, nameInfo) && String(nameInfo.titleText ?? "").trim()) {
+    titleText = nameInfo.titleText;
+    marker = { ...marker, titleText: nameInfo.titleText };
+  }
+  if (!titleText && !h1Info && nameInfo) {
+    titleText = nameInfo.titleText;
+  }
+  if (!h1Info && !nameInfo) {
+    return {
+      mode: "skip",
+      sourcePath: normalizePath(sourcePath),
+      encoding: decoded.encoding,
+      hadBom,
+      hadCr,
+      reason: "\u65E0\u6CD5\u786E\u5B9A\u7AE0\u8282\u6807\u9898\uFF0C\u4FDD\u6301\u539F\u540D\u4E0D\u52A8",
+      anomalies: [],
+      cleanup: { ...cleanup },
+      sourceText: normalized
+    };
+  }
+  const baseTitle = formatTitle(marker, titleText, "");
+  const linesCopy = lines.slice();
+  const trailingNewline = normalized.endsWith("\n");
+  return {
+    mode: "rename",
+    sourcePath: normalizePath(sourcePath),
+    encoding: decoded.encoding,
+    hadBom,
+    hadCr,
+    baseTitle,
+    titleText,
+    marker,
+    h1Index,
+    frontmatterEnd,
+    lines: linesCopy,
+    trailingNewline,
+    anomalies: [],
+    cleanup: { ...cleanup },
+    sourceText: normalized,
+    sourceComparableText: normalized.replace(/\s+/g, ""),
+    buildContent: null
+  };
+}
+function buildRenameContent(analysis, finalTitle) {
+  const lines = analysis.lines.slice();
+  if (analysis.h1Index >= 0) {
+    lines[analysis.h1Index] = `# ${finalTitle}`;
+  } else {
+    const insertAt = analysis.frontmatterEnd >= 0 ? analysis.frontmatterEnd + 1 : 0;
+    const prefix = lines.slice(0, insertAt);
+    let rest = lines.slice(insertAt);
+    while (rest.length > 0 && rest[0].trim() === "") rest.shift();
+    const newLines = [...prefix, `# ${finalTitle}`, "", ...rest];
+    return newLines.join("\n");
+  }
+  return lines.join("\n");
+}
+function buildSplitContent(finalTitle, paragraphs) {
+  const body = paragraphs.join("\n\n");
+  if (!body) return `# ${finalTitle}
+`;
+  return `# ${finalTitle}
+
+${body}
+`;
+}
+function filenameSafe(title) {
+  return String(title ?? "").replace(/[\\/:*?"<>|]/g, "_").replace(/[\s\u3000]+$/g, "").replace(/[.]+$/g, "");
+}
+function titlePath(dir, title) {
+  return joinPath(dir, `${filenameSafe(title)}.md`);
+}
+function reserveTitle(dir, baseTitle, usedPaths, sourcePath, allowSelfSource) {
+  const safeBase = filenameSafe(baseTitle);
+  let n = 1;
+  while (n < 1e4) {
+    const title = n === 1 ? safeBase : `${safeBase}\uFF08${n}\uFF09`;
+    const path = titlePath(dir, title);
+    const pathKey = path.toLowerCase();
+    const isSelf = allowSelfSource && path === sourcePath;
+    if ((isSelf || !usedPaths.has(pathKey)) && (path !== sourcePath || allowSelfSource)) {
+      return { title, path };
+    }
+    n += 1;
+  }
+  return { title: safeBase, path: titlePath(dir, safeBase) };
+}
+function allowedFileName(stem) {
+  const s = String(stem ?? "");
+  if (/[\\/:*?"<>|]/.test(s)) return false;
+  return /^(?:第\d+章|第0章 (?:序章|前言)|Chapter \d+)(?:（\d+）)*(?: .+)?$/.test(s);
+}
+function validatePlanInternal(plan) {
+  const errors = [];
+  const seenPaths = /* @__PURE__ */ new Set();
+  for (const op of plan.operations || []) {
+    if (op.kind === "split") {
+      for (const out of op.outputs || []) {
+        const path = normalizePath(out.path);
+        if (seenPaths.has(path.toLowerCase())) errors.push(`\u76EE\u6807\u6587\u4EF6\u540D\u91CD\u590D\uFF1A${out.path}`);
+        seenPaths.add(path.toLowerCase());
+        const stem = stripMdExt(basename(path));
+        if (!allowedFileName(stem)) errors.push(`\u547D\u540D\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u4E0D\u7B26\u5408\u300C\u7B2CN\u7AE0 \u6807\u9898\u300D/\u300C\u7B2C0\u7AE0 \u5E8F\u7AE0/\u524D\u8A00\u300D/\u300CChapter N\u300D\u683C\u5F0F`);
+        const content = String(out.content ?? "");
+        if (content.charCodeAt(0) === 65279) errors.push(`BOM \u6821\u9A8C\u5931\u8D25\uFF1A${out.path}`);
+        if (content.includes("\r")) errors.push(`\u6362\u884C\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u542B CR/CRLF`);
+        const lines = content.split("\n");
+        if (lines[0] !== `# ${stem}`) errors.push(`\u4E00\u81F4\u6027\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u7684 H1 \u4E0E\u6587\u4EF6\u540D\u4E0D\u4E00\u81F4`);
+        const h1Count = lines.filter((l) => /^#\s+/.test(l)).length;
+        if (h1Count !== 1) errors.push(`\u6587\u6863\u7ED3\u6784\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u7684 H1 \u6570\u91CF\u4E3A ${h1Count}\uFF08\u5E94\u4E3A 1\uFF09`);
+        const body = lines.slice(1).join("\n").trim();
+        const paras = body ? body.split(/\n\n+/).map((p) => p.trim()).filter(Boolean) : [];
+        const seenParas = /* @__PURE__ */ new Set();
+        for (const p of paras) {
+          if (p === stem) errors.push(`\u6807\u9898\u91CD\u590D\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u6B63\u6587\u51FA\u73B0\u4E0E\u6807\u9898\u76F8\u540C\u7684\u6BB5\u843D`);
+          if (seenParas.has(p)) errors.push(`\u91CD\u590D\u6BB5\u843D\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u51FA\u73B0\u91CD\u590D\u6BB5\u843D\u300C${p.slice(0, 20)}\u300D`);
+          seenParas.add(p);
+          const pStrip = p.replace(/\s+/g, "");
+          if (op.sourceComparableText && pStrip && !String(op.sourceComparableText).includes(pStrip)) {
+            errors.push(`\u6BB5\u843D\u7EA7\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u7684\u6BB5\u843D\u300C${p.slice(0, 24)}\u300D\u65E0\u6CD5\u5728\u539F\u6587\u4E2D\u9010\u5B57\u627E\u5230`);
+          }
+        }
+      }
+      const outChars = (op.outputs || []).map((o) => String(o.content ?? "").split("\n").slice(1).join("\n").replace(/\s+/g, "")).join("");
+      if (op.expectedBodyChars !== void 0 && outChars !== op.expectedBodyChars) {
+        errors.push(`\u5B57\u7B26\u7EA7\u6821\u9A8C\u5931\u8D25\uFF1A${op.sourcePath} \u8F93\u51FA\u6B63\u6587\u4E0E\u6E90\u6587\uFF08\u5FFD\u7565\u7A7A\u767D\uFF09\u4E0D\u4E00\u81F4`);
+      }
+    } else if (op.kind === "rename") {
+      const path = normalizePath(op.targetPath);
+      if (seenPaths.has(path.toLowerCase())) errors.push(`\u76EE\u6807\u6587\u4EF6\u540D\u91CD\u590D\uFF1A${op.targetPath}`);
+      seenPaths.add(path.toLowerCase());
+      const stem = stripMdExt(basename(path));
+      if (!allowedFileName(stem)) errors.push(`\u547D\u540D\u6821\u9A8C\u5931\u8D25\uFF1A${op.targetPath} \u4E0D\u7B26\u5408\u7AE0\u8282\u547D\u540D\u683C\u5F0F`);
+      const content = String(op.content ?? "");
+      if (content.charCodeAt(0) === 65279) errors.push(`BOM \u6821\u9A8C\u5931\u8D25\uFF1A${op.targetPath}`);
+      if (content.includes("\r")) errors.push(`\u6362\u884C\u6821\u9A8C\u5931\u8D25\uFF1A${op.targetPath} \u542B CR/CRLF`);
+      const firstLine = content.split("\n").find((l) => l.trim() !== "" && l.trim() !== "---") ?? "";
+      if (!content.includes(`
+# ${stem}
+`) && !content.startsWith(`# ${stem}
+`)) {
+        errors.push(`\u4E00\u81F4\u6027\u6821\u9A8C\u5931\u8D25\uFF1A${op.targetPath} \u7684 H1 \u4E0E\u6587\u4EF6\u540D\u4E0D\u4E00\u81F4`);
+      }
+      if (content.startsWith("---")) {
+        if (!content.split("\n").some((l) => l === `# ${stem}`)) errors.push(`\u4E00\u81F4\u6027\u6821\u9A8C\u5931\u8D25\uFF1A${op.targetPath} \u7F3A\u5C11\u4E0E\u6587\u4EF6\u540D\u4E00\u81F4\u7684 H1`);
+      }
+    }
+  }
+  return { ok: errors.length === 0, errors };
+}
+function isFileExplorerMenuSource(source) {
+  return source === "file-explorer" || source === "file-explorer-context-menu";
+}
+function buildOrganizerPlan(input, aiSuggestions) {
+  const settings = Object.assign(
+    { previewBeforeApply: true, recursive: true, backupDir: DEFAULT_ORGANIZER_BACKUP_DIR },
+    input.settings || {}
+  );
+  const suggestions = {};
+  for (const s of aiSuggestions || []) suggestions[s.taskId] = s.title;
+  const allCleanup = createEmptyCleanup();
+  const files = (input.files || []).map((f) => ({ ...f, path: normalizePath(f.path) }));
+  const existingPaths = new Set((input.existingPaths || []).map((p) => normalizePath(p)));
+  const targetPath = normalizePath(input.targetPath);
+  const isFolder = Boolean(input.isFolder);
+  const sourcePaths = files.map((f) => f.path);
+  const usedPaths = new Set(sourcePaths.map((p) => p.toLowerCase()));
+  const operations = [];
+  const skipped = [];
+  const anomalies = [];
+  const aiTasks = [];
+  const sortedFiles = files.slice().sort((a, b) => a.path.localeCompare(b.path));
+  for (const file of sortedFiles) {
+    if (!/\.md$/i.test(file.path)) {
+      skipped.push({ path: file.path, reason: "\u4E0D\u662F Markdown \u6587\u4EF6\uFF08\u5F53\u524D\u4EC5\u5904\u7406 .md\uFF09" });
+      continue;
+    }
+    if (isFolder) {
+      const rel = targetPath === "" ? file.path : file.path.startsWith(targetPath + "/") ? file.path.slice(targetPath.length + 1) : "";
+      if (!rel) {
+        skipped.push({ path: file.path, reason: "\u4E0D\u5728\u76EE\u6807\u6587\u4EF6\u5939\u5185" });
+        continue;
+      }
+      if (!settings.recursive && rel.includes("/")) {
+        skipped.push({ path: file.path, reason: "\u672A\u5F00\u542F\u6587\u4EF6\u5939\u9012\u5F52\uFF0C\u8DF3\u8FC7\u5B50\u76EE\u5F55\u6587\u4EF6" });
+        continue;
+      }
+    }
+    const analysis = analyzeSource(file.path, file, suggestions, createEmptyCleanup());
+    if (analysis.mode === "skip") {
+      skipped.push({ path: file.path, reason: analysis.reason });
+      continue;
+    }
+    for (const k of Object.keys(analysis.cleanup)) allCleanup[k] += analysis.cleanup[k] || 0;
+    anomalies.push(...analysis.anomalies || []);
+    const sourceDir = dirname(file.path);
+    if (analysis.mode === "split") {
+      const outputs = [];
+      for (const page of analysis.pages) {
+        const reserved = reserveTitle(sourceDir, page.baseTitle, usedPaths, file.path, false);
+        usedPaths.add(reserved.path.toLowerCase());
+        const content = buildSplitContent(reserved.title, page.paragraphs);
+        outputs.push({
+          path: reserved.path,
+          title: reserved.title,
+          content,
+          baseTitle: page.baseTitle,
+          paragraphs: page.paragraphs,
+          overwrite: existingPaths.has(reserved.path) && reserved.path !== file.path,
+          aiAssist: page.titleSource === "ai",
+          titleSource: page.titleSource,
+          needsAiTitle: page.needsAiTitle,
+          version: page.version
+        });
+      }
+      for (const task of analysis.rawTitleTasks) {
+        if (suggestions[task.id]) continue;
+        aiTasks.push({ ...task, sourcePath: file.path });
+      }
+      operations.push({
+        kind: "split",
+        sourcePath: file.path,
+        outputs,
+        trashPaths: [file.path],
+        encoding: analysis.encoding,
+        hadBom: analysis.hadBom,
+        hadCr: analysis.hadCr,
+        anomalies: analysis.anomalies,
+        cleanup: analysis.cleanup,
+        sourceComparableText: analysis.sourceComparableText,
+        expectedBodyChars: analysis.expectedBodyChars,
+        overwriteCount: outputs.filter((o) => o.overwrite).length,
+        aiUsed: outputs.some((o) => o.aiAssist)
+      });
+    } else if (analysis.mode === "rename") {
+      const reserved = reserveTitle(sourceDir, analysis.baseTitle, usedPaths, file.path, true);
+      usedPaths.add(reserved.path.toLowerCase());
+      const content = buildRenameContent(analysis, reserved.title);
+      const targetPathFinal = reserved.path;
+      const sameAsSource = targetPathFinal === file.path;
+      const originalNormalized = analysis.sourceText.replace(/\r/g, "");
+      const contentChanged = content !== originalNormalized;
+      if (sameAsSource && !contentChanged) {
+        skipped.push({ path: file.path, reason: "\u6587\u4EF6\u540D\u4E0E H1 \u6807\u9898\u5DF2\u7B26\u5408\u89C4\u8303\uFF0C\u65E0\u9700\u6539\u52A8" });
+        continue;
+      }
+      operations.push({
+        kind: "rename",
+        sourcePath: file.path,
+        targetPath: targetPathFinal,
+        title: reserved.title,
+        content,
+        baseTitle: analysis.baseTitle,
+        trashPaths: sameAsSource ? [] : [file.path],
+        overwrite: !sameAsSource && existingPaths.has(targetPathFinal),
+        encoding: analysis.encoding,
+        hadBom: analysis.hadBom,
+        hadCr: analysis.hadCr,
+        anomalies: analysis.anomalies,
+        cleanup: analysis.cleanup,
+        sameAsSource
+      });
+    }
+  }
+  const plan = {
+    targetPath,
+    isFolder,
+    settings,
+    operations,
+    skipped,
+    anomalies,
+    cleanup: allCleanup,
+    aiTasks,
+    aiSuggestions: aiSuggestions || [],
+    input,
+    generatedCount: operations.reduce((n, op) => n + (op.kind === "split" ? op.outputs.length : op.kind === "rename" ? 1 : 0), 0)
+  };
+  plan.validation = validatePlanInternal(plan);
+  plan.overwrites = plan.operations.flatMap(
+    (op) => op.kind === "split" ? op.outputs.filter((o) => o.overwrite).map((o) => o.path) : op.overwrite ? [op.targetPath] : []
+  );
+  return plan;
+}
+function planOrganizer(input) {
+  return buildOrganizerPlan(input, input.aiSuggestions || []);
+}
+function validateOrganizerPlan(plan) {
+  return validatePlanInternal(plan);
+}
+function applyOrganizerAiSuggestions(plan, suggestions) {
+  const merged = [...plan.aiSuggestions || [], ...suggestions || []];
+  return buildOrganizerPlan(plan.input, merged);
+}
+function buildOutputTree(ops) {
+  const paths = [];
+  for (const op of ops) {
+    if (op.kind === "split") for (const o of op.outputs) paths.push(o.path);
+    else if (op.kind === "rename" && op.targetPath) paths.push(op.targetPath);
+  }
+  paths.sort();
+  return paths.map((p) => `- ${p}`).join("\n");
+}
+function formatOrganizerReport(report) {
+  const lines = [];
+  lines.push(`\u76EE\u6807\uFF1A${report.targetPath || ""}`);
+  lines.push(`\u7ED3\u679C\uFF1A${report.ok ? "\u6210\u529F" : "\u672A\u5199\u5165 / \u5DF2\u56DE\u6EDA"}`);
+  if (report.summary) lines.push(report.summary);
+  lines.push(`\u751F\u6210\u6587\u6863\u6570\uFF1A${report.generatedCount ?? 0}`);
+  if (report.sources && report.sources.length > 0) {
+    lines.push("", "\u3010\u6BCF\u4E2A\u6587\u6863\u7684\u6587\u4EF6\u540D\u4E0E\u6807\u9898\u3011");
+    for (const s of report.sources) {
+      for (const o of s.outputs || []) lines.push(`- ${o.path}  \u2190  ${o.title}`);
+      if (s.kind === "rename" && !(s.outputs || []).length) lines.push(`- ${s.targetPath}  \u2190  ${s.title}`);
+    }
+  }
+  if (report.outputs && report.outputs.length > 0) {
+    for (const o of report.outputs) lines.push(`- ${o.path}  \u2190  ${o.title}`);
+  }
+  const tree = buildOutputTree(report.operations || []);
+  if (tree) lines.push("", "\u3010\u76EE\u5F55\u7ED3\u6784\u3011", tree);
+  if (report.skipped && report.skipped.length > 0) {
+    lines.push("", "\u3010\u8DF3\u8FC7\u3011");
+    for (const s of report.skipped) lines.push(`- ${s.path}\uFF1A${s.reason}`);
+  }
+  if (report.cleanup) {
+    const c = report.cleanup;
+    lines.push(
+      "",
+      "\u3010\u6A21\u677F\u6B8B\u7559\u6E05\u7406\u3011",
+      `- \u5B64\u7ACB\u6570\u5B57 ${c.isolatedNumbers} \u5904\uFF1B\u6837\u5F0F\u5360\u4F4D\u8BCD ${c.styleWords} \u5904\uFF1B\u6A21\u677F\u6307\u4EE4 ${c.templateInstructions} \u5904`,
+      `- \u5B64\u7ACB\u65F6\u95F4\u6233 ${c.timestamps} \u5904\uFF1B\u4E0B\u8F7D\u5668\u9875\u7709 ${c.downloaderHeaders} \u5904\uFF1B\u5206\u5272\u88C5\u9970 ${c.separators} \u5904`,
+      `- frontmatter ${c.frontmatterLines} \u884C\uFF1B\u7248\u672C\u6807\u9898 ${c.versionHeadings} \u884C`
+    );
+  }
+  if (report.anomalies && report.anomalies.length > 0) {
+    lines.push("", "\u3010\u5F02\u5E38\u4E0E\u8BF4\u660E\u3011");
+    for (const a of report.anomalies) lines.push(`- ${a}`);
+  }
+  if (report.overwrites && report.overwrites.length > 0) {
+    lines.push("", "\u3010\u8986\u76D6\u5DF2\u6709\u6587\u4EF6\u3011");
+    for (const p of report.overwrites) lines.push(`- ${p}`);
+  }
+  if (report.aiUsed) lines.push("", "AI \u8F85\u52A9\uFF1A\u672C\u6B21\u4F7F\u7528\u4E86\u9884\u89C8\u4E2D\u624B\u52A8\u52FE\u9009\u7684 AI \u5224\u65AD\u7ED3\u679C\u3002");
+  if (report.backupPath) lines.push("", `\u5907\u4EFD\u76EE\u5F55\uFF1A${report.backupPath}`);
+  if (report.validationErrors && report.validationErrors.length > 0) {
+    lines.push("", "\u3010\u6821\u9A8C\u9519\u8BEF\u3011");
+    for (const e of report.validationErrors) lines.push(`- ${e}`);
+  }
+  if (report.errors && report.errors.length > 0) {
+    lines.push("", "\u3010\u9519\u8BEF\u3011");
+    for (const e of report.errors) lines.push(`- ${e}`);
+  }
+  return lines.join("\n");
+}
+function planSummaryCounts(plan) {
+  const split = plan.operations.filter((o) => o.kind === "split");
+  const rename = plan.operations.filter((o) => o.kind === "rename");
+  const chapterCount = split.reduce((n, o) => n + o.outputs.length, 0);
+  return {
+    splitFiles: split.length,
+    renameFiles: rename.length,
+    chapters: chapterCount,
+    generated: plan.generatedCount || 0,
+    overwrote: (plan.overwrites || []).length,
+    skipped: (plan.skipped || []).length,
+    anomalies: (plan.anomalies || []).length
+  };
+}
+
 // src/settings/data.ts
 var FEATURE_META = [
   // ===== 纯规则：不调模型 =====
@@ -259,7 +1318,12 @@ var DEFAULT_SETTINGS = {
   taskPrompts: {},
   sectionCollapsed: [],
   features: DEFAULT_FEATURES,
-  oneClickPicks: []
+  oneClickPicks: [],
+  docOrganizer: {
+    previewBeforeApply: true,
+    recursive: true,
+    backupDir: DEFAULT_ORGANIZER_BACKUP_DIR
+  }
 };
 function mergeSettings(raw) {
   const s = raw ?? {};
@@ -293,7 +1357,17 @@ function mergeSettings(raw) {
     taskPrompts: pickTaskPrompts(s.taskPrompts),
     // 折叠状态：只收字符串、去重、长度封顶；不校验 id 是否存在——
     // 删掉的分节残留的 id 只是无效项，硬校验反而让升级后整份设置被判坏。
-    sectionCollapsed: pickCollapsed(s.sectionCollapsed)
+    sectionCollapsed: pickCollapsed(s.sectionCollapsed),
+    docOrganizer: pickDocOrganizer(s.docOrganizer)
+  };
+}
+function pickDocOrganizer(raw) {
+  const o = raw && typeof raw === "object" ? raw : {};
+  const dir = typeof o.backupDir === "string" ? o.backupDir.trim().slice(0, 500) : "";
+  return {
+    previewBeforeApply: o.previewBeforeApply !== false,
+    recursive: o.recursive !== false,
+    backupDir: dir || DEFAULT_ORGANIZER_BACKUP_DIR
   };
 }
 function pickModel(raw) {
@@ -1739,13 +2813,13 @@ function editorWritePreflight(app, file) {
   } catch {
     return;
   }
-  let nodeFs = null;
+  let nodeFs2 = null;
   try {
-    nodeFs = require("fs");
+    nodeFs2 = require("fs");
   } catch {
     return;
   }
-  if (!nodeFs || typeof nodeFs.accessSync !== "function") return;
+  if (!nodeFs2 || typeof nodeFs2.accessSync !== "function") return;
   let fullPath = null;
   try {
     const adapter = app?.vault?.adapter;
@@ -1767,8 +2841,8 @@ function editorWritePreflight(app, file) {
   } catch {
   }
   if (!fullPath) return;
-  const mode = nodeFs.constants && typeof nodeFs.constants.W_OK === "number" ? nodeFs.constants.W_OK : 2;
-  nodeFs.accessSync(fullPath, mode);
+  const mode = nodeFs2.constants && typeof nodeFs2.constants.W_OK === "number" ? nodeFs2.constants.W_OK : 2;
+  nodeFs2.accessSync(fullPath, mode);
 }
 var PreviewView = class extends obsidian.ItemView {
   plugin;
@@ -2881,6 +3955,60 @@ function buildLayout() {
               name: "\u5DF2\u9605\u8BFB\u53D1\u9001\u8303\u56F4\u8BF4\u660E",
               desc: "\u786E\u8BA4\u77E5\u6089\u5168\u6587\u5904\u7406\u4F1A\u628A\u6B63\u6587\u5207\u6210\u591A\u6BB5\u53D1\u9001",
               after: "save"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      id: "organizer",
+      title: "\u6587\u6863\u6574\u7406\u5C0F\u52A9\u624B",
+      lead: "\u5728\u5DE6\u4FA7\u6587\u4EF6\u680F\u53F3\u952E **.md \u6587\u4EF6\u6216\u6587\u4EF6\u5939** \u9009\u62E9\u300C\u4E00\u952E\u6574\u7406\u300D\uFF0C\u6309\u300A\u6587\u6863\u5904\u7406\u8981\u6C42\u300B\u62C6\u5206\u591A\u7AE0\u5408\u96C6 / \u89C4\u8303\u5316\u5355\u7AE0\u6587\u4EF6\u540D\uFF1B\u4EC5\u684C\u9762\u7AEF\u53EF\u7528\u3002",
+      sections: [
+        {
+          id: "organizer-options",
+          title: "\u6267\u884C\u9009\u9879",
+          controls: [
+            {
+              kind: "toggle",
+              path: "docOrganizer.previewBeforeApply",
+              name: "\u6267\u884C\u524D\u5148\u9884\u89C8",
+              desc: "\u9ED8\u8BA4\u5F00\u542F\uFF1A\u5148\u5217\u51FA\u5C06\u62C6\u5206/\u91CD\u547D\u540D\u7684\u6587\u6863\u3001\u6807\u9898\u3001\u8986\u76D6\u9879\u3001\u5F02\u5E38\u4E0E\u5907\u4EFD\u4F4D\u7F6E\uFF0C\u786E\u8BA4\u540E\u624D\u5199\u5165\u3002\u5173\u95ED\u540E\u70B9\u51FB\u300C\u4E00\u952E\u6574\u7406\u300D\u5C06\u76F4\u63A5\u6267\u884C\u5E76\u5F39\u51FA\u62A5\u544A\u3002",
+              after: "save"
+            },
+            {
+              kind: "toggle",
+              path: "docOrganizer.recursive",
+              name: "\u6587\u4EF6\u5939\u9012\u5F52\u5B50\u76EE\u5F55",
+              desc: "\u53F3\u952E\u6587\u4EF6\u5939\u65F6\u9012\u5F52\u5904\u7406\u5176\u4E0B\u6240\u6709\u5B50\u76EE\u5F55\u7684 Markdown \u6587\u6863\uFF1B\u5173\u95ED\u5219\u53EA\u5904\u7406\u5F53\u524D\u6587\u4EF6\u5939\u7B2C\u4E00\u5C42\u3002",
+              after: "save"
+            },
+            {
+              kind: "text",
+              path: "docOrganizer.backupDir",
+              name: "\u5907\u4EFD\u76EE\u5F55",
+              desc: "\u5220\u9664\u6216\u8986\u76D6\u524D\u5148\u628A\u6E90\u6587\u4EF6\u4E0E\u5C06\u88AB\u8986\u76D6\u7684\u76EE\u6807\u5907\u4EFD\u5230\u8BE5\u76EE\u5F55\uFF08\u76F8\u5BF9\u5E93\u6839\u8DEF\u5F84\uFF0C\u6216\u7EDD\u5BF9\u8DEF\u5F84\uFF09\uFF1B\u9ED8\u8BA4\u5728\u63D2\u4EF6\u76EE\u5F55\u4E0B\u3002",
+              placeholder: ".obsidian/plugins/color-format/backups/doc-organizer",
+              after: "save"
+            }
+          ]
+        },
+        {
+          id: "organizer-rules",
+          title: "\u6574\u7406\u89C4\u5219\uFF08\u53EA\u8BFB\u8BF4\u660E\uFF09",
+          controls: [],
+          info: [
+            {
+              name: "\u9002\u7528\u8303\u56F4\u4E0E\u62C6\u5206",
+              desc: "\u4EC5\u5904\u7406 .md \u4E0E\u6587\u4EF6\u5939\uFF08\u5F53\u524D\u4E0D\u5904\u7406 .txt\uFF09\u3002\u591A\u7AE0\u5408\u96C6\u6309\u300C\u7B2CN\u7AE0 / 12 \u7AE0 / Chapter N / \u5E8F\u7AE0\xB7\u524D\u8A00\xB7\u5F15\u5B50\xB7\u6954\u5B50\u300D\u6807\u9898\u6807\u8BB0\u62C6\u5206\uFF1B\u5355\u7AE0\u6587\u4EF6\u6309\u6807\u9898\u89C4\u8303\u5316\u6587\u4EF6\u540D\u5E76\u540C\u6B65 H1\u3002"
+            },
+            {
+              name: "\u547D\u540D\u4E0E\u4FDD\u62A4",
+              desc: "\u6807\u9898\u89C4\u8303\u4E3A\u300C\u7B2CN\u7AE0 \u6807\u9898\u300D\u6216\u300C\u7B2C0\u7AE0 \u5E8F\u7AE0 XX / \u7B2C0\u7AE0 \u524D\u8A00 XX\u300D\uFF1B\u82F1\u6587 Chapter N \u4FDD\u7559\u539F\u6807\u8BB0\u3002\u6B63\u6587\u539F\u6837\u4FDD\u7559\uFF0C\u6A21\u677F\u6B8B\u7559\u9ED8\u8BA4\u6E05\u7406\u3001\u5220\u9664/\u8986\u76D6\u524D\u5907\u4EFD\u5E76\u79FB\u5165 Obsidian \u56DE\u6536\u7AD9\uFF0C\u6821\u9A8C\u5931\u8D25\u6574\u4F53\u56DE\u6EDA\u3002"
+            },
+            {
+              name: "AI \u8F85\u52A9\uFF08\u624B\u52A8\uFF09",
+              desc: "\u9ED8\u8BA4\u5B8C\u5168\u672C\u5730\u6267\u884C\uFF1B\u4EC5\u5728\u9884\u89C8\u5F39\u7A97\u4E2D\u624B\u52A8\u52FE\u9009\u300CAI \u8F85\u52A9\u5224\u65AD\u300D\u65F6\uFF0C\u624D\u4F1A\u5BF9\u672C\u5730\u65E0\u6CD5\u786E\u5B9A\u7684\u7F3A\u5931\u6807\u9898\u7B49\u5C11\u91CF\u7247\u6BB5\u8C03\u7528\u5DF2\u914D\u7F6E\u6A21\u578B\uFF08\u9700 API Key \u4E0E\u53D1\u9001\u786E\u8BA4\uFF09\u3002"
             }
           ]
         }
@@ -7257,8 +8385,689 @@ var ReviewModal = class extends obsidian6.Modal {
   }
 };
 
-// src/main.ts
+// src/organizer/runtime.ts
+var obsidian8 = __toESM(require("obsidian"));
+
+// src/ui/organizerModal.ts
 var obsidian7 = __toESM(require("obsidian"));
+var OrganizerPreviewModal = class extends obsidian7.Modal {
+  plan;
+  localPlan;
+  opts;
+  aiEnabled = false;
+  aiBusy = false;
+  aiNote = "";
+  constructor(app, plan, opts) {
+    super(app);
+    this.plan = plan;
+    this.localPlan = plan;
+    this.opts = opts || {};
+  }
+  onOpen() {
+    this.modalEl?.addClass?.("cf-organizer-modal");
+    this.render();
+  }
+  onClose() {
+    this.contentEl?.empty?.();
+  }
+  render() {
+    const el = this.contentEl;
+    el.empty();
+    el.addClass("cf-organizer-preview");
+    const plan = this.plan;
+    const counts = planSummaryCounts(plan);
+    el.createEl("h3", { text: "\u6587\u6863\u6574\u7406\u5C0F\u52A9\u624B \xB7 \u4E00\u952E\u6574\u7406" });
+    el.createEl("p", { text: `\u76EE\u6807\uFF1A${plan.targetPath}` });
+    el.createEl("p", {
+      cls: "cf-organizer-summary",
+      text: `\u62C6\u5206 ${counts.splitFiles} \u4E2A\u6587\u4EF6 / \u751F\u6210 ${counts.chapters} \u7AE0\uFF1B\u91CD\u547D\u540D ${counts.renameFiles} \u4E2A\uFF1B\u8986\u76D6 ${counts.overwrote} \u4E2A\uFF1B\u8DF3\u8FC7 ${counts.skipped} \u4E2A\uFF1B\u5F02\u5E38 ${counts.anomalies} \u6761\u3002`
+    });
+    if (!plan.validation?.ok) {
+      el.createEl("p", { cls: "cf-organizer-error", text: "\u6821\u9A8C\u672A\u901A\u8FC7\uFF1A\u4E0D\u4F1A\u5199\u5165\u4EFB\u4F55\u6587\u4EF6\uFF0C\u4E5F\u4E0D\u4F1A\u5220\u9664\u6E90\u6587\u4EF6\u3002" });
+      const ul = el.createEl("ul");
+      for (const e of plan.validation?.errors || []) ul.createEl("li", { text: e });
+    }
+    if ((plan.operations || []).length === 0) {
+      el.createEl("p", { text: "\u6CA1\u6709\u9700\u8981\u6267\u884C\u7684\u6574\u7406\u64CD\u4F5C\u3002" });
+    } else {
+      const opsBox = el.createDiv({ cls: "cf-organizer-ops" });
+      for (const op of plan.operations || []) {
+        if (op.kind === "split") {
+          opsBox.createEl("h4", { text: `\u62C6\u5206\uFF1A${op.sourcePath}\uFF08${op.outputs.length} \u7AE0\uFF09` });
+          const ul = opsBox.createEl("ul");
+          for (const o of op.outputs) {
+            const flags = [
+              o.overwrite ? "\u8986\u76D6\u5DF2\u6709\u6587\u4EF6" : "",
+              o.aiAssist ? "AI \u6807\u9898" : "",
+              o.needsAiTitle ? "\u5F85\u4EBA\u5DE5\u786E\u8BA4\u6807\u9898" : ""
+            ].filter(Boolean);
+            ul.createEl("li", { text: `${o.path}${flags.length ? `\uFF08${flags.join("\uFF0C")}\uFF09` : ""}` });
+          }
+        } else if (op.kind === "rename") {
+          opsBox.createEl("h4", {
+            text: `\u91CD\u547D\u540D\uFF1A${op.sourcePath} \u2192 ${op.targetPath}${op.overwrite ? "\uFF08\u8986\u76D6\u5DF2\u6709\u6587\u4EF6\uFF09" : ""}`
+          });
+        }
+      }
+    }
+    if ((plan.cleanup || null) && Object.values(plan.cleanup).some((n) => Number(n) > 0)) {
+      const c = plan.cleanup;
+      el.createEl("p", {
+        cls: "cf-organizer-note",
+        text: `\u6A21\u677F\u6B8B\u7559\u6E05\u7406\uFF1A\u5B64\u7ACB\u6570\u5B57 ${c.isolatedNumbers}\u3001\u6837\u5F0F\u8BCD ${c.styleWords}\u3001\u6A21\u677F\u6307\u4EE4 ${c.templateInstructions}\u3001\u65F6\u95F4\u6233 ${c.timestamps}\u3001\u4E0B\u8F7D\u5668\u9875\u7709 ${c.downloaderHeaders}\u3001\u5206\u5272\u88C5\u9970 ${c.separators}\u3001frontmatter ${c.frontmatterLines} \u884C\u3001\u7248\u672C\u6807\u9898 ${c.versionHeadings} \u884C\u3002`
+      });
+    }
+    if ((plan.anomalies || []).length > 0) {
+      el.createEl("p", { cls: "cf-organizer-note", text: "\u5F02\u5E38\u4E0E\u8BF4\u660E\uFF1A" });
+      const ul = el.createEl("ul");
+      for (const a of plan.anomalies) ul.createEl("li", { text: a });
+    }
+    if ((plan.skipped || []).length > 0) {
+      el.createEl("p", { cls: "cf-organizer-note", text: "\u8DF3\u8FC7\uFF1A" });
+      const ul = el.createEl("ul");
+      for (const s of plan.skipped.slice(0, 80)) ul.createEl("li", { text: `${s.path}\uFF1A${s.reason}` });
+      if (plan.skipped.length > 80) ul.createEl("li", { text: `\u2026\u7B49\u5171 ${plan.skipped.length} \u4E2A` });
+    }
+    const backupDir = plan.settings?.backupDir || "";
+    el.createEl("p", {
+      cls: "cf-organizer-note",
+      text: `\u5220\u9664\u6216\u8986\u76D6\u524D\u4F1A\u5148\u5907\u4EFD\u6E90\u6587\u4EF6\u4E0E\u5C06\u88AB\u8986\u76D6\u7684\u5DF2\u6709\u76EE\u6807\u5230\uFF1A${backupDir}/<\u65F6\u95F4\u6233>/\uFF1B\u6574\u7406\u5B8C\u6210\u540E\u6E90\u6587\u4EF6\u79FB\u5165 Obsidian \u56DE\u6536\u7AD9\uFF1B\u6821\u9A8C\u5931\u8D25\u4F1A\u6574\u4F53\u56DE\u6EDA\u3002`
+    });
+    const tasks = plan.aiTasks || [];
+    if (tasks.length > 0 || this.aiEnabled || plan.operations?.some((op) => op.aiUsed)) {
+      const aiSetting = new obsidian7.Setting(el).setName("AI \u8F85\u52A9\u5224\u65AD\uFF08\u4EC5\u89C4\u5219\u4E0D\u786E\u5B9A\u9879\uFF09").setDesc(
+        this.opts.aiUnavailable ? `\u5F53\u524D\u4E0D\u53EF\u7528\uFF1A${this.opts.aiUnavailable}` : `\u53D1\u73B0 ${tasks.length} \u5904\u672C\u5730\u65E0\u6CD5\u786E\u5B9A\u7684\u6807\u9898\u7F3A\u5931\u3002\u9ED8\u8BA4\u4E0D\u8C03\u7528\u6A21\u578B\uFF1B\u52FE\u9009\u540E\u624D\u53D1\u9001\u5C11\u91CF\u6B63\u6587\u7247\u6BB5\u7ED9\u5DF2\u914D\u7F6E\u6A21\u578B\uFF08\u9700 API Key \u4E0E\u53D1\u9001\u786E\u8BA4\uFF09\uFF0C\u7ED3\u679C\u5148\u66F4\u65B0\u9884\u89C8\uFF0C\u786E\u8BA4\u540E\u624D\u5199\u5165\u3002`
+      );
+      aiSetting.addToggle((t) => {
+        t.setValue(Boolean(this.aiEnabled));
+        if (this.opts.aiUnavailable || this.aiBusy) t.setDisabled?.(true);
+        t.onChange(async (v) => {
+          if (this.aiBusy) return;
+          if (!v) {
+            this.aiEnabled = false;
+            this.plan = this.localPlan;
+            this.aiNote = "";
+            this.render();
+            return;
+          }
+          this.aiBusy = true;
+          this.aiNote = "\u6B63\u5728\u8BF7\u6C42 AI \u8F85\u52A9\u5224\u65AD\u2026";
+          this.render();
+          try {
+            const nextPlan = await this.opts.onAiAssist(this.localPlan);
+            this.plan = nextPlan;
+            this.aiEnabled = true;
+            this.aiNote = "\u5DF2\u5E94\u7528 AI \u8F85\u52A9\u7ED3\u679C\uFF08\u53EF\u5728\u4E0A\u65B9\u9884\u89C8\u4E2D\u6838\u5BF9\uFF09\u3002";
+          } catch (err) {
+            this.plan = this.localPlan;
+            this.aiEnabled = false;
+            this.aiNote = `AI \u8F85\u52A9\u5931\u8D25\uFF1A${err?.message || String(err)}`;
+            new obsidian7.Notice(this.aiNote, 6e3);
+          } finally {
+            this.aiBusy = false;
+            this.render();
+          }
+        });
+      });
+      if (this.aiNote) el.createEl("p", { cls: "cf-organizer-note", text: this.aiNote });
+    }
+    const actions = new obsidian7.Setting(el);
+    actions.addButton((b) => b.setButtonText("\u53D6\u6D88").onClick(() => this.close()));
+    actions.addButton((b) => {
+      b.setButtonText(this.aiBusy ? "\u8BF7\u7A0D\u5019\u2026" : "\u786E\u8BA4\u6267\u884C").setCta();
+      if (!plan.validation?.ok || (plan.operations || []).length === 0 || this.aiBusy) {
+        b.setDisabled?.(true);
+      }
+      b.onClick(() => {
+        if (!this.plan.validation?.ok || (this.plan.operations || []).length === 0 || this.aiBusy) return;
+        const finalPlan = this.plan;
+        this.close();
+        void this.opts.onConfirm(finalPlan);
+      });
+    });
+  }
+};
+
+// src/organizer/executor.ts
+function toBytesOfText(text) {
+  return new TextEncoder().encode(String(text ?? ""));
+}
+function uniqueByPath(entries) {
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const e of entries) {
+    const key = String(e.path).toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(e);
+  }
+  return out;
+}
+function outputPlan(plan) {
+  const writes = [];
+  for (const op of plan.operations || []) {
+    if (op.kind === "split") {
+      for (const out of op.outputs || []) writes.push({ path: out.path, bytes: toBytesOfText(out.content), kind: "split", op });
+    } else if (op.kind === "rename") {
+      writes.push({ path: op.targetPath, bytes: toBytesOfText(op.content), kind: "rename", op });
+    }
+  }
+  return writes;
+}
+function baseReport(plan) {
+  return {
+    ok: false,
+    targetPath: plan.targetPath,
+    isFolder: plan.isFolder,
+    generatedCount: plan.generatedCount || 0,
+    operations: plan.operations || [],
+    skipped: plan.skipped || [],
+    anomalies: plan.anomalies || [],
+    cleanup: plan.cleanup,
+    overwrites: plan.overwrites || [],
+    aiUsed: (plan.operations || []).some((op) => op.aiUsed),
+    sources: (plan.operations || []).map((op) => ({
+      kind: op.kind,
+      sourcePath: op.sourcePath,
+      targetPath: op.targetPath,
+      title: op.title,
+      outputs: op.kind === "split" ? (op.outputs || []).map((o) => ({ path: o.path, title: o.title })) : []
+    })),
+    validationErrors: [],
+    errors: [],
+    backupPath: "",
+    rolledBack: false
+  };
+}
+async function executeOrganizerPlan(plan, io) {
+  const report = baseReport(plan);
+  const validation = validateOrganizerPlan(plan);
+  report.validationErrors = validation.errors;
+  if (!validation.ok) {
+    report.summary = "\u6821\u9A8C\u672A\u901A\u8FC7\uFF1A\u672A\u5199\u5165\u4EFB\u4F55\u6587\u4EF6\u3001\u6E90\u6587\u4EF6\u672A\u5220\u9664\u3002";
+    return report;
+  }
+  if ((plan.operations || []).length === 0) {
+    report.ok = true;
+    report.summary = "\u6CA1\u6709\u9700\u8981\u6267\u884C\u7684\u6574\u7406\u64CD\u4F5C\u3002";
+    return report;
+  }
+  const writes = outputPlan(plan);
+  if (writes.length === 0) {
+    report.ok = true;
+    report.summary = "\u6CA1\u6709\u9700\u8981\u5199\u5165\u7684\u6587\u6863\u3002";
+    return report;
+  }
+  const ops = plan.operations || [];
+  const sourcePaths = ops.map((op) => String(op.sourcePath));
+  const sourceKeySet = new Set(sourcePaths.map((p) => p.toLowerCase()));
+  const backupEntries = [];
+  const preExisting = /* @__PURE__ */ new Map();
+  let stagePath = "";
+  try {
+    for (const op of ops) {
+      const bytes = new Uint8Array(await io.readBytes(op.sourcePath));
+      backupEntries.push({ path: op.sourcePath, bytes });
+      preExisting.set(op.sourcePath, bytes);
+    }
+    for (const w of writes) {
+      if (preExisting.has(w.path)) continue;
+      if (sourceKeySet.has(w.path.toLowerCase())) continue;
+      if (await io.exists(w.path)) {
+        const bytes = new Uint8Array(await io.readBytes(w.path));
+        backupEntries.push({ path: w.path, bytes });
+        preExisting.set(w.path, bytes);
+      }
+    }
+    const dedupedBackups = uniqueByPath(backupEntries);
+    report.backupPath = await io.backupFiles(dedupedBackups);
+  } catch (err) {
+    report.errors.push(`\u5907\u4EFD\u5931\u8D25\uFF1A${err?.message || String(err)}`);
+    report.summary = "\u5907\u4EFD\u5931\u8D25\uFF1A\u672A\u5199\u5165\u4EFB\u4F55\u6587\u4EF6\u3001\u6E90\u6587\u4EF6\u672A\u5220\u9664\u3002";
+    return report;
+  }
+  try {
+    stagePath = await io.stageFiles(writes.map((w) => ({ path: w.path, bytes: w.bytes })));
+  } catch (err) {
+    report.errors.push(`\u4E34\u65F6\u76EE\u5F55\u5199\u5165\u5931\u8D25\uFF1A${err?.message || String(err)}`);
+    report.summary = "\u4E34\u65F6\u76EE\u5F55\u5199\u5165\u5931\u8D25\uFF1A\u76EE\u6807\u6587\u4EF6\u4E0E\u6E90\u6587\u4EF6\u5747\u672A\u6539\u52A8\u3002";
+    return report;
+  }
+  const written = [];
+  const writeErrors = [];
+  for (const w of writes) {
+    try {
+      await io.writeFile(w.path, w.bytes);
+      written.push(w.path);
+    } catch (err) {
+      writeErrors.push(`${w.path}\uFF1A${err?.message || String(err)}`);
+      break;
+    }
+  }
+  if (writeErrors.length > 0) {
+    report.rolledBack = true;
+    for (const p of written.slice().reverse()) {
+      try {
+        if (preExisting.has(p)) await io.writeFile(p, preExisting.get(p));
+        else await io.trash(p);
+      } catch {
+      }
+    }
+    try {
+      if (stagePath) await io.cleanupStage(stagePath);
+    } catch {
+    }
+    report.errors.push(...writeErrors);
+    report.summary = "\u5199\u5165\u9636\u6BB5\u5931\u8D25\uFF1A\u5DF2\u6574\u4F53\u56DE\u6EDA\uFF0C\u6E90\u6587\u4EF6\u672A\u5220\u9664\uFF0C\u65E2\u6709\u76EE\u6807\u5DF2\u6062\u590D\u3002";
+    return report;
+  }
+  const trashErrors = [];
+  for (const op of ops) {
+    for (const p of op.trashPaths || []) {
+      try {
+        await io.trash(p);
+      } catch (err) {
+        trashErrors.push(`\u6E90\u6587\u4EF6\u79FB\u5165\u56DE\u6536\u7AD9\u5931\u8D25 ${p}\uFF1A${err?.message || String(err)}`);
+      }
+    }
+  }
+  try {
+    if (stagePath) await io.cleanupStage(stagePath);
+  } catch {
+  }
+  if (trashErrors.length > 0) {
+    report.errors.push(...trashErrors);
+    report.summary = "\u76EE\u6807\u6587\u4EF6\u5DF2\u5199\u5165\uFF0C\u4F46\u6E90\u6587\u4EF6\u79FB\u5165\u56DE\u6536\u7AD9\u5931\u8D25\uFF0C\u539F\u6587\u4EF6\u4ECD\u4FDD\u7559\uFF1B\u8BE6\u89C1\u9519\u8BEF\u3002";
+    report.ok = false;
+    return report;
+  }
+  report.ok = true;
+  const overwriteNote = (plan.overwrites || []).length > 0 ? `\uFF1B\u8986\u76D6\u5DF2\u6709\u6587\u4EF6 ${plan.overwrites.length} \u4E2A\uFF08\u5DF2\u5907\u4EFD\uFF09` : "";
+  report.summary = `\u6574\u7406\u5B8C\u6210\uFF1A\u751F\u6210 ${plan.generatedCount || 0} \u4E2A\u6587\u6863${overwriteNote}\uFF1B\u6E90\u6587\u4EF6\u5DF2\u79FB\u5165\u56DE\u6536\u7AD9\u3002`;
+  return report;
+}
+
+// src/organizer/ai.ts
+function cleanAiTitle(raw, marker) {
+  let s = String(raw ?? "").trim().split(/\r?\n/)[0] ?? "";
+  s = s.replace(/^```[a-zA-Z]*\s*|\s*```$/g, "");
+  s = s.replace(/^["'“”‘’`]+|["'“”‘’`]+$/g, "");
+  s = s.trim();
+  if (marker) s = s.replace(new RegExp(`^${marker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[:\uFF1A]?\\s*`), "").trim();
+  s = s.replace(/^(?:标题|章节标题|title)\s*[:：]\s*/i, "").trim();
+  if (/[。！？]$/.test(s)) s = s.replace(/[。！？]+$/, "").trim();
+  return s.slice(0, 60);
+}
+async function runOrganizerAiAssist(plan, options) {
+  const tasks = Array.isArray(plan.aiTasks) ? plan.aiTasks : [];
+  if (tasks.length === 0) {
+    return { plan, used: false, requests: 0, errors: [], suggestions: [] };
+  }
+  if (!options || !options.consentAccepted) {
+    throw new Error("\u5C1A\u672A\u5728\u8BBE\u7F6E\u9875\u786E\u8BA4\u300C\u5DF2\u9605\u89C8\u53D1\u9001\u8303\u56F4\u8BF4\u660E\u300D\uFF0C\u4E0D\u80FD\u53D1\u9001\u7247\u6BB5\u7ED9\u6A21\u578B");
+  }
+  if (!options.apiKey) {
+    throw new Error("\u6CA1\u6709\u53EF\u7528\u7684 API Key\uFF0C\u65E0\u6CD5\u8C03\u7528 AI \u8F85\u52A9");
+  }
+  const fetcher = options.fetcher || obsidianFetcher;
+  const maxTasks = Math.max(1, Math.min(20, options.maxTasks ?? 10));
+  const suggestions = [];
+  const errors = [];
+  let requests = 0;
+  for (const task of tasks.slice(0, maxTasks)) {
+    const system = "\u4F60\u662F\u5C0F\u8BF4\u6587\u6863\u6574\u7406\u52A9\u624B\u3002\u6839\u636E\u7ED9\u51FA\u7684\u7AE0\u8282\u6807\u8BB0\u548C\u6B63\u6587\u7247\u6BB5\uFF0C\u63D0\u53D6\u6216\u63A8\u65AD\u4E00\u4E2A\u7B80\u77ED\u7684\u7AE0\u8282\u6807\u9898\u3002\u53EA\u8F93\u51FA\u6807\u9898\u6587\u5B57\u672C\u8EAB\uFF0C\u4E0D\u8981\u5305\u542B\u7AE0\u8282\u53F7\u3001\u5F15\u53F7\u3001\u4E66\u540D\u53F7\u3001\u6807\u70B9\u6216\u4EFB\u4F55\u89E3\u91CA\uFF1B\u5982\u679C\u65E0\u6CD5\u786E\u5B9A\uFF0C\u8F93\u51FA\u7A7A\u5B57\u7B26\u4E32\u3002";
+    const user = `\u7AE0\u8282\u6807\u8BB0\uFF1A${task.marker}
+\u6B63\u6587\u7247\u6BB5\uFF08\u4EC5\u4F9B\u7406\u89E3\u4E0A\u4E0B\u6587\uFF09\uFF1A
+${task.snippet || ""}
+
+\u53EA\u8F93\u51FA\u6807\u9898\u6587\u5B57\u3002`;
+    requests += 1;
+    try {
+      const res = await chat(
+        {
+          baseUrl: options.baseUrl,
+          apiKey: options.apiKey,
+          model: options.model,
+          system,
+          user,
+          temperature: 0,
+          maxTokens: 64
+        },
+        fetcher,
+        { retries: options.retries ?? 0, baseDelayMs: 200 }
+      );
+      if (!res || !res.ok) {
+        errors.push(`${task.sourcePath}\uFF1A${res?.error || "AI \u8BF7\u6C42\u5931\u8D25"}`);
+        continue;
+      }
+      const title = cleanAiTitle(res.text, task.marker);
+      if (title) suggestions.push({ taskId: task.id, title });
+    } catch (err) {
+      errors.push(`${task.sourcePath}\uFF1A${err?.message || String(err)}`);
+    }
+  }
+  if (tasks.length > maxTasks) {
+    errors.push(`\u672C\u6B21\u4EC5\u5BF9\u524D ${maxTasks} \u4E2A\u4E0D\u786E\u5B9A\u9879\u8C03\u7528 AI\uFF0C\u5176\u4F59\u4FDD\u6301\u672C\u5730\u7ED3\u679C\u5E76\u5217\u4E3A\u5F85\u4EBA\u5DE5\u786E\u8BA4`);
+  }
+  const nextPlan = suggestions.length > 0 ? applyOrganizerAiSuggestions(plan, suggestions) : plan;
+  return { plan: nextPlan, used: suggestions.length > 0, requests, errors, suggestions };
+}
+
+// src/organizer/runtime.ts
+function nodeFs() {
+  try {
+    return typeof require === "function" ? require("fs") : null;
+  } catch {
+    return null;
+  }
+}
+function nodePath() {
+  try {
+    return typeof require === "function" ? require("path") : null;
+  } catch {
+    return null;
+  }
+}
+function pad2(n) {
+  return String(n).padStart(2, "0");
+}
+function timestamp() {
+  const d = /* @__PURE__ */ new Date();
+  return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}-${String(d.getMilliseconds()).padStart(3, "0")}`;
+}
+function isFolderTarget(target) {
+  return target instanceof obsidian8.TFolder || Array.isArray(target?.children);
+}
+function isOrganizerDesktop() {
+  return !(obsidian8.Platform && obsidian8.Platform.isDesktopApp === false);
+}
+function registerOrganizerFileMenu(plugin) {
+  if (!isOrganizerDesktop()) return;
+  plugin.registerEvent(
+    plugin.app.workspace.on("file-menu", (menu, file, source) => {
+      if (!isFileExplorerMenuSource(source)) return;
+      const isFile = file instanceof obsidian8.TFile;
+      const isFolder = file instanceof obsidian8.TFolder || Array.isArray(file?.children);
+      if (!isFile && !isFolder) return;
+      if (isFile && file.extension !== "md") return;
+      menu.addItem(
+        (item) => item.setTitle("\u4E00\u952E\u6574\u7406").setIcon("folder-tree").onClick(() => {
+          void runOrganizerForTarget(plugin, file);
+        })
+      );
+    })
+  );
+  diag("organizer: \u6587\u4EF6\u680F\u53F3\u952E\u83DC\u5355\u5DF2\u6CE8\u518C", {});
+}
+function defaultOrganizerSettings(plugin) {
+  return Object.assign(
+    { previewBeforeApply: true, recursive: true, backupDir: DEFAULT_ORGANIZER_BACKUP_DIR },
+    plugin.settings?.docOrganizer || {}
+  );
+}
+async function collectSources(app, target, settings) {
+  const file = target;
+  const folderTarget = isFolderTarget(target);
+  const allFiles = app.vault.getFiles ? app.vault.getFiles() : app.vault.getMarkdownFiles ? app.vault.getMarkdownFiles() : [];
+  const existingPaths = allFiles.map((f) => f.path);
+  if (!folderTarget) {
+    if (!file || file.extension !== "md") throw new Error("\u53EA\u80FD\u6574\u7406 Markdown\uFF08.md\uFF09\u6587\u6863");
+    const bytes = await app.vault.readBinary(file);
+    return {
+      targetPath: file.path,
+      isFolder: false,
+      files: [{ path: file.path, bytes }],
+      existingPaths
+    };
+  }
+  const folderPath = String(file.path || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  const backupDir = String(settings.backupDir || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  const backupIsRelative = backupDir && !/^[A-Za-z]:\//.test(backupDir) && !backupDir.startsWith("/");
+  const mdFiles = (app.vault.getMarkdownFiles ? app.vault.getMarkdownFiles() : allFiles).filter((f) => {
+    const p = String(f.path).replace(/\\/g, "/");
+    if (folderPath && !p.startsWith(folderPath + "/")) return false;
+    if (settings.recursive === false && folderPath) {
+      const rel = p.slice(folderPath.length + 1);
+      if (rel.includes("/")) return false;
+    }
+    if (backupIsRelative && (p === backupDir || p.startsWith(backupDir + "/"))) return false;
+    if (p.startsWith(".obsidian/")) return false;
+    return /\.md$/i.test(p);
+  });
+  const files = [];
+  for (const f of mdFiles) {
+    const bytes = await app.vault.readBinary(f);
+    files.push({ path: f.path, bytes });
+  }
+  return {
+    targetPath: folderPath || "/",
+    isFolder: true,
+    files,
+    existingPaths
+  };
+}
+function createVaultOrganizerIO(plugin) {
+  const app = plugin.app;
+  const fs = nodeFs();
+  const path = nodePath();
+  const basePath = typeof app.vault.adapter?.getBasePath === "function" ? app.vault.adapter.getBasePath() : "";
+  const organizerSettings = defaultOrganizerSettings(plugin);
+  const backupSetting = String(organizerSettings.backupDir || DEFAULT_ORGANIZER_BACKUP_DIR).trim() || DEFAULT_ORGANIZER_BACKUP_DIR;
+  function resolveBackupRoot() {
+    if (!fs || !path) throw new Error("\u684C\u9762\u6587\u4EF6\u7CFB\u7EDF\u6A21\u5757\u4E0D\u53EF\u7528");
+    if (path.isAbsolute(backupSetting)) return backupSetting;
+    return path.join(basePath || ".", backupSetting.replace(/^\/+/, ""));
+  }
+  function resolveTempRoot() {
+    if (!fs || !path) throw new Error("\u684C\u9762\u6587\u4EF6\u7CFB\u7EDF\u6A21\u5757\u4E0D\u53EF\u7528");
+    return path.join(basePath || ".", ".obsidian", "plugins", "color-format", ".tmp");
+  }
+  function toBytes2(input) {
+    if (input instanceof Uint8Array) return input;
+    if (input instanceof ArrayBuffer) return new Uint8Array(input);
+    if (ArrayBuffer.isView(input)) return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+    return new Uint8Array(input || []);
+  }
+  function toText(bytes) {
+    return new TextDecoder("utf-8").decode(toBytes2(bytes));
+  }
+  async function ensureParentFolder(filePath) {
+    const dir = filePath.replace(/\\/g, "/").split("/").slice(0, -1).join("/");
+    if (!dir) return;
+    const parts = dir.split("/").filter(Boolean);
+    let cur = "";
+    for (const part of parts) {
+      cur = cur ? `${cur}/${part}` : part;
+      if (app.vault.getAbstractFileByPath(cur)) continue;
+      try {
+        await app.vault.createFolder(cur);
+      } catch (e) {
+        if (!app.vault.getAbstractFileByPath(cur)) throw e;
+      }
+    }
+  }
+  return {
+    async exists(p) {
+      const hit = app.vault.getAbstractFileByPath(p);
+      if (hit) return true;
+      if (app.vault.adapter?.exists) {
+        try {
+          return Boolean(await app.vault.adapter.exists(p));
+        } catch {
+          return false;
+        }
+      }
+      return false;
+    },
+    async readBytes(p) {
+      const hit = app.vault.getAbstractFileByPath(p);
+      if (hit instanceof obsidian8.TFile) {
+        return new Uint8Array(await app.vault.readBinary(hit));
+      }
+      if (app.vault.adapter?.readBinary) {
+        return new Uint8Array(await app.vault.adapter.readBinary(p));
+      }
+      throw new Error(`\u8BFB\u53D6\u5931\u8D25\uFF1A${p}`);
+    },
+    async writeFile(p, bytes) {
+      const text = toText(bytes);
+      const hit = app.vault.getAbstractFileByPath(p);
+      if (hit instanceof obsidian8.TFile) {
+        await app.vault.modify(hit, text);
+        return;
+      }
+      await ensureParentFolder(p);
+      await app.vault.create(p, text);
+    },
+    async trash(p) {
+      const hit = app.vault.getAbstractFileByPath(p);
+      if (!hit) return;
+      if (app.fileManager?.trashFile) {
+        await app.fileManager.trashFile(hit);
+        return;
+      }
+      if (app.vault.delete) {
+        await app.vault.delete(hit);
+        return;
+      }
+      throw new Error(`\u65E0\u6CD5\u79FB\u5165\u56DE\u6536\u7AD9\uFF1A${p}`);
+    },
+    async backupFiles(entries) {
+      if (!fs || !path) throw new Error("\u684C\u9762\u6587\u4EF6\u7CFB\u7EDF\u6A21\u5757\u4E0D\u53EF\u7528");
+      const root = resolveBackupRoot();
+      let dir = path.join(root, timestamp());
+      let n = 2;
+      while (fs.existsSync(dir)) {
+        dir = path.join(root, `${timestamp()}-${n}`);
+        n += 1;
+      }
+      fs.mkdirSync(dir, { recursive: true });
+      const manifest = [];
+      for (const entry of entries) {
+        const rel = String(entry.path).replace(/\\/g, "/").replace(/^\/+/, "");
+        if (rel.split("/").some((seg) => seg === "..")) throw new Error(`\u975E\u6CD5\u5907\u4EFD\u8DEF\u5F84\uFF1A${entry.path}`);
+        const dest = path.join(dir, ...rel.split("/"));
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        const bytes = toBytes2(entry.bytes);
+        fs.writeFileSync(dest, bytes);
+        manifest.push({ path: rel, bytes: bytes.byteLength });
+      }
+      fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ createdAt: (/* @__PURE__ */ new Date()).toISOString(), files: manifest }, null, 2), "utf8");
+      return dir;
+    },
+    async stageFiles(entries) {
+      if (!fs || !path) throw new Error("\u684C\u9762\u6587\u4EF6\u7CFB\u7EDF\u6A21\u5757\u4E0D\u53EF\u7528");
+      const dir = path.join(resolveTempRoot(), `doc-organizer-${timestamp()}`);
+      fs.mkdirSync(dir, { recursive: true });
+      try {
+        for (let i = 0; i < entries.length; i += 1) {
+          const entry = entries[i];
+          const rel = String(entry.path).replace(/\\/g, "/").replace(/^\/+/, "");
+          if (rel.split("/").some((seg) => seg === "..")) throw new Error(`\u975E\u6CD5\u4E34\u65F6\u8DEF\u5F84\uFF1A${entry.path}`);
+          const dest = path.join(dir, ...rel.split("/"));
+          fs.mkdirSync(path.dirname(dest), { recursive: true });
+          fs.writeFileSync(dest, toBytes2(entry.bytes));
+        }
+      } catch (err) {
+        try {
+          fs.rmSync(dir, { recursive: true, force: true });
+        } catch {
+        }
+        throw err;
+      }
+      return dir;
+    },
+    async cleanupStage(stagePath) {
+      if (!fs) return;
+      try {
+        fs.rmSync(stagePath, { recursive: true, force: true });
+      } catch {
+      }
+    }
+  };
+}
+async function executeOrganizerFinal(plugin, plan) {
+  const report = await executeOrganizerPlan(plan, createVaultOrganizerIO(plugin));
+  report.targetPath = plan.targetPath;
+  diag("organizer: \u6267\u884C\u7ED3\u675F", {
+    target: plan.targetPath,
+    ok: report.ok,
+    generated: report.generatedCount,
+    errors: (report.errors || []).length,
+    validationErrors: (report.validationErrors || []).length
+  });
+  new ReportModal(plugin.app, report.ok ? "\u6587\u6863\u6574\u7406\u5C0F\u52A9\u624B \xB7 \u5B8C\u6210\u62A5\u544A" : "\u6587\u6863\u6574\u7406\u5C0F\u52A9\u624B \xB7 \u5931\u8D25\u62A5\u544A", formatOrganizerReport(report)).open();
+  if (report.ok) new obsidian8.Notice(`\u4E00\u952E\u6574\u7406\u5B8C\u6210\uFF1A\u751F\u6210 ${report.generatedCount} \u4E2A\u6587\u6863`);
+  else new obsidian8.Notice("\u4E00\u952E\u6574\u7406\u5931\u8D25\uFF1A\u672A\u5B8C\u6210\uFF0C\u8BE6\u89C1\u62A5\u544A", 6e3);
+  return report;
+}
+async function runOrganizerForTarget(plugin, target) {
+  try {
+    diag("organizer: \u5F00\u59CB", { target: target?.path || "", isFolder: isFolderTarget(target) });
+    const settings = defaultOrganizerSettings(plugin);
+    const collected = await collectSources(plugin.app, target, settings);
+    const plan = planOrganizer({
+      targetPath: collected.targetPath,
+      isFolder: collected.isFolder,
+      files: collected.files,
+      existingPaths: collected.existingPaths,
+      settings
+    });
+    const finish = async (finalPlan) => {
+      try {
+        await executeOrganizerFinal(plugin, finalPlan);
+      } catch (err) {
+        diag("organizer: \u6267\u884C\u5F02\u5E38", { error: errText(err) });
+        new obsidian8.Notice(`\u4E00\u952E\u6574\u7406\u5931\u8D25\uFF1A${err?.message || String(err)}`, 8e3);
+        const failReport = {
+          ok: false,
+          targetPath: plan.targetPath,
+          generatedCount: 0,
+          operations: plan.operations,
+          skipped: plan.skipped,
+          anomalies: plan.anomalies,
+          cleanup: plan.cleanup,
+          errors: [`\u6267\u884C\u5F02\u5E38\uFF1A${err?.message || String(err)}`],
+          validationErrors: []
+        };
+        new ReportModal(plugin.app, "\u6587\u6863\u6574\u7406\u5C0F\u52A9\u624B \xB7 \u5931\u8D25\u62A5\u544A", formatOrganizerReport(failReport)).open();
+      }
+    };
+    if (!settings.previewBeforeApply) {
+      await finish(plan);
+      return;
+    }
+    const apiKey = (typeof plugin.resolveApiKey === "function" ? plugin.resolveApiKey() : plugin.settings?.model?.apiKey) || "";
+    const aiUnavailable = !apiKey ? "\u672A\u914D\u7F6E API Key" : !plugin.settings?.consentAccepted ? "\u5C1A\u672A\u786E\u8BA4\u300C\u5DF2\u9605\u89C8\u53D1\u9001\u8303\u56F4\u8BF4\u660E\u300D" : "";
+    const modal = new OrganizerPreviewModal(plugin.app, plan, {
+      aiUnavailable,
+      onConfirm: finish,
+      onAiAssist: async (localPlan) => {
+        const res = await runOrganizerAiAssist(localPlan, {
+          apiKey,
+          consentAccepted: Boolean(plugin.settings?.consentAccepted),
+          baseUrl: plugin.settings?.model?.baseUrl,
+          model: plugin.settings?.model?.model
+        });
+        if (res.errors && res.errors.length > 0) {
+          new obsidian8.Notice(res.errors.join("\uFF1B"), 6e3);
+          diag("organizer: AI \u8F85\u52A9\u6709\u9519\u8BEF", { errors: res.errors });
+        }
+        if (res.errors && res.errors.length > 0) {
+          res.plan.anomalies = [...res.plan.anomalies || [], ...res.errors.map((e) => `AI \u8F85\u52A9\uFF1A${e}`)];
+        }
+        return res.plan;
+      }
+    });
+    modal.open();
+  } catch (err) {
+    diag("organizer: \u89C4\u5212\u5931\u8D25", { error: errText(err) });
+    new obsidian8.Notice(`\u4E00\u952E\u6574\u7406\u5931\u8D25\uFF1A${err?.message || String(err)}`, 8e3);
+  }
+}
+
+// src/main.ts
+var obsidian9 = __toESM(require("obsidian"));
 var PRESET_OF = {
   "format-selection": "selection",
   "format-document": "document",
@@ -7276,7 +9085,7 @@ var PRESET_OF = {
 function presetOf(handler) {
   return PRESET_OF[handler] ?? null;
 }
-var ColorFormatPlugin = class extends obsidian7.Plugin {
+var ColorFormatPlugin = class extends obsidian9.Plugin {
   settings = mergeSettings(DEFAULT_SETTINGS);
   /** 密钥库：API Key 加密存在独立文件里，不进 data.json */
   /** Key 检测是否已通过。只存内存，重启即失效——重启后本来也要重填 Key。 */
@@ -7363,6 +9172,11 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
       diag("plugin: \u53F3\u952E\u83DC\u5355\u6CE8\u518C\u5931\u8D25\uFF08\u8BBE\u7F6E\u9875\u4ECD\u53EF\u7528\uFF09", { error: errText(e) });
     }
     try {
+      registerOrganizerFileMenu(this);
+    } catch (e) {
+      diag("plugin: \u6587\u6863\u6574\u7406\u53F3\u952E\u83DC\u5355\u6CE8\u518C\u5931\u8D25", { error: errText(e) });
+    }
+    try {
       const el = this.addStatusBarItem();
       this.statusProgress = new StatusProgress({
         onStop: () => diag("statusbar: \u7528\u6237\u8BF7\u6C42\u505C\u6B62", {}),
@@ -7403,7 +9217,7 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
     if (!leaf) {
       const created = this.app.workspace.getRightLeaf(false);
       if (!created) {
-        new obsidian7.Notice("\u65E0\u6CD5\u6253\u5F00\u53F3\u680F\uFF1A\u53F3\u4FA7\u6CA1\u6709\u53EF\u7528\u7684\u9762\u677F\u4F4D\u7F6E");
+        new obsidian9.Notice("\u65E0\u6CD5\u6253\u5F00\u53F3\u680F\uFF1A\u53F3\u4FA7\u6CA1\u6709\u53EF\u7528\u7684\u9762\u677F\u4F4D\u7F6E");
         return;
       }
       await created.setViewState({ type: VIEW_TYPE_PREVIEW, active: true });
@@ -7436,7 +9250,7 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
     const rawModel = raw?.model;
     if (rawModel && "apiKey" in rawModel) {
       await this.saveSettings();
-      new obsidian7.Notice("\u5DF2\u4ECE data.json \u79FB\u9664\u660E\u6587\u4FDD\u5B58\u7684 API Key\uFF0C\u8BF7\u5728\u8BBE\u7F6E\u9875\u91CD\u65B0\u586B\u5199");
+      new obsidian9.Notice("\u5DF2\u4ECE data.json \u79FB\u9664\u660E\u6587\u4FDD\u5B58\u7684 API Key\uFF0C\u8BF7\u5728\u8BBE\u7F6E\u9875\u91CD\u65B0\u586B\u5199");
       diag("plugin: \u5DF2\u79FB\u9664\u65E7\u7248\u660E\u6587 apiKey", {});
     }
     this.hydrateApiKey();
@@ -7598,11 +9412,11 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
     const key = this.settings.model.apiKey.trim();
     const ok = writeStoredKey(store, key);
     if (!ok && key) {
-      if (obsidian7.Platform.isMobileApp) {
-        new obsidian7.Notice("\u8FD9\u4E2A\u5E73\u53F0\u6CA1\u6709\u7CFB\u7EDF\u5BC6\u94A5\u5E93\uFF0CAPI Key \u53EA\u5728\u672C\u6B21\u8FD0\u884C\u6709\u6548\uFF0C\u91CD\u5F00 Obsidian \u540E\u9700\u8981\u91CD\u586B\u3002");
+      if (obsidian9.Platform.isMobileApp) {
+        new obsidian9.Notice("\u8FD9\u4E2A\u5E73\u53F0\u6CA1\u6709\u7CFB\u7EDF\u5BC6\u94A5\u5E93\uFF0CAPI Key \u53EA\u5728\u672C\u6B21\u8FD0\u884C\u6709\u6548\uFF0C\u91CD\u5F00 Obsidian \u540E\u9700\u8981\u91CD\u586B\u3002");
       }
       diag("secret: \u5199\u5165 secretStorage \u5931\u8D25\uFF08Key \u4EC5\u5728\u672C\u6B21\u4F1A\u8BDD\u6709\u6548\uFF09", {
-        mobile: obsidian7.Platform.isMobileApp
+        mobile: obsidian9.Platform.isMobileApp
       });
     }
   }
@@ -7629,15 +9443,15 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
           void this.runFormat(preset);
           return;
         }
-        new obsidian7.Notice("\u8BE5\u529F\u80FD\u5C1A\u672A\u63A5\u7EBF\uFF08\u540E\u7EED\u9636\u6BB5\u9010\u6B65\u5F00\u653E\uFF09");
+        new obsidian9.Notice("\u8BE5\u529F\u80FD\u5C1A\u672A\u63A5\u7EBF\uFF08\u540E\u7EED\u9636\u6BB5\u9010\u6B65\u5F00\u653E\uFF09");
       }
     }
   }
   // ---------------- S0 诊断 ----------------
   runPreflight() {
-    const view = this.app.workspace.getActiveViewOfType(obsidian7.MarkdownView);
+    const view = this.app.workspace.getActiveViewOfType(obsidian9.MarkdownView);
     if (!view) {
-      new obsidian7.Notice("\u8BF7\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0");
+      new obsidian9.Notice("\u8BF7\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0");
       return;
     }
     const prepared = prepare(view.editor.getValue(), {
@@ -7647,9 +9461,9 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
     new ReportModal(this.app, "\u7ED3\u6784\u9884\u68C0", preflightReport(prepared)).open();
   }
   runRoundTrip() {
-    const view = this.app.workspace.getActiveViewOfType(obsidian7.MarkdownView);
+    const view = this.app.workspace.getActiveViewOfType(obsidian9.MarkdownView);
     if (!view) {
-      new obsidian7.Notice("\u8BF7\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0");
+      new obsidian9.Notice("\u8BF7\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0");
       return;
     }
     const result = selfCheck(view.editor.getValue());
@@ -7736,7 +9550,7 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
    */
   async runFormat(preset) {
     if (this.running) {
-      new obsidian7.Notice("\u4E0A\u4E00\u6B21\u7F8E\u5316\u8FD8\u6CA1\u7ED3\u675F\u2014\u2014\u8BF7\u70B9\u72B6\u6001\u680F\uFF08\u53F3\u4E0B\u89D2\uFF09\u7684\u300C\u505C\u6B62\u300D\uFF0C\u6216\u7B49\u5B83\u5B8C\u6210", 6e3);
+      new obsidian9.Notice("\u4E0A\u4E00\u6B21\u7F8E\u5316\u8FD8\u6CA1\u7ED3\u675F\u2014\u2014\u8BF7\u70B9\u72B6\u6001\u680F\uFF08\u53F3\u4E0B\u89D2\uFF09\u7684\u300C\u505C\u6B62\u300D\uFF0C\u6216\u7B49\u5B83\u5B8C\u6210", 6e3);
       return;
     }
     this.running = true;
@@ -7744,16 +9558,16 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
       await this.runFormatOnce(preset);
     } catch (e) {
       diag("format: \u9876\u5C42\u5F02\u5E38", { error: errText(e) });
-      new obsidian7.Notice(`\u5904\u7406\u51FA\u9519\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
+      new obsidian9.Notice(`\u5904\u7406\u51FA\u9519\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
     } finally {
       this.running = false;
       this.statusProgress?.finish();
     }
   }
   async runFormatOnce(preset) {
-    const view = this.app.workspace.getActiveViewOfType(obsidian7.MarkdownView);
+    const view = this.app.workspace.getActiveViewOfType(obsidian9.MarkdownView);
     if (!view) {
-      new obsidian7.Notice("\u8BF7\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0");
+      new obsidian9.Notice("\u8BF7\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0");
       return;
     }
     const editor = view.editor;
@@ -7762,7 +9576,7 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
     const selection = editor.getRange(editor.getCursor("from"), editor.getCursor("to"));
     const span = checkSelectionSpan(selection, selFrom, selTo);
     if (!span.ok) {
-      new obsidian7.Notice(span.reason);
+      new obsidian9.Notice(span.reason);
       return;
     }
     const hasSelection = selection.trim().length > 0;
@@ -7770,7 +9584,7 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
     let sourceText = hasSelection ? selection : editor.getValue();
     const baseOffset = hasSelection ? selFrom : 0;
     if (sourceText.trim().length === 0) {
-      new obsidian7.Notice("\u8FD9\u7BC7\u7B14\u8BB0\u6CA1\u6709\u53EF\u5904\u7406\u7684\u6B63\u6587");
+      new obsidian9.Notice("\u8FD9\u7BC7\u7B14\u8BB0\u6CA1\u6709\u53EF\u5904\u7406\u7684\u6B63\u6587");
       return;
     }
     const features = resolveFeatures(
@@ -7779,7 +9593,7 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
       this.settings.oneClickPicks
     );
     if (!hasWork(features)) {
-      new obsidian7.Notice("\u5F53\u524D\u9884\u8BBE\u4E0B\u6CA1\u6709\u542F\u7528\u4EFB\u4F55\u5B50\u4EFB\u52A1\uFF0C\u672A\u53D1\u9001\u8BF7\u6C42");
+      new obsidian9.Notice("\u5F53\u524D\u9884\u8BBE\u4E0B\u6CA1\u6709\u542F\u7528\u4EFB\u4F55\u5B50\u4EFB\u52A1\uFF0C\u672A\u53D1\u9001\u8BF7\u6C42");
       return;
     }
     if (isLocalOnlyPreset(preset)) {
@@ -7788,17 +9602,17 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
     }
     const apiKey = this.resolveApiKey();
     if (!apiKey) {
-      new obsidian7.Notice("\u8FD8\u6CA1\u6709\u53EF\u7528\u7684 API Key\uFF0C\u5DF2\u6253\u5F00\u8BBE\u7F6E");
+      new obsidian9.Notice("\u8FD8\u6CA1\u6709\u53EF\u7528\u7684 API Key\uFF0C\u5DF2\u6253\u5F00\u8BBE\u7F6E");
       this.openSettings();
       return;
     }
     if (!this.settings.consentAccepted) {
-      new obsidian7.Notice("\u8BF7\u5148\u5728\u8BBE\u7F6E\u91CC\u786E\u8BA4\u300C\u5DF2\u9605\u8BFB\u53D1\u9001\u8303\u56F4\u8BF4\u660E\u300D");
+      new obsidian9.Notice("\u8BF7\u5148\u5728\u8BBE\u7F6E\u91CC\u786E\u8BA4\u300C\u5DF2\u9605\u8BFB\u53D1\u9001\u8303\u56F4\u8BF4\u660E\u300D");
       this.openSettings();
       return;
     }
     if (editor.listSelections().length > 1) {
-      new obsidian7.Notice("\u5F53\u524D\u6709\u591A\u4E2A\u5149\u6807\uFF0C\u53EA\u652F\u6301\u5355\u6BB5\u9009\u533A\u6216\u6574\u7BC7\u5904\u7406");
+      new obsidian9.Notice("\u5F53\u524D\u6709\u591A\u4E2A\u5149\u6807\uFF0C\u53EA\u652F\u6301\u5355\u6BB5\u9009\u533A\u6216\u6574\u7BC7\u5904\u7406");
       return;
     }
     let docBefore = editor.getValue();
@@ -7807,7 +9621,7 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
     if (this.settings.autoNumberHeadings && (preset === "selection" || preset === "document")) {
       const ann = annotateHeadingLines(sourceText);
       if (ann.skipped > 0) {
-        new obsidian7.Notice(`\u81EA\u52A8\u6807\u6CE8\u6807\u9898\uFF1A\u53E6\u6709 ${ann.skipped} \u884C\u8D85\u51FA h6\uFF0C\u672A\u6807\u8BB0`, 6e3);
+        new obsidian9.Notice(`\u81EA\u52A8\u6807\u6CE8\u6807\u9898\uFF1A\u53E6\u6709 ${ann.skipped} \u884C\u8D85\u51FA h6\uFF0C\u672A\u6807\u8BB0`, 6e3);
         diag("format: \u81EA\u52A8\u6807\u6CE8\u6807\u9898\u8DF3\u8FC7", { skipped: ann.skipped, scope });
       }
       if (ann.edits.length > 0) {
@@ -7817,7 +9631,7 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
           fingerprint
         });
         if (!headGuard.ok) {
-          new obsidian7.Notice(headGuard.reason, 8e3);
+          new obsidian9.Notice(headGuard.reason, 8e3);
           return;
         }
         try {
@@ -7838,7 +9652,7 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
     }
     const cleanedText = preProcess(sourceText, { cleanHtml: features.htmlClean });
     if (cleanedText !== sourceText && !hasSelection) {
-      new obsidian7.Notice("\u6574\u7BC7\u9884\u5904\u7406\u4F1A\u6539\u53D8\u884C\u6570\uFF0C\u672C\u7248\u672C\u8BF7\u5148\u9009\u4E2D\u8981\u6E05\u7406\u7684\u6BB5\u843D\u518D\u6267\u884C");
+      new obsidian9.Notice("\u6574\u7BC7\u9884\u5904\u7406\u4F1A\u6539\u53D8\u884C\u6570\uFF0C\u672C\u7248\u672C\u8BF7\u5148\u9009\u4E2D\u8981\u6E05\u7406\u7684\u6BB5\u843D\u518D\u6267\u884C");
       return;
     }
     const prepared = prepare(cleanedText, {
@@ -7846,7 +9660,7 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
       chapterTitles: this.settings.detectChapterTitles
     });
     if (prepared.jobs.length === 0) {
-      new obsidian7.Notice("\u6CA1\u6709\u53EF\u5904\u7406\u7684\u6B63\u6587\u5757\uFF08\u53EF\u80FD\u6574\u6BB5\u90FD\u5728\u4EE3\u7801\u5757\u6216\u8868\u683C\u91CC\uFF09");
+      new obsidian9.Notice("\u6CA1\u6709\u53EF\u5904\u7406\u7684\u6B63\u6587\u5757\uFF08\u53EF\u80FD\u6574\u6BB5\u90FD\u5728\u4EE3\u7801\u5757\u6216\u8868\u683C\u91CC\uFF09");
       return;
     }
     const segments = segmentText({
@@ -7891,7 +9705,7 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
     }).catch((e) => {
       progress?.finish();
       diag("format: \u7BA1\u7EBF\u629B\u9519", { error: errText(e) });
-      new obsidian7.Notice(`\u5904\u7406\u51FA\u9519\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
+      new obsidian9.Notice(`\u5904\u7406\u51FA\u9519\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
       return null;
     });
     if (!result) return;
@@ -7923,12 +9737,12 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
     });
     if (outcome.kind === "skip") {
       if (finalResult.aborted) {
-        new obsidian7.Notice("\u5DF2\u505C\u6B62\uFF0C\u672C\u6B21\u6CA1\u6709\u5DF2\u5B8C\u6210\u7684\u6BB5\u843D\u53EF\u5E94\u7528", 6e3);
+        new obsidian9.Notice("\u5DF2\u505C\u6B62\uFF0C\u672C\u6B21\u6CA1\u6709\u5DF2\u5B8C\u6210\u7684\u6BB5\u843D\u53EF\u5E94\u7528", 6e3);
         return;
       }
       switch (outcome.ui.kind) {
         case "notice":
-          new obsidian7.Notice(outcome.message);
+          new obsidian9.Notice(outcome.message);
           break;
         case "report": {
           const text = outcome.ui.includeSkipped ? rejectSummary(finalResult.rejected, finalResult.skipped, locateBlock) : rejectSummary(finalResult.rejected, void 0, locateBlock);
@@ -7958,18 +9772,18 @@ var ColorFormatPlugin = class extends obsidian7.Plugin {
         docNowLength: docNow.length
       });
       if (!guard.ok) {
-        new obsidian7.Notice(guard.reason, 8e3);
+        new obsidian9.Notice(guard.reason, 8e3);
         return;
       }
       try {
         const written = applyChanges(editor, changes, baseOffset);
         diag("format: \u5E94\u7528\u5B8C\u6210", { written, changes: changes.length });
-        new obsidian7.Notice(
+        new obsidian9.Notice(
           `\u5DF2\u5199\u5165 ${written} \u5904\u4FEE\u6539${usageText ? `\uFF1B${usageText}` : ""}\uFF0C\u6309 Ctrl+Z \u53EF\u6574\u4F53\u64A4\u9500`
         );
       } catch (e) {
         diag("format: \u5E94\u7528\u5931\u8D25", { error: errText(e) });
-        new obsidian7.Notice(`\u5199\u56DE\u5931\u8D25\uFF0C\u6B63\u6587\u672A\u6539\u52A8\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
+        new obsidian9.Notice(`\u5199\u56DE\u5931\u8D25\uFF0C\u6B63\u6587\u672A\u6539\u52A8\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
       }
     };
     if (this.settings.requireReview) {
@@ -8021,7 +9835,7 @@ async function runLocalFormat(plugin, preset, editor, hasSelection, selection, s
     chapterTitles: plugin.settings.detectChapterTitles
   });
   if (prepared.jobs.length === 0) {
-    new obsidian7.Notice("\u6CA1\u6709\u53EF\u5904\u7406\u7684\u6B63\u6587\u5757\uFF08\u53EF\u80FD\u6574\u6BB5\u90FD\u5728\u4EE3\u7801\u5757\u6216\u8868\u683C\u91CC\uFF09");
+    new obsidian9.Notice("\u6CA1\u6709\u53EF\u5904\u7406\u7684\u6B63\u6587\u5757\uFF08\u53EF\u80FD\u6574\u6BB5\u90FD\u5728\u4EE3\u7801\u5757\u6216\u8868\u683C\u91CC\uFF09");
     return;
   }
   const replacements = /* @__PURE__ */ new Map();
@@ -8030,24 +9844,24 @@ async function runLocalFormat(plugin, preset, editor, hasSelection, selection, s
     if (out !== job.raw) replacements.set(job.blockIndex, out);
   }
   if (replacements.size === 0) {
-    new obsidian7.Notice("\u6CA1\u6709\u53EF\u6539\u52A8\u7684\u5730\u65B9\uFF08\u7ED3\u679C\u4E0E\u539F\u6587\u4E00\u81F4\uFF09");
+    new obsidian9.Notice("\u6CA1\u6709\u53EF\u6539\u52A8\u7684\u5730\u65B9\uFF08\u7ED3\u679C\u4E0E\u539F\u6587\u4E00\u81F4\uFF09");
     return;
   }
   const changes = buildBlockChanges(prepared, replacements);
   if (changes.length === 0) {
-    new obsidian7.Notice("\u6CA1\u6709\u53EF\u6539\u52A8\u7684\u5730\u65B9\uFF08\u7ED3\u679C\u4E0E\u539F\u6587\u4E00\u81F4\uFF09");
+    new obsidian9.Notice("\u6CA1\u6709\u53EF\u6539\u52A8\u7684\u5730\u65B9\uFF08\u7ED3\u679C\u4E0E\u539F\u6587\u4E00\u81F4\uFF09");
     return;
   }
   const guard = resolveCommitRange({ docBefore, docNow: editor.getValue(), fingerprint });
   if (!guard.ok) {
-    new obsidian7.Notice(guard.reason, 8e3);
+    new obsidian9.Notice(guard.reason, 8e3);
     return;
   }
   try {
     const written = applyChanges(editor, changes, baseOffset);
-    new obsidian7.Notice(`\u5DF2\u5199\u5165 ${written} \u5904\u4FEE\u6539\uFF08\u672C\u5730\u89C4\u5219\uFF0C\u672A\u6D88\u8017 Token\uFF09\uFF0C\u6309 Ctrl+Z \u53EF\u6574\u4F53\u64A4\u9500`);
+    new obsidian9.Notice(`\u5DF2\u5199\u5165 ${written} \u5904\u4FEE\u6539\uFF08\u672C\u5730\u89C4\u5219\uFF0C\u672A\u6D88\u8017 Token\uFF09\uFF0C\u6309 Ctrl+Z \u53EF\u6574\u4F53\u64A4\u9500`);
   } catch (e) {
-    new obsidian7.Notice(`\u5199\u56DE\u5931\u8D25\uFF0C\u6B63\u6587\u672A\u6539\u52A8\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
+    new obsidian9.Notice(`\u5199\u56DE\u5931\u8D25\uFF0C\u6B63\u6587\u672A\u6539\u52A8\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
   }
 }
 var KIND_ADVICE = {

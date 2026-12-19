@@ -1,0 +1,1108 @@
+// 文档整理小助手 · 核心规则（纯函数，可脱离 Obsidian 测试）
+
+export var DEFAULT_ORGANIZER_BACKUP_DIR = ".obsidian/plugins/color-format/backups/doc-organizer";
+
+export function createEmptyCleanup() {
+  return {
+    isolatedNumbers: 0,
+    styleWords: 0,
+    templateInstructions: 0,
+    timestamps: 0,
+    downloaderHeaders: 0,
+    separators: 0,
+    frontmatterLines: 0,
+    versionHeadings: 0,
+  };
+}
+
+export function normalizeLineEndings(text: any) {
+  return String(text ?? "").replace(/\r\n|\n\r|\r|\n/g, "\n");
+}
+
+function toBytes(input: any) {
+  if (input instanceof Uint8Array) return input;
+  if (input instanceof ArrayBuffer) return new Uint8Array(input);
+  if (ArrayBuffer.isView(input)) return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+  if (typeof input === "string") return new TextEncoder().encode(input);
+  return new Uint8Array();
+}
+
+/** 读取源文件字节：优先 UTF-8（含 BOM），失败回退 GB18030。 */
+export function decodeSourceBytes(input: any) {
+  let bytes = toBytes(input);
+  let hadBom = false;
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    hadBom = true;
+    bytes = bytes.slice(3);
+  }
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return { text: text.replace(/^\uFEFF/, ""), encoding: hadBom ? "UTF-8 (BOM)" : "UTF-8", hadBom };
+  } catch {
+    try {
+      const text = new TextDecoder("gb18030").decode(bytes);
+      return { text: text.replace(/^\uFEFF/, ""), encoding: "GB18030", hadBom };
+    } catch {
+      return {
+        text: new TextDecoder("utf-8").decode(bytes).replace(/^\uFEFF/, ""),
+        encoding: "UTF-8 (容错)",
+        hadBom,
+      };
+    }
+  }
+}
+
+export function parseChineseNumber(raw: any) {
+  let s = String(raw ?? "").trim().replace(/[０-９]/g, (ch: any) => String(ch.charCodeAt(0) - 0xff10));
+  if (/^\d+$/.test(s)) return Number.parseInt(s, 10);
+  const digits: any = {
+    零: 0, 〇: 0, 一: 1, 壹: 1, 二: 2, 两: 2, 贰: 2, 三: 3, 叁: 3, 四: 4, 肆: 4,
+    五: 5, 伍: 5, 六: 6, 陆: 6, 七: 7, 柒: 7, 八: 8, 捌: 8, 九: 9, 玖: 9,
+  };
+  const units: any = { 十: 10, 拾: 10, 百: 100, 佰: 100, 千: 1000, 仟: 1000 };
+  let total = 0;
+  let section = 0;
+  let number = 0;
+  let any = false;
+  for (const ch of s) {
+    if (ch in digits) {
+      number = digits[ch];
+      any = true;
+    } else if (ch in units) {
+      any = true;
+      if (number === 0) number = 1;
+      section += number * units[ch];
+      number = 0;
+    } else if (ch === "万" || ch === "萬") {
+      any = true;
+      section += number;
+      if (section === 0) section = 1;
+      total += section * 10000;
+      section = 0;
+      number = 0;
+    } else {
+      return Number.NaN;
+    }
+  }
+  if (!any) return Number.NaN;
+  return total + section + number;
+}
+
+function normalizePath(path: any) {
+  return String(path ?? "").replace(/\\/g, "/").replace(/\/+/g, "/").replace(/^\/+/, "").replace(/\/+$/, "");
+}
+function dirname(path: any) {
+  const p = normalizePath(path);
+  const i = p.lastIndexOf("/");
+  return i < 0 ? "" : p.slice(0, i);
+}
+function basename(path: any) {
+  const p = normalizePath(path);
+  const i = p.lastIndexOf("/");
+  return i < 0 ? p : p.slice(i + 1);
+}
+function joinPath(dir: any, name: any) {
+  const d = normalizePath(dir);
+  return d ? `${d}/${name}` : name;
+}
+function stripMdExt(name: any) {
+  return String(name ?? "").replace(/\.md$/i, "");
+}
+function stripLeadingSep(s: any) {
+  return String(s ?? "").replace(/^[\s\u3000:：.、\-]+/, "");
+}
+
+function readNumberToken(tok: any) {
+  const normalized = String(tok ?? "").replace(/[０-９]/g, (ch: any) => String(ch.charCodeAt(0) - 0xff10));
+  if (/^\d+$/.test(normalized)) return Number.parseInt(normalized, 10);
+  return parseChineseNumber(tok);
+}
+
+var CN_DI_RE = /^第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/;
+var CN_NO_DI_RE = /^([0-9０-９]+)\s*章/;
+var EN_RE = /^Chapter\s+0*([0-9]+)\b/i;
+var PREFACE_RE = /^(序章|前言|引子|楔子)(?=$|[\s\u3000:：])/;
+
+function shouldRejectNarrative(restRaw: any, titleText: any) {
+  if (/^[\s\u3000:：.、\-]/.test(restRaw)) return false;
+  const t = String(titleText ?? "").trim();
+  return t.length > 12 || /[。！？；…]$/.test(t);
+}
+
+function parseMarkerAtStart(content: any, isHeading: any) {
+  let m: any;
+  if ((m = CN_DI_RE.exec(content))) {
+    const n = readNumberToken(m[1]);
+    if (!Number.isFinite(n)) return null;
+    const restRaw = content.slice(m[0].length);
+    const sep = /\s{2,}/.exec(stripLeadingSep(restRaw));
+    const stripped = stripLeadingSep(restRaw);
+    let titleText = "";
+    let bodyText = "";
+    if (sep) {
+      titleText = stripped.slice(0, sep.index).trim();
+      bodyText = stripped.slice(sep.index).trimStart();
+    } else {
+      titleText = stripped.trim();
+    }
+    if (!isHeading && shouldRejectNarrative(restRaw, titleText)) return null;
+    return { kind: "cn", number: n, prefaceKind: "", titleText, bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
+  }
+  if ((m = CN_NO_DI_RE.exec(content))) {
+    const n = readNumberToken(m[1]);
+    if (!Number.isFinite(n)) return null;
+    const restRaw = content.slice(m[0].length);
+    const stripped = stripLeadingSep(restRaw);
+    const sep = /\s{2,}/.exec(stripped);
+    let titleText = "";
+    let bodyText = "";
+    if (sep) {
+      titleText = stripped.slice(0, sep.index).trim();
+      bodyText = stripped.slice(sep.index).trimStart();
+    } else {
+      titleText = stripped.trim();
+    }
+    if (!isHeading && shouldRejectNarrative(restRaw, titleText)) return null;
+    return { kind: "cn", number: n, prefaceKind: "", titleText, bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
+  }
+  if ((m = EN_RE.exec(content))) {
+    const n = Number.parseInt(m[1], 10);
+    const restRaw = content.slice(m[0].length);
+    const stripped = stripLeadingSep(restRaw);
+    const sep = /\s{2,}/.exec(stripped);
+    let titleText = "";
+    let bodyText = "";
+    if (sep) {
+      titleText = stripped.slice(0, sep.index).trim();
+      bodyText = stripped.slice(sep.index).trimStart();
+    } else {
+      titleText = stripped.trim();
+    }
+    if (!isHeading && shouldRejectNarrative(restRaw, titleText)) return null;
+    return { kind: "en", number: n, prefaceKind: "", titleText, bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
+  }
+  if ((m = PREFACE_RE.exec(content))) {
+    const restRaw = content.slice(m[0].length);
+    const stripped = stripLeadingSep(restRaw);
+    const sep = /\s{2,}/.exec(stripped);
+    let titleText = "";
+    let bodyText = "";
+    if (sep) {
+      titleText = stripped.slice(0, sep.index).trim();
+      bodyText = stripped.slice(sep.index).trimStart();
+    } else {
+      titleText = stripped.trim();
+    }
+    return { kind: "preface", number: 0, prefaceKind: m[1], titleText, bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
+  }
+  return null;
+}
+
+function findGluedMarker(content: any) {
+  const candidates: any[] = [];
+  var re1 = /第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/g;
+  let m: any;
+  while ((m = re1.exec(content))) {
+    const idx = m.index;
+    if (idx <= 0 || content.slice(0, idx).trim() === "") continue;
+    const restRaw = content.slice(idx + m[0].length);
+    const stripped = stripLeadingSep(restRaw);
+    const sep = /\s{2,}/.exec(stripped);
+    if (!sep) continue;
+    candidates.push({
+      kind: "cn",
+      number: readNumberToken(m[1]),
+      prefaceKind: "",
+      titleText: stripped.slice(0, sep.index).trim(),
+      bodyText: stripped.slice(sep.index).trimStart(),
+      markerStart: idx,
+      markerEnd: idx + m[0].length,
+    });
+  }
+  var re2 = /Chapter\s+0*([0-9]+)\b/gi;
+  while ((m = re2.exec(content))) {
+    const idx = m.index;
+    if (idx <= 0 || content.slice(0, idx).trim() === "") continue;
+    const restRaw = content.slice(idx + m[0].length);
+    const stripped = stripLeadingSep(restRaw);
+    const sep = /\s{2,}/.exec(stripped);
+    if (!sep) continue;
+    candidates.push({
+      kind: "en",
+      number: Number.parseInt(m[1], 10),
+      prefaceKind: "",
+      titleText: stripped.slice(0, sep.index).trim(),
+      bodyText: stripped.slice(sep.index).trimStart(),
+      markerStart: idx,
+      markerEnd: idx + m[0].length,
+    });
+  }
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => a.markerStart - b.markerStart);
+  return candidates[0];
+}
+
+function parseLineMarker(line: any) {
+  const hm = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
+  const isHeading = Boolean(hm);
+  const contentRaw = hm ? hm[1].trim() : line;
+  const leadMatch = /^[\s\u3000]*/.exec(contentRaw);
+  const lead = (leadMatch ? leadMatch[0] : "").length;
+  const content = contentRaw.slice(lead);
+  if (!content) return null;
+  const start = parseMarkerAtStart(content, isHeading);
+  if (start) return { ...start, prefix: "" };
+  if (isHeading) return null;
+  const glued = findGluedMarker(content);
+  if (!glued) return null;
+  return { ...glued, prefix: content.slice(0, glued.markerStart) };
+}
+
+function parseVersionHeading(line: any) {
+  const hm = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
+  const content = (hm ? hm[1] : line).trim();
+  if (!content) return null;
+  const m = /^(?:【|\[|（|\()?\s*((?:\d{4}\s*年?\s*)?(?:原版|旧版|新版|修订版|修订|修改版|重制版|精校版|校对版|完结版|正式版)(?:\s*[0-9一二三四五六七八九十]*)?)\s*(?:】|\]|）|\))?\s*[:：]?\s*$/i.exec(content);
+  if (!m) return null;
+  return m[1].replace(/\s+/g, "");
+}
+
+function parseHeadingTitleText(text: any) {
+  const t = String(text ?? "").trim();
+  var m: any;
+  if ((m = /第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/.exec(t))) {
+    const n = readNumberToken(m[1]);
+    const rest = t.slice(m.index + m[0].length);
+    return {
+      kind: "cn",
+      number: n,
+      prefaceKind: "",
+      titleText: stripLeadingSep(rest).replace(/\s*[（(]\d+\s*[-~—–至]\s*\d+[)）]\s*$/, "").replace(/[_\s]+$/, "").trim(),
+    };
+  }
+  if ((m = /(?:^|[^0-9０-９第\-~—–至])([0-9０-９]+)\s*章/.exec(t))) {
+    const rest = t.slice(m.index + m[0].length);
+    return {
+      kind: "cn",
+      number: readNumberToken(m[1]),
+      prefaceKind: "",
+      titleText: stripLeadingSep(rest).replace(/\s*[（(]\d+\s*[-~—–至]\s*\d+[)）]\s*$/, "").replace(/[_\s]+$/, "").trim(),
+    };
+  }
+  if ((m = /Chapter\s+0*([0-9]+)\b/i.exec(t))) {
+    const rest = t.slice(m.index + m[0].length);
+    return {
+      kind: "en",
+      number: Number.parseInt(m[1], 10),
+      prefaceKind: "",
+      titleText: stripLeadingSep(rest).replace(/\s*[（(]\d+\s*[-~—–至]\s*\d+[)）]\s*$/, "").trim(),
+    };
+  }
+  if ((m = /(序章|前言|引子|楔子)(?=$|[\s\u3000:：])/.exec(t))) {
+    const rest = t.slice(m.index + m[0].length);
+    return { kind: "preface", number: 0, prefaceKind: m[1], titleText: stripLeadingSep(rest).replace(/[_\s]+$/, "").trim() };
+  }
+  return null;
+}
+
+function hasRangeBatchTitle(stem: any) {
+  const s = String(stem ?? "");
+  return /第?\s*\d+\s*[-~—–至]\s*\d+\s*章/.test(s) || /^[（(]?\d+\s*[-~—–至]\s*\d+[)）]?$/.test(s.trim());
+}
+
+function isDownloaderHeader(paragraph: any) {
+  const t = String(paragraph ?? "").trim();
+  if (/^\*\*[^*]+\*\*$/.test(t)) return true;
+  if (/^【[^】]+】/.test(t) && /作者\s*[:：]/.test(t)) return true;
+  return false;
+}
+
+function residueKind(paragraph: any) {
+  const t = String(paragraph ?? "").trim();
+  if (!t) return "";
+  if (/^\d+$/.test(t)) return "isolatedNumbers";
+  if (/^(?:white|horizontal)$/i.test(t)) return "styleWords";
+  if (/^Include\s+(?:front\/back|front|back)\s+template$/i.test(t)) return "templateInstructions";
+  if (/^\d{4}年\d{1,2}月\d{1,2}日(?:凌晨|早上|上午|中午|下午|晚上)?\d{1,2}[点时時]\d{1,2}分?$/.test(t)) return "timestamps";
+  if (/^[—–\-_=*~]{3,}$/.test(t.replace(/\s+/g, ""))) return "separators";
+  return "";
+}
+
+function buildParagraphs(lines: any, cleanup: any, leadingDownloader: any) {
+  const rawParas: string[] = [];
+  let cur = "";
+  let joinNext = false;
+  const flush = () => {
+    if (cur !== "") rawParas.push(cur);
+    cur = "";
+    joinNext = false;
+  };
+  for (const rawLine of lines) {
+    if (String(rawLine ?? "").trim() === "") {
+      flush();
+      continue;
+    }
+    const cont = / {2,}$/.test(String(rawLine));
+    const text = String(rawLine).replace(/^[\s\u3000]+/, "").replace(/[\s\u3000]+$/, "");
+    if (!text) {
+      flush();
+      continue;
+    }
+    if (joinNext && cur !== "") cur += text;
+    else {
+      flush();
+      cur = text;
+    }
+    joinNext = cont;
+  }
+  flush();
+  const cleaned: string[] = [];
+  let atStart = leadingDownloader;
+  for (const p of rawParas) {
+    if (atStart && cleaned.length === 0 && isDownloaderHeader(p)) {
+      cleanup.downloaderHeaders += 1;
+      continue;
+    }
+    const kind = residueKind(p);
+    if (kind) {
+      cleanup[kind] += 1;
+      continue;
+    }
+    cleaned.push(p);
+  }
+  return cleaned;
+}
+
+function stripFrontmatterLines(lines: any, cleanup: any) {
+  if (lines.length === 0 || lines[0].trim() !== "---") return lines;
+  for (let i = 1; i < lines.length; i += 1) {
+    if (lines[i].trim() === "---" || lines[i].trim() === "...") {
+      cleanup.frontmatterLines += i + 1;
+      return lines.slice(i + 1);
+    }
+  }
+  return lines;
+}
+
+function sameIdentity(a: any, b: any) {
+  if (!a || !b) return false;
+  if (a.kind === "preface" || (a.kind === "cn" && a.number === 0)) {
+    const ca = prefaceCategory(a);
+    const cb = prefaceCategory(b);
+    return cb !== "" && ca === cb && (b.kind === "preface" || (b.kind === "cn" && b.number === 0));
+  }
+  return a.kind === b.kind && a.number === b.number;
+}
+
+function prefaceCategory(marker: any) {
+  if (marker.kind === "preface") {
+    return marker.prefaceKind === "前言" ? "前言" : "序章";
+  }
+  if (marker.kind === "cn" && marker.number === 0) {
+    const t = String(marker.titleText ?? "").trim();
+    if (/^前言(?=$|[\s\u3000:：])/.test(t)) return "前言";
+    return "序章";
+  }
+  return "";
+}
+
+function prefaceExtra(marker: any) {
+  if (marker.kind === "preface") return String(marker.titleText ?? "").trim();
+  if (marker.kind === "cn" && marker.number === 0) {
+    const t = String(marker.titleText ?? "").trim();
+    const m = /^(序章|前言|引子|楔子)(?=$|[\s\u3000:：])\s*[:：]?\s*(.*)$/.exec(t);
+    return m ? m[2].trim() : t;
+  }
+  return "";
+}
+
+function formatTitle(marker: any, titleText: any, version: any) {
+  let base = "";
+  let extra = "";
+  if (marker.kind === "preface" || (marker.kind === "cn" && marker.number === 0)) {
+    const cat = prefaceCategory(marker);
+    base = `第0章 ${cat || "序章"}`;
+    if (marker.kind === "preface") extra = String(titleText ?? "").trim();
+    else extra = prefaceExtra({ ...marker, titleText: titleText || marker.titleText });
+  } else if (marker.kind === "en") {
+    base = `Chapter ${marker.number}`;
+    extra = stripLeadingSep(titleText).trim();
+  } else {
+    base = `第${marker.number}章`;
+    extra = stripLeadingSep(titleText).trim();
+  }
+  let title = base + (extra ? ` ${extra}` : "");
+  if (version) title += `（${version}）`;
+  return title;
+}
+
+function isBareChapterTitle(title: any) {
+  return /^(?:第\d+章|Chapter \d+)$/.test(title);
+}
+
+function splitRawPages(lines: any, cleanup: any) {
+  const pages: any[] = [];
+  let opening: any = null;
+  let current: any = null;
+  let currentVersion = "";
+  const getOpening = () => {
+    if (!opening) opening = { kind: "untitled", number: null, prefaceKind: "", titleText: "", bodyLines: [], version: "", marker: null };
+    return opening;
+  };
+  const appendBody = (s: any) => {
+    if (current) current.bodyLines.push(s);
+    else getOpening().bodyLines.push(s);
+  };
+  const freshLines = stripFrontmatterLines(lines, cleanup);
+  for (const line of freshLines) {
+    const version = parseVersionHeading(line);
+    const marker = parseLineMarker(line);
+    if (marker) {
+      if (marker.prefix && marker.prefix.trim() !== "") appendBody(marker.prefix.replace(/[\s\u3000]+$/, ""));
+      if (current && sameIdentity(current.marker, marker) && !String(current.titleText ?? "").trim()) {
+        const hasBody = current.bodyLines.some((l: any) => String(l).trim() !== "");
+        if (!hasBody && String(marker.titleText ?? "").trim()) {
+          current.titleText = marker.titleText;
+          if (marker.bodyText) current.bodyLines.push(marker.bodyText);
+          continue;
+        }
+        if (!hasBody && !String(marker.titleText ?? "").trim()) continue;
+      }
+      if (current) pages.push(current);
+      current = {
+        kind: marker.kind,
+        number: marker.number,
+        prefaceKind: marker.prefaceKind,
+        titleText: marker.titleText,
+        bodyLines: [],
+        version: currentVersion,
+        marker,
+      };
+      if (marker.bodyText) current.bodyLines.push(marker.bodyText);
+      continue;
+    }
+    if (version) {
+      currentVersion = version;
+      cleanup.versionHeadings += 1;
+      continue;
+    }
+    if (String(line ?? "").trim() === "") {
+      if (current) current.bodyLines.push("");
+      else if (opening) opening.bodyLines.push("");
+      continue;
+    }
+    appendBody(line);
+  }
+  if (current) pages.push(current);
+  if (opening) pages.unshift(opening);
+  return pages;
+}
+
+function resolvePages(rawPages: any, sourcePath: any, cleanup: any, baseKey: any, suggestions: any) {
+  // baseKey 用于区分任务 id；suggestions 是 taskId -> title
+  const resolved: any[] = [];
+  const sourceNameInfo = parseHeadingTitleText(stripMdExt(basename(sourcePath)));
+  for (let rawIndex = 0; rawIndex < rawPages.length; rawIndex += 1) {
+    const raw = rawPages[rawIndex];
+    if (raw.kind === "untitled") {
+      const paragraphs = buildParagraphs(raw.bodyLines, cleanup, true);
+      if (paragraphs.length === 0) continue;
+      resolved.push({
+        rawIndex,
+        kind: "untitled",
+        number: 0,
+        marker: { kind: "preface", number: 0, prefaceKind: "序章", titleText: "" },
+        titleText: "",
+        paragraphs,
+        version: raw.version || "",
+        baseTitle: "第0章 序章",
+        titleSource: "untitled",
+        needsAiTitle: false,
+        taskId: "",
+      });
+      continue;
+    }
+    const paragraphs = buildParagraphs(raw.bodyLines, cleanup, false);
+    let titleText = String(raw.titleText ?? "").trim();
+    if (!titleText) {
+      // 正文开头残留同章标题行：取标题并移除该行
+      if (paragraphs.length > 0) {
+        const p0 = parseMarkerAtStart(paragraphs[0].trim(), false);
+        if (p0 && p0.titleText && sameIdentity(raw.marker, p0)) {
+          titleText = p0.titleText;
+          paragraphs.shift();
+          if (p0.bodyText) paragraphs.unshift(p0.bodyText);
+        }
+      }
+    }
+    let titleSource = titleText ? (paragraphs.length >= 0 ? "source" : "source") : "";
+    if (!titleText && raw.kind !== "cn" || (raw.kind === "cn" && raw.number === 0)) {
+      // 前置内容无标题合法；下面统一处理
+    }
+    const isPreface = raw.kind === "preface" || (raw.kind === "cn" && raw.number === 0);
+    const hasNumberedTitle = !isPreface && (raw.kind === "cn" || raw.kind === "en");
+    if (hasNumberedTitle && !titleText && sourceNameInfo && sameIdentity(raw.marker, sourceNameInfo) && String(sourceNameInfo.titleText ?? "").trim()) {
+      titleText = sourceNameInfo.titleText;
+      titleSource = "filename";
+    }
+    const taskId = `${baseKey}#${rawIndex}`;
+    if (hasNumberedTitle && !titleText && suggestions && String(suggestions[taskId] ?? "").trim()) {
+      titleText = String(suggestions[taskId]).trim();
+      titleSource = "ai";
+    }
+    const needsAiTitle = Boolean(hasNumberedTitle && !titleText);
+    const marker = raw.marker;
+    const baseTitle = formatTitle(marker, titleText, raw.version || "");
+    resolved.push({
+      rawIndex,
+      kind: raw.kind,
+      number: raw.number,
+      marker,
+      titleText,
+      paragraphs,
+      version: raw.version || "",
+      baseTitle,
+      titleSource,
+      needsAiTitle,
+      taskId: hasNumberedTitle ? taskId : "",
+    });
+  }
+  return resolved;
+}
+
+function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: any) {
+  let decoded: any;
+  if (typeof file.text === "string") {
+    decoded = { text: file.text.replace(/^\uFEFF/, ""), encoding: "UTF-8", hadBom: false };
+  } else {
+    decoded = decodeSourceBytes(file.bytes);
+  }
+  const hadBom = Boolean(decoded.hadBom);
+  const normalized = normalizeLineEndings(decoded.text);
+  const hadCr = /\r/.test(decoded.text);
+  cleanup.frontmatterLines = cleanup.frontmatterLines || 0;
+  const lines = normalized.split("\n");
+  const rawPages = splitRawPages(lines, cleanup);
+  const markerPages = rawPages.filter((p: any) => p.kind !== "untitled");
+  const sourceStem = stripMdExt(basename(sourcePath));
+  const nameInfo = parseHeadingTitleText(sourceStem);
+  const firstRaw = rawPages[0];
+  let hasRealOpening = false;
+  if (firstRaw && firstRaw.kind === "untitled") {
+    const tmpClean = createEmptyCleanup();
+    hasRealOpening = buildParagraphs(firstRaw.bodyLines, tmpClean, true).length > 0;
+  }
+  const needRename = !(markerPages.length >= 2 || (markerPages.length >= 1 && hasRealOpening));
+  if (!needRename) {
+    const pages = resolvePages(rawPages, sourcePath, cleanup, `${sourcePath}:split`, suggestions);
+    // 来源元数据 + 异常
+    const anomalies: string[] = [];
+    const cleanupCounts = { ...cleanup };
+    const numbers: any[] = [];
+    for (const p of pages) {
+      if (p.kind === "cn" || p.kind === "en") {
+        if (p.number && p.number > 0) numbers.push(p.number);
+        if (p.needsAiTitle) anomalies.push(`第${p.number}章缺少标题文字，已保留「${p.baseTitle}」（可在预览中勾选 AI 辅助补全）`);
+      }
+    }
+    // 重复章号
+    const counts: any = {};
+    for (const n of numbers) counts[n] = (counts[n] || 0) + 1;
+    const dupNums = Object.keys(counts).filter((k: any) => counts[k] > 1).map(Number).sort((a, b) => a - b);
+    if (dupNums.length > 0) anomalies.push(`重复章号：${dupNums.map((n) => n).join("、")}（已按出现顺序全部保留）`);
+    // 缺号（按数值范围检查）
+    if (numbers.length > 0) {
+      const uniq = [...new Set(numbers)].sort((a, b) => a - b);
+      const missing: number[] = [];
+      const min = uniq[0];
+      const max = uniq[uniq.length - 1];
+      for (let n = min; n <= max; n += 1) if (!uniq.includes(n)) missing.push(n);
+      if (missing.length > 0) anomalies.push(`缺号：${missing.join("、")}（未擅自增补）`);
+    }
+    const expectedBodyChars = pages.map((p: any) => p.paragraphs.join("\n\n")).join("\n\n").replace(/\s+/g, "");
+    const sourceComparableText = normalized.replace(/\s+/g, "");
+    return {
+      mode: "split",
+      sourcePath: normalizePath(sourcePath),
+      encoding: decoded.encoding,
+      hadBom,
+      hadCr,
+      pages,
+      anomalies,
+      cleanup: cleanupCounts,
+      sourceComparableText,
+      expectedBodyChars,
+      sourceText: normalized,
+      rawTitleTasks: pages
+        .filter((p: any) => p.needsAiTitle)
+        .map((p: any) => ({
+          id: p.taskId,
+          sourcePath: normalizePath(sourcePath),
+          pageIndex: p.rawIndex,
+          kind: "title",
+          number: p.number,
+          marker: p.kind === "en" ? `Chapter ${p.number}` : `第${p.number}章`,
+          snippet: p.paragraphs.slice(0, 2).join("\n").slice(0, 1200),
+        })),
+    };
+  }
+
+  // 命名规范化模式：仅检查文件名 / H1 标题
+  const frontmatterEnd = (() => {
+    if (lines.length > 0 && lines[0].trim() === "---") {
+      for (let i = 1; i < lines.length; i += 1) if (lines[i].trim() === "---" || lines[i].trim() === "...") return i;
+    }
+    return -1;
+  })();
+  let h1Index = -1;
+  let h1Info: any = null;
+  for (let i = frontmatterEnd + 1; i < lines.length; i += 1) {
+    if (lines[i].trim() === "") continue;
+    const hm = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(lines[i]);
+    if (hm) h1Index = i;
+    break;
+  }
+  if (h1Index >= 0) {
+    const h1m = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(lines[h1Index]);
+    const content = (h1m ? h1m[1] : "").trim();
+    h1Info = parseHeadingTitleText(content);
+  }
+  if (hasRangeBatchTitle(sourceStem) && !nameInfo) {
+    return {
+      mode: "skip",
+      sourcePath: normalizePath(sourcePath),
+      encoding: decoded.encoding,
+      hadBom,
+      hadCr,
+      reason: "章节区间批量文件（如 571-575 / 第1-3章），保持原名不动",
+      anomalies: [],
+      cleanup: { ...cleanup },
+      sourceText: normalized,
+    };
+  }
+  if (!h1Info && !nameInfo && markerPages.length === 0) {
+    return {
+      mode: "skip",
+      sourcePath: normalizePath(sourcePath),
+      encoding: decoded.encoding,
+      hadBom,
+      hadCr,
+      reason: "未识别到章节标题（不是按章独立文档），保持原名不动",
+      anomalies: [],
+      cleanup: { ...cleanup },
+      sourceText: normalized,
+    };
+  }
+  if (markerPages.length === 1 && !h1Info && !nameInfo) {
+    h1Info = markerPages[0].marker;
+  }
+  let marker: any = h1Info || nameInfo;
+  if (!marker) {
+    return {
+      mode: "skip",
+      sourcePath: normalizePath(sourcePath),
+      encoding: decoded.encoding,
+      hadBom,
+      hadCr,
+      reason: "未识别到章节标题，保持原名不动",
+      anomalies: [],
+      cleanup: { ...cleanup },
+      sourceText: normalized,
+    };
+  }
+  let titleText = String(marker.titleText ?? "").trim();
+  if (!titleText && h1Info && nameInfo && sameIdentity(h1Info, nameInfo) && String(nameInfo.titleText ?? "").trim()) {
+    titleText = nameInfo.titleText;
+    marker = { ...marker, titleText: nameInfo.titleText };
+  }
+  if (!titleText && !h1Info && nameInfo) {
+    // 用文件名补 H1
+    titleText = nameInfo.titleText;
+  }
+  if (!h1Info && !nameInfo) {
+    return {
+      mode: "skip",
+      sourcePath: normalizePath(sourcePath),
+      encoding: decoded.encoding,
+      hadBom,
+      hadCr,
+      reason: "无法确定章节标题，保持原名不动",
+      anomalies: [],
+      cleanup: { ...cleanup },
+      sourceText: normalized,
+    };
+  }
+  const baseTitle = formatTitle(marker, titleText, "");
+  const linesCopy = lines.slice();
+  const trailingNewline = normalized.endsWith("\n");
+  return {
+    mode: "rename",
+    sourcePath: normalizePath(sourcePath),
+    encoding: decoded.encoding,
+    hadBom,
+    hadCr,
+    baseTitle,
+    titleText,
+    marker,
+    h1Index,
+    frontmatterEnd,
+    lines: linesCopy,
+    trailingNewline,
+    anomalies: [],
+    cleanup: { ...cleanup },
+    sourceText: normalized,
+    sourceComparableText: normalized.replace(/\s+/g, ""),
+    buildContent: null,
+  };
+}
+
+function buildRenameContent(analysis: any, finalTitle: any) {
+  const lines = analysis.lines.slice();
+  if (analysis.h1Index >= 0) {
+    lines[analysis.h1Index] = `# ${finalTitle}`;
+  } else {
+    const insertAt = analysis.frontmatterEnd >= 0 ? analysis.frontmatterEnd + 1 : 0;
+    const prefix = lines.slice(0, insertAt);
+    let rest = lines.slice(insertAt);
+    while (rest.length > 0 && rest[0].trim() === "") rest.shift();
+    const newLines = [...prefix, `# ${finalTitle}`, "", ...rest];
+    return newLines.join("\n");
+  }
+  return lines.join("\n");
+}
+
+function buildSplitContent(finalTitle: any, paragraphs: any) {
+  const body = paragraphs.join("\n\n");
+  if (!body) return `# ${finalTitle}\n`;
+  return `# ${finalTitle}\n\n${body}\n`;
+}
+
+function filenameSafe(title: any) {
+  return String(title ?? "")
+    .replace(/[\\/:*?"<>|]/g, "_")
+    .replace(/[\s\u3000]+$/g, "")
+    .replace(/[.]+$/g, "");
+}
+
+function titlePath(dir: any, title: any) {
+  return joinPath(dir, `${filenameSafe(title)}.md`);
+}
+
+function reserveTitle(dir: any, baseTitle: any, usedPaths: any, sourcePath: any, allowSelfSource: any) {
+  const safeBase = filenameSafe(baseTitle);
+  let n = 1;
+  while (n < 10000) {
+    const title = n === 1 ? safeBase : `${safeBase}（${n}）`;
+    const path = titlePath(dir, title);
+    const pathKey = path.toLowerCase();
+    const isSelf = allowSelfSource && path === sourcePath;
+    if ((isSelf || !usedPaths.has(pathKey)) && (path !== sourcePath || allowSelfSource)) {
+      return { title, path };
+    }
+    n += 1;
+  }
+  return { title: safeBase, path: titlePath(dir, safeBase) };
+}
+
+function allowedFileName(stem: any) {
+  const s = String(stem ?? "");
+  if (/[\\/:*?"<>|]/.test(s)) return false;
+  return /^(?:第\d+章|第0章 (?:序章|前言)|Chapter \d+)(?:（\d+）)*(?: .+)?$/.test(s);
+}
+
+function validatePlanInternal(plan: any) {
+  const errors: string[] = [];
+  const seenPaths = new Set();
+  for (const op of plan.operations || []) {
+    if (op.kind === "split") {
+      for (const out of op.outputs || []) {
+        const path = normalizePath(out.path);
+        if (seenPaths.has(path.toLowerCase())) errors.push(`目标文件名重复：${out.path}`);
+        seenPaths.add(path.toLowerCase());
+        const stem = stripMdExt(basename(path));
+        if (!allowedFileName(stem)) errors.push(`命名校验失败：${out.path} 不符合「第N章 标题」/「第0章 序章/前言」/「Chapter N」格式`);
+        const content = String(out.content ?? "");
+        if (content.charCodeAt(0) === 0xfeff) errors.push(`BOM 校验失败：${out.path}`);
+        if (content.includes("\r")) errors.push(`换行校验失败：${out.path} 含 CR/CRLF`);
+        const lines = content.split("\n");
+        if (lines[0] !== `# ${stem}`) errors.push(`一致性校验失败：${out.path} 的 H1 与文件名不一致`);
+        const h1Count = lines.filter((l: any) => /^#\s+/.test(l)).length;
+        if (h1Count !== 1) errors.push(`文档结构校验失败：${out.path} 的 H1 数量为 ${h1Count}（应为 1）`);
+        const body = lines.slice(1).join("\n").trim();
+        const paras = body ? body.split(/\n\n+/).map((p: any) => p.trim()).filter(Boolean) : [];
+        const seenParas = new Set();
+        for (const p of paras) {
+          if (p === stem) errors.push(`标题重复校验失败：${out.path} 正文出现与标题相同的段落`);
+          if (seenParas.has(p)) errors.push(`重复段落校验失败：${out.path} 出现重复段落「${p.slice(0, 20)}」`);
+          seenParas.add(p);
+          const pStrip = p.replace(/\s+/g, "");
+          if (op.sourceComparableText && pStrip && !String(op.sourceComparableText).includes(pStrip)) {
+            errors.push(`段落级校验失败：${out.path} 的段落「${p.slice(0, 24)}」无法在原文中逐字找到`);
+          }
+        }
+      }
+      const outChars = (op.outputs || [])
+        .map((o: any) => String(o.content ?? "").split("\n").slice(1).join("\n").replace(/\s+/g, ""))
+        .join("");
+      if (op.expectedBodyChars !== undefined && outChars !== op.expectedBodyChars) {
+        errors.push(`字符级校验失败：${op.sourcePath} 输出正文与源文（忽略空白）不一致`);
+      }
+    } else if (op.kind === "rename") {
+      const path = normalizePath(op.targetPath);
+      if (seenPaths.has(path.toLowerCase())) errors.push(`目标文件名重复：${op.targetPath}`);
+      seenPaths.add(path.toLowerCase());
+      const stem = stripMdExt(basename(path));
+      if (!allowedFileName(stem)) errors.push(`命名校验失败：${op.targetPath} 不符合章节命名格式`);
+      const content = String(op.content ?? "");
+      if (content.charCodeAt(0) === 0xfeff) errors.push(`BOM 校验失败：${op.targetPath}`);
+      if (content.includes("\r")) errors.push(`换行校验失败：${op.targetPath} 含 CR/CRLF`);
+      const firstLine = content.split("\n").find((l: any) => l.trim() !== "" && l.trim() !== "---") ?? "";
+      if (!content.includes(`\n# ${stem}\n`) && !content.startsWith(`# ${stem}\n`)) {
+        errors.push(`一致性校验失败：${op.targetPath} 的 H1 与文件名不一致`);
+      }
+      if (content.startsWith("---")) {
+        // frontmatter 保留时仅要求存在对应 H1
+        if (!content.split("\n").some((l: any) => l === `# ${stem}`)) errors.push(`一致性校验失败：${op.targetPath} 缺少与文件名一致的 H1`);
+      }
+    }
+  }
+  return { ok: errors.length === 0, errors };
+}
+
+export function isFileExplorerMenuSource(source: any) {
+  return source === "file-explorer" || source === "file-explorer-context-menu";
+}
+
+function buildOrganizerPlan(input: any, aiSuggestions: any) {
+  const settings = Object.assign(
+    { previewBeforeApply: true, recursive: true, backupDir: DEFAULT_ORGANIZER_BACKUP_DIR },
+    input.settings || {}
+  );
+  const suggestions: any = {};
+  for (const s of aiSuggestions || []) suggestions[s.taskId] = s.title;
+  const allCleanup = createEmptyCleanup();
+  const files = (input.files || []).map((f: any) => ({ ...f, path: normalizePath(f.path) }));
+  const existingPaths = new Set((input.existingPaths || []).map((p: any) => normalizePath(p)));
+  const targetPath = normalizePath(input.targetPath);
+  const isFolder = Boolean(input.isFolder);
+  const sourcePaths = files.map((f: any) => f.path);
+  const usedPaths = new Set(sourcePaths.map((p: any) => p.toLowerCase()));
+  const operations: any[] = [];
+  const skipped: any[] = [];
+  const anomalies: string[] = [];
+  const aiTasks: any[] = [];
+
+  const sortedFiles = files.slice().sort((a: any, b: any) => a.path.localeCompare(b.path));
+  for (const file of sortedFiles) {
+    if (!/\.md$/i.test(file.path)) {
+      skipped.push({ path: file.path, reason: "不是 Markdown 文件（当前仅处理 .md）" });
+      continue;
+    }
+    if (isFolder) {
+      const rel = targetPath === ""
+        ? file.path
+        : file.path.startsWith(targetPath + "/")
+          ? file.path.slice(targetPath.length + 1)
+          : "";
+      if (!rel) {
+        skipped.push({ path: file.path, reason: "不在目标文件夹内" });
+        continue;
+      }
+      if (!settings.recursive && rel.includes("/")) {
+        skipped.push({ path: file.path, reason: "未开启文件夹递归，跳过子目录文件" });
+        continue;
+      }
+    }
+    const analysis = analyzeSource(file.path, file, suggestions, createEmptyCleanup());
+    if (analysis.mode === "skip") {
+      skipped.push({ path: file.path, reason: analysis.reason });
+      continue;
+    }
+    // 合并 cleanup
+    for (const k of Object.keys((analysis as any).cleanup)) (allCleanup as any)[k] += (analysis as any).cleanup[k] || 0;
+    anomalies.push(...(analysis.anomalies || []));
+    const sourceDir = dirname(file.path);
+    if (analysis.mode === "split") {
+      const outputs: any[] = [];
+      for (const page of (analysis as any).pages) {
+        const reserved = reserveTitle(sourceDir, page.baseTitle, usedPaths, file.path, false);
+        usedPaths.add(reserved.path.toLowerCase());
+        const content = buildSplitContent(reserved.title, page.paragraphs);
+        outputs.push({
+          path: reserved.path,
+          title: reserved.title,
+          content,
+          baseTitle: page.baseTitle,
+          paragraphs: page.paragraphs,
+          overwrite: existingPaths.has(reserved.path) && reserved.path !== file.path,
+          aiAssist: page.titleSource === "ai",
+          titleSource: page.titleSource,
+          needsAiTitle: page.needsAiTitle,
+          version: page.version,
+        });
+      }
+      for (const task of (analysis as any).rawTitleTasks) {
+        if (suggestions[task.id]) continue;
+        aiTasks.push({ ...task, sourcePath: file.path });
+      }
+      operations.push({
+        kind: "split",
+        sourcePath: file.path,
+        outputs,
+        trashPaths: [file.path],
+        encoding: analysis.encoding,
+        hadBom: analysis.hadBom,
+        hadCr: analysis.hadCr,
+        anomalies: analysis.anomalies,
+        cleanup: analysis.cleanup,
+        sourceComparableText: analysis.sourceComparableText,
+        expectedBodyChars: analysis.expectedBodyChars,
+        overwriteCount: outputs.filter((o: any) => o.overwrite).length,
+        aiUsed: outputs.some((o: any) => o.aiAssist),
+      });
+    } else if (analysis.mode === "rename") {
+      const reserved = reserveTitle(sourceDir, analysis.baseTitle, usedPaths, file.path, true);
+      usedPaths.add(reserved.path.toLowerCase());
+      const content = buildRenameContent(analysis, reserved.title);
+      const targetPathFinal = reserved.path;
+      const sameAsSource = targetPathFinal === file.path;
+      // 判断是否需要改动（路径或内容与原文不同）
+      const originalNormalized = analysis.sourceText.replace(/\r/g, "");
+      const contentChanged = content !== originalNormalized;
+      if (sameAsSource && !contentChanged) {
+        skipped.push({ path: file.path, reason: "文件名与 H1 标题已符合规范，无需改动" });
+        continue;
+      }
+      operations.push({
+        kind: "rename",
+        sourcePath: file.path,
+        targetPath: targetPathFinal,
+        title: reserved.title,
+        content,
+        baseTitle: analysis.baseTitle,
+        trashPaths: sameAsSource ? [] : [file.path],
+        overwrite: !sameAsSource && existingPaths.has(targetPathFinal),
+        encoding: analysis.encoding,
+        hadBom: analysis.hadBom,
+        hadCr: analysis.hadCr,
+        anomalies: analysis.anomalies,
+        cleanup: analysis.cleanup,
+        sameAsSource,
+      });
+    }
+  }
+  const plan: any = {
+    targetPath,
+    isFolder,
+    settings,
+    operations,
+    skipped,
+    anomalies,
+    cleanup: allCleanup,
+    aiTasks,
+    aiSuggestions: aiSuggestions || [],
+    input,
+    generatedCount: operations.reduce((n: number, op: any) => n + (op.kind === "split" ? op.outputs.length : op.kind === "rename" ? 1 : 0), 0),
+  };
+  plan.validation = validatePlanInternal(plan);
+  // 补充覆盖清单
+  plan.overwrites = plan.operations.flatMap((op: any) =>
+    op.kind === "split"
+      ? op.outputs.filter((o: any) => o.overwrite).map((o: any) => o.path)
+      : op.overwrite
+        ? [op.targetPath]
+        : []
+  );
+  return plan;
+}
+
+export function planOrganizer(input: any) {
+  return buildOrganizerPlan(input, input.aiSuggestions || []);
+}
+
+export function validateOrganizerPlan(plan: any) {
+  return validatePlanInternal(plan);
+}
+
+export function applyOrganizerAiSuggestions(plan: any, suggestions: any) {
+  const merged = [...(plan.aiSuggestions || []), ...(suggestions || [])];
+  return buildOrganizerPlan(plan.input, merged);
+}
+
+function buildOutputTree(ops: any) {
+  const paths: string[] = [];
+  for (const op of ops) {
+    if (op.kind === "split") for (const o of op.outputs) paths.push(o.path);
+    else if (op.kind === "rename" && op.targetPath) paths.push(op.targetPath);
+  }
+  paths.sort();
+  return paths.map((p: any) => `- ${p}`).join("\n");
+}
+
+export function formatOrganizerReport(report: any) {
+  const lines: string[] = [];
+  lines.push(`目标：${report.targetPath || ""}`);
+  lines.push(`结果：${report.ok ? "成功" : "未写入 / 已回滚"}`);
+  if (report.summary) lines.push(report.summary);
+  lines.push(`生成文档数：${report.generatedCount ?? 0}`);
+  if (report.sources && report.sources.length > 0) {
+    lines.push("", "【每个文档的文件名与标题】");
+    for (const s of report.sources) {
+      for (const o of s.outputs || []) lines.push(`- ${o.path}  ←  ${o.title}`);
+      if (s.kind === "rename" && !(s.outputs || []).length) lines.push(`- ${s.targetPath}  ←  ${s.title}`);
+    }
+  }
+  if (report.outputs && report.outputs.length > 0) {
+    for (const o of report.outputs) lines.push(`- ${o.path}  ←  ${o.title}`);
+  }
+  const tree = buildOutputTree(report.operations || []);
+  if (tree) lines.push("", "【目录结构】", tree);
+  if (report.skipped && report.skipped.length > 0) {
+    lines.push("", "【跳过】");
+    for (const s of report.skipped) lines.push(`- ${s.path}：${s.reason}`);
+  }
+  if (report.cleanup) {
+    const c = report.cleanup;
+    lines.push(
+      "",
+      "【模板残留清理】",
+      `- 孤立数字 ${c.isolatedNumbers} 处；样式占位词 ${c.styleWords} 处；模板指令 ${c.templateInstructions} 处`,
+      `- 孤立时间戳 ${c.timestamps} 处；下载器页眉 ${c.downloaderHeaders} 处；分割装饰 ${c.separators} 处`,
+      `- frontmatter ${c.frontmatterLines} 行；版本标题 ${c.versionHeadings} 行`
+    );
+  }
+  if (report.anomalies && report.anomalies.length > 0) {
+    lines.push("", "【异常与说明】");
+    for (const a of report.anomalies) lines.push(`- ${a}`);
+  }
+  if (report.overwrites && report.overwrites.length > 0) {
+    lines.push("", "【覆盖已有文件】");
+    for (const p of report.overwrites) lines.push(`- ${p}`);
+  }
+  if (report.aiUsed) lines.push("", "AI 辅助：本次使用了预览中手动勾选的 AI 判断结果。");
+  if (report.backupPath) lines.push("", `备份目录：${report.backupPath}`);
+  if (report.validationErrors && report.validationErrors.length > 0) {
+    lines.push("", "【校验错误】");
+    for (const e of report.validationErrors) lines.push(`- ${e}`);
+  }
+  if (report.errors && report.errors.length > 0) {
+    lines.push("", "【错误】");
+    for (const e of report.errors) lines.push(`- ${e}`);
+  }
+  return lines.join("\n");
+}
+
+export function planSummaryCounts(plan: any) {
+  const split = plan.operations.filter((o: any) => o.kind === "split");
+  const rename = plan.operations.filter((o: any) => o.kind === "rename");
+  const chapterCount = split.reduce((n: number, o: any) => n + o.outputs.length, 0);
+  return {
+    splitFiles: split.length,
+    renameFiles: rename.length,
+    chapters: chapterCount,
+    generated: plan.generatedCount || 0,
+    overwrote: (plan.overwrites || []).length,
+    skipped: (plan.skipped || []).length,
+    anomalies: (plan.anomalies || []).length,
+  };
+}

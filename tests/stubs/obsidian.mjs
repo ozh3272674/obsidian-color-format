@@ -208,6 +208,23 @@ export class ItemView extends Component {
 
 export class MarkdownView extends ItemView {}
 export class WorkspaceLeaf extends Component {}
+export class TAbstractFile {
+  constructor(path = "") {
+    this.path = path;
+  }
+}
+export class TFile extends TAbstractFile {
+  constructor(path = "") {
+    super(path);
+    this.extension = path.includes(".") ? path.split(".").pop() : "";
+  }
+}
+export class TFolder extends TAbstractFile {
+  constructor(path = "") {
+    super(path);
+    this.children = [];
+  }
+}
 
 export class MarkdownRenderer {
   static async render() {}

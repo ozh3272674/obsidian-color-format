@@ -217,7 +217,7 @@ function buildLayout() {
       id: "typeset",
       title: "排版",
       icon: "align-left",
-      lead: "会改写原文并写回 .md；只给文字加颜色请到「上色」。",
+      lead: "在正文编辑区右键「一键美化」，或从命令面板运行「美化选区 / 排版整篇」。\n会改写原文并写回 .md：做规则清理与 AI 清洗；只给文字加颜色请到「上色」。",
       sections: [
         {
           id: "typeset-rules",
@@ -277,7 +277,7 @@ function buildLayout() {
       id: "palette",
       title: "上色",
       icon: "palette",
-      lead: "只给文字加标记、不改文字；具体配色在右栏面板里调。",
+      lead: "点击左侧栏「深度美化小助手」图标，在右栏预览顶部的设置里调配色。\n只给文字加彩色标记、不改文字；具体配色、标题等级与章节编号都在右栏调。",
       sections: [
         {
           id: "palette-rule",
@@ -295,7 +295,7 @@ function buildLayout() {
       id: "organizer",
       title: "文档整理",
       icon: "folder-tree",
-      lead: "在文件栏右键 .md 文件或文件夹 → 一键整理（仅桌面端）。",
+      lead: "在左侧文件栏右键 .md 文件或文件夹 →「一键整理」（仅桌面端）。\n把多章合集按章节拆分、规范单章文件名并同步 H1；执行前可预览，删除前先备份。",
       sections: [
         {
           id: "organizer-options",

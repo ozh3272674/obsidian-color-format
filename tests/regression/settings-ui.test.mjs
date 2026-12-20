@@ -69,6 +69,22 @@ test("设置页 layout: 「上色」只保留上色规则，说明及以下内�
   assert.equal(palette.sections.some((s) => s.title === "说明" || s.info?.length), false);
 });
 
+test("设置页 layout: 排版 / 上色 / 文档整理首行说明为两行（先功能位置，再大致效果）", () => {
+  const byId = Object.fromEntries(cf.SETTINGS_TABS.map((t) => [t.id, t]));
+  for (const id of ["typeset", "palette", "organizer"]) {
+    const lines = byId[id].lead.split("\n");
+    assert.equal(lines.length, 2, `${id} 的 lead 应恰好两行`);
+    assert.ok(lines[0].trim().length > 0 && lines[1].trim().length > 0);
+  }
+  assert.match(byId.typeset.lead.split("\n")[0], /右键/);
+  assert.match(byId.palette.lead.split("\n")[0], /左侧栏/);
+  assert.match(byId.organizer.lead.split("\n")[0], /文件栏右键/);
+  const css = fs.readFileSync("styles.css", "utf8");
+  const m = css.match(/\.cf-settings__lead\s*\{[^}]*\}/);
+  assert.ok(m, "应有 .cf-settings__lead 规则");
+  assert.match(m[0], /white-space:\s*pre-line/);
+});
+
 test("设置页 styles: tab 条为 sticky 吸顶（滚动内容时不动）", () => {
   const css = fs.readFileSync("styles.css", "utf8");
   const m = css.match(/\.cf-settings__tabs\s*\{[^}]*\}/);

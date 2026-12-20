@@ -282,6 +282,8 @@
   font-size: var(--cf-font-sm);
   line-height: 1.55;
   color: var(--text-muted);
+  /* 两行式说明：第一行写功能位置，第二行写大致效果（layout.ts 用 \n 分行） */
+  white-space: pre-line;
 }
 
 /* ---------- 分组：无外框、无外底色；标题 + 横线 ---------- */

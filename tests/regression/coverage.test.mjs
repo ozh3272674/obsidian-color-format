@@ -400,13 +400,14 @@ test("B-06: minAppVersion 与最新稳定版对齐为 1.15.1 并同步 versions.
   const versions = JSON.parse(fs.readFileSync("versions.json", "utf8").replace(/^\uFEFF/, ""));
   assert.equal(manifest.minAppVersion, "1.15.1");
   assert.equal(versions["0.2.0"], "1.15.1");
+  assert.equal(versions["0.2.1"], "1.15.1");
 });
 
 test("发布就绪: manifest 必填/选填字段、LICENSE、README 与截图齐全", () => {
   const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8").replace(/^\uFEFF/, ""));
   assert.equal(manifest.id, "color-format");
   assert.equal(manifest.name, "color-format");
-  assert.equal(manifest.version, "0.2.0");
+  assert.equal(manifest.version, "0.2.1");
   assert.equal(manifest.author, "ozh3272674");
   assert.equal(manifest.authorUrl, "https://github.com/ozh3272674");
   assert.equal(manifest.helpUrl, "https://github.com/ozh3272674/obsidian-color-format#使用说明");

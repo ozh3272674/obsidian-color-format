@@ -1634,8 +1634,9 @@ textarea.cf-prompt__box {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
 }
 
-/* 半透明态：降透明度由内联 style 负责，这里补一个视觉提示 */
+/* 半透明态：透明度由 CSS 变量 --cf-find-opacity 控制，这里补一个视觉提示 */
 .cf-find--dimmed {
+  opacity: var(--cf-find-opacity, 1);
   outline: 1px dashed var(--background-modifier-border);
   outline-offset: 2px;
 }
@@ -4231,6 +4232,9 @@ textarea.cf-prompt__box {
 
 .cf-find-dialog.is-placed {
   position: fixed;
+  left: var(--cf-find-left, auto);
+  top: var(--cf-find-top, auto);
+  max-height: var(--cf-find-max-height, none);
   margin: 0;
   transform: none;
 }

@@ -122,10 +122,10 @@ var FloatingBehavior = class {
     const clampedX = vw > 0 ? Math.max(0, Math.min(x, Math.max(0, vw - rect.width))) : Math.max(0, x);
     const clampedY = vh > 0 ? Math.max(0, Math.min(y, Math.max(0, vh - rect.height))) : Math.max(0, y);
     el.classList.add("is-placed");
-    (el as any).setCssProps?.({
-      left: `${clampedX}px`,
-      top: `${clampedY}px`,
-      "max-height": `calc(100vh - ${clampedY + 8}px)`
+    el.setCssProps({
+      "--cf-find-left": `${clampedX}px`,
+      "--cf-find-top": `${clampedY}px`,
+      "--cf-find-max-height": `calc(100vh - ${clampedY + 8}px)`
     });
   }
   // ---------------- 透明度 ----------------
@@ -135,11 +135,10 @@ var FloatingBehavior = class {
     const t = clampPercent(this.opts.getOpacity());
     const el = this.modal.modalEl;
     if (!on || t === 0) {
-      (el as any).setCssProps?.({ opacity: "" });
       el.classList.remove("cf-find--dimmed");
       return;
     }
-    (el as any).setCssProps?.({ opacity: String(1 - t / 100) });
+    el.setCssProps({ "--cf-find-opacity": String(1 - t / 100) });
     el.classList.add("cf-find--dimmed");
   }
   /**

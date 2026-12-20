@@ -443,13 +443,11 @@ var PreviewView = class extends obsidian.ItemView {
     const pane = root.closest(".workspace-split.mod-sidedock");
     if (!pane) return;
     pane.classList.add("cf-pane-min-width");
-    pane.style.setProperty("--cf-pane-min-width", "400px");
     this.lockedPane = pane;
   }
   unlockPaneMinWidth() {
     if (!this.lockedPane) return;
     this.lockedPane.classList.remove("cf-pane-min-width");
-    this.lockedPane.style.removeProperty("--cf-pane-min-width");
     this.lockedPane = null;
   }
   buildSettingsOverlay(root: any) {

@@ -2529,28 +2529,28 @@ ${"#".repeat(level)} ${f.splitEnd.title}` : `${"#".repeat(level)} ${(lines[f.lin
   }
   return { edits, promoted: edits.length, candidates: found.length, skipped };
 }
-function applyPaletteToMarkdown(source, palette, opts = {}) {
-  const crossLine = opts.crossLine !== false;
-  const state = newColorState();
-  const headingStyle = opts.headingStyle ?? null;
-  const headingCounter = newHeadingCounter();
+function stripAndLevelForPalette(source, level) {
   const crlf = source.includes("\r\n");
   const src = crlf ? source.replace(/\r\n/g, "\n") : source;
   const keepEol = (md) => crlf ? md.replace(/\n/g, "\r\n") : md;
   const clean = stripWrapping(src);
   let leveled = clean;
-  const promoted = 0;
-  if (opts.level) {
-    if (opts.level.kind === "shift") {
-      const shifted = shiftHeadingLevels(clean, opts.level.delta);
-      if (shifted.blocked) return { markdown: source, changed: false, blocked: true };
+  if (level) {
+    if (level.kind === "shift") {
+      const shifted = shiftHeadingLevels(clean, level.delta);
+      if (shifted.blocked) return { blocked: true };
       leveled = shifted.markdown;
-    } else if (opts.level.kind === "reset") {
+    } else if (level.kind === "reset") {
       const reset = resetHeadingLevels(clean);
-      if (reset.blocked) return { markdown: source, changed: false, blocked: true };
+      if (reset.blocked) return { blocked: true };
       leveled = reset.markdown;
     }
   }
+  return { blocked: false, src, clean, leveled, keepEol };
+}
+function protectAndColorizeLines(leveled, palette, crossLine, headingStyle) {
+  const state = newColorState();
+  const headingCounter = newHeadingCounter();
   const lines = trimBlankEdges(leveled.split("\n"));
   const out = [];
   const protect = scanProtectedLines(lines);
@@ -2585,13 +2585,20 @@ function applyPaletteToMarkdown(source, palette, opts = {}) {
     out.push(`${prefix}${mergeAdjacentHighlights(wrapColored(text, palette, crossLine ? state : newColorState()))}${LINE_MARK}`);
     wrapped += 1;
   }
+  return { body: out.join("\n"), wrapped };
+}
+function applyPaletteToMarkdown(source, palette, opts = {}) {
+  const crossLine = opts.crossLine !== false;
+  const stripped = stripAndLevelForPalette(source, opts.level);
+  if (stripped.blocked) return { markdown: source, changed: false, blocked: true };
+  const promoted = 0;
+  const { body, wrapped } = protectAndColorizeLines(stripped.leveled, palette, crossLine, opts.headingStyle ?? null);
   if (wrapped === 0) {
-    if (leveled !== clean) return { markdown: keepEol(leveled), changed: true, promoted };
+    if (stripped.leveled !== stripped.clean) return { markdown: stripped.keepEol(stripped.leveled), changed: true, promoted };
     return { markdown: source, changed: false };
   }
-  const body = out.join("\n");
-  const trailing = /\n$/.test(src) ? "\n" : "";
-  return { markdown: keepEol(body + trailing), changed: true, promoted };
+  const trailing = /\n$/.test(stripped.src) ? "\n" : "";
+  return { markdown: stripped.keepEol(body + trailing), changed: true, promoted };
 }
 function trimBlankEdges(lines) {
   let start = 0;

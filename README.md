@@ -17,7 +17,7 @@ Obsidian 插件 **AI 一键美化（`color-format`）** 的重建仓库。阶段
 |---|---|
 | 可构建 | ✅ `npm run build` → 先 `tsc --noEmit`（strict 零错误）再 esbuild 打包 → `main.js` **441,569 B**（sha256 `8ab89a609d609431`） |
 | 可装载 | ✅ 冒烟 + 行为 + 回归测试通过（**213 项**）：`onload` 完成、命令 15 条，核心结构/校验/清理/设置/配色/标题/管线/写回/主题覆盖均有回归覆盖 |
-| 模块结构 | ✅ **54 个真实 ES 模块**，位于 `src/` 下按原 `src/<path>` 路径组织，见 [模块地图](docs/模块地图.md)；阶段一 53 个分块中 4 个重复模块已合并 |
+| 模块结构 | ✅ **54 个真实 ES 模块**，位于 `src/` 下按原 `src/<path>` 路径组织，见 [模块地图](docs/模块地图.md)（导出统计覆盖 `export {}` / 导出声明 / `export default`）；阶段一 53 个分块中 4 个重复模块已合并 |
 | TypeScript 类型 | ✅ `tsconfig.json` 开启 `strict`、`moduleResolution: "Bundler"`、`isolatedModules`；使用 `obsidian` 与 `@codemirror/*` 实际类型；动态边界使用显式 `any` |
 | 原 `tests/` | ❌ 不可恢复（原 30 文件 / 569 项）；当前 213 项为重建回归测试 |
 | git 历史 | ❌ 不可恢复（原 26 次提交、标签 `0.1.0`、`release-2026-12-04`） |

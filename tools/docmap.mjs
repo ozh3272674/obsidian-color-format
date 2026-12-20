@@ -14,6 +14,25 @@ function listTs(dir, out = []) {
   return out;
 }
 
+function countExports(text) {
+  const names = new Set();
+  if (/export\s*\{[^}]+\}/.test(text)) {
+    for (const m of text.matchAll(/export\s*\{([^}]+)\}/g)) {
+      for (const part of m[1].split(",")) {
+        const raw = part.trim();
+        if (!raw) continue;
+        const alias = raw.split(/\s+as\s+/);
+        names.add((alias[1] || alias[0]).trim());
+      }
+    }
+  }
+  for (const m of text.matchAll(/export\s+(?:async\s+)?(?:function|const|let|var|class)\s+([A-Za-z_$][\w$]*)/g)) {
+    names.add(m[1]);
+  }
+  if (/export\s+default\b/.test(text)) names.add("default");
+  return names.size;
+}
+
 const files = listTs(srcRoot).sort();
 const rows = [];
 for (const file of files) {
@@ -25,11 +44,7 @@ for (const file of files) {
     const target = path.posix.normalize(path.posix.join(path.posix.dirname(rel), m[1])) + ".ts";
     if (!deps.includes(target)) deps.push(target);
   }
-  let exportsCount = 0;
-  for (const m of text.matchAll(/export\s*\{([^}]+)\}/g)) {
-    exportsCount += m[1].split(",").map((s) => s.trim()).filter(Boolean).length;
-  }
-  if (/export\s+default\b/.test(text)) exportsCount += 1;
+  const exportsCount = countExports(text);
   rows.push({ rel, lines, deps, exportsCount });
 }
 

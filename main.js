@@ -1288,53 +1288,60 @@ function isSubstantiveParagraph(p) {
   const proseCount = (compact.match(/[A-Za-z0-9０-９\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF]/g) || []).length;
   return compact.length >= 12 && proseCount >= 6;
 }
+function claimPlanPath(rawPath, path, seenPaths, errors) {
+  const key = path.toLowerCase();
+  if (seenPaths.has(key)) errors.push(`\u76EE\u6807\u6587\u4EF6\u540D\u91CD\u590D\uFF1A${rawPath}`);
+  seenPaths.add(key);
+}
+function validateSplitOutput(op, out, seenPaths, errors) {
+  const path = normalizePath(out.path);
+  claimPlanPath(out.path, path, seenPaths, errors);
+  const stem = stripMdExt(basename(path));
+  if (!allowedFileName(stem)) errors.push(`\u547D\u540D\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u4E0D\u7B26\u5408\u300C\u7B2CN\u7AE0 \u6807\u9898\u300D/\u300C\u7B2C0\u7AE0 \u5E8F\u7AE0/\u524D\u8A00\u300D/\u300CChapter N\u300D\u683C\u5F0F`);
+  const content = String(out.content ?? "");
+  if (content.charCodeAt(0) === 65279) errors.push(`BOM \u6821\u9A8C\u5931\u8D25\uFF1A${out.path}`);
+  if (content.includes("\r")) errors.push(`\u6362\u884C\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u542B CR/CRLF`);
+  const lines = content.split("\n");
+  if (lines[0] !== `# ${stem}`) errors.push(`\u4E00\u81F4\u6027\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u7684 H1 \u4E0E\u6587\u4EF6\u540D\u4E0D\u4E00\u81F4`);
+  const body = lines.slice(1).join("\n").trim();
+  const paras = body ? body.split(/\n\n+/).map((p) => p.trim()).filter(Boolean) : [];
+  const seenParas = /* @__PURE__ */ new Set();
+  for (const p of paras) {
+    if (p === stem) errors.push(`\u6807\u9898\u91CD\u590D\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u6B63\u6587\u51FA\u73B0\u4E0E\u6807\u9898\u76F8\u540C\u7684\u6BB5\u843D`);
+    const isSubstantive = isSubstantiveParagraph(p);
+    if (isSubstantive && seenParas.has(p)) errors.push(`\u91CD\u590D\u6BB5\u843D\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u51FA\u73B0\u91CD\u590D\u6BB5\u843D\u300C${p.slice(0, 20)}\u300D`);
+    if (isSubstantive) seenParas.add(p);
+    const pStrip = p.replace(/\s+/g, "");
+    if (op.sourceComparableText && pStrip && !String(op.sourceComparableText).includes(pStrip)) {
+      errors.push(`\u6BB5\u843D\u7EA7\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u7684\u6BB5\u843D\u300C${p.slice(0, 24)}\u300D\u65E0\u6CD5\u5728\u539F\u6587\u4E2D\u9010\u5B57\u627E\u5230`);
+    }
+  }
+}
+function validateSplitOperation(op, seenPaths, errors) {
+  for (const out of op.outputs || []) validateSplitOutput(op, out, seenPaths, errors);
+  const outChars = (op.outputs || []).map((o) => String(o.content ?? "").split("\n").slice(1).join("\n").replace(/\s+/g, "")).join("");
+  if (op.expectedBodyChars !== void 0 && outChars !== op.expectedBodyChars) {
+    errors.push(`\u5B57\u7B26\u7EA7\u6821\u9A8C\u5931\u8D25\uFF1A${op.sourcePath} \u8F93\u51FA\u6B63\u6587\u4E0E\u6E90\u6587\uFF08\u5FFD\u7565\u7A7A\u767D\uFF09\u4E0D\u4E00\u81F4`);
+  }
+}
+function validateRenameOperation(op, seenPaths, errors) {
+  const path = normalizePath(op.targetPath);
+  claimPlanPath(op.targetPath, path, seenPaths, errors);
+  const stem = stripMdExt(basename(path));
+  if (!allowedFileName(stem)) errors.push(`\u547D\u540D\u6821\u9A8C\u5931\u8D25\uFF1A${op.targetPath} \u4E0D\u7B26\u5408\u7AE0\u8282\u547D\u540D\u683C\u5F0F`);
+  const content = String(op.content ?? "");
+  if (content.charCodeAt(0) === 65279) errors.push(`BOM \u6821\u9A8C\u5931\u8D25\uFF1A${op.targetPath}`);
+  if (content.includes("\r")) errors.push(`\u6362\u884C\u6821\u9A8C\u5931\u8D25\uFF1A${op.targetPath} \u542B CR/CRLF`);
+  if (!content.split("\n").some((l) => l === `# ${stem}`)) {
+    errors.push(`\u4E00\u81F4\u6027\u6821\u9A8C\u5931\u8D25\uFF1A${op.targetPath} \u7684 H1 \u4E0E\u6587\u4EF6\u540D\u4E0D\u4E00\u81F4`);
+  }
+}
 function validatePlanInternal(plan) {
   const errors = [];
   const seenPaths = /* @__PURE__ */ new Set();
   for (const op of plan.operations || []) {
-    if (op.kind === "split") {
-      for (const out of op.outputs || []) {
-        const path = normalizePath(out.path);
-        if (seenPaths.has(path.toLowerCase())) errors.push(`\u76EE\u6807\u6587\u4EF6\u540D\u91CD\u590D\uFF1A${out.path}`);
-        seenPaths.add(path.toLowerCase());
-        const stem = stripMdExt(basename(path));
-        if (!allowedFileName(stem)) errors.push(`\u547D\u540D\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u4E0D\u7B26\u5408\u300C\u7B2CN\u7AE0 \u6807\u9898\u300D/\u300C\u7B2C0\u7AE0 \u5E8F\u7AE0/\u524D\u8A00\u300D/\u300CChapter N\u300D\u683C\u5F0F`);
-        const content = String(out.content ?? "");
-        if (content.charCodeAt(0) === 65279) errors.push(`BOM \u6821\u9A8C\u5931\u8D25\uFF1A${out.path}`);
-        if (content.includes("\r")) errors.push(`\u6362\u884C\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u542B CR/CRLF`);
-        const lines = content.split("\n");
-        if (lines[0] !== `# ${stem}`) errors.push(`\u4E00\u81F4\u6027\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u7684 H1 \u4E0E\u6587\u4EF6\u540D\u4E0D\u4E00\u81F4`);
-        const body = lines.slice(1).join("\n").trim();
-        const paras = body ? body.split(/\n\n+/).map((p) => p.trim()).filter(Boolean) : [];
-        const seenParas = /* @__PURE__ */ new Set();
-        for (const p of paras) {
-          if (p === stem) errors.push(`\u6807\u9898\u91CD\u590D\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u6B63\u6587\u51FA\u73B0\u4E0E\u6807\u9898\u76F8\u540C\u7684\u6BB5\u843D`);
-          const isSubstantive = isSubstantiveParagraph(p);
-          if (isSubstantive && seenParas.has(p)) errors.push(`\u91CD\u590D\u6BB5\u843D\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u51FA\u73B0\u91CD\u590D\u6BB5\u843D\u300C${p.slice(0, 20)}\u300D`);
-          if (isSubstantive) seenParas.add(p);
-          const pStrip = p.replace(/\s+/g, "");
-          if (op.sourceComparableText && pStrip && !String(op.sourceComparableText).includes(pStrip)) {
-            errors.push(`\u6BB5\u843D\u7EA7\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u7684\u6BB5\u843D\u300C${p.slice(0, 24)}\u300D\u65E0\u6CD5\u5728\u539F\u6587\u4E2D\u9010\u5B57\u627E\u5230`);
-          }
-        }
-      }
-      const outChars = (op.outputs || []).map((o) => String(o.content ?? "").split("\n").slice(1).join("\n").replace(/\s+/g, "")).join("");
-      if (op.expectedBodyChars !== void 0 && outChars !== op.expectedBodyChars) {
-        errors.push(`\u5B57\u7B26\u7EA7\u6821\u9A8C\u5931\u8D25\uFF1A${op.sourcePath} \u8F93\u51FA\u6B63\u6587\u4E0E\u6E90\u6587\uFF08\u5FFD\u7565\u7A7A\u767D\uFF09\u4E0D\u4E00\u81F4`);
-      }
-    } else if (op.kind === "rename") {
-      const path = normalizePath(op.targetPath);
-      if (seenPaths.has(path.toLowerCase())) errors.push(`\u76EE\u6807\u6587\u4EF6\u540D\u91CD\u590D\uFF1A${op.targetPath}`);
-      seenPaths.add(path.toLowerCase());
-      const stem = stripMdExt(basename(path));
-      if (!allowedFileName(stem)) errors.push(`\u547D\u540D\u6821\u9A8C\u5931\u8D25\uFF1A${op.targetPath} \u4E0D\u7B26\u5408\u7AE0\u8282\u547D\u540D\u683C\u5F0F`);
-      const content = String(op.content ?? "");
-      if (content.charCodeAt(0) === 65279) errors.push(`BOM \u6821\u9A8C\u5931\u8D25\uFF1A${op.targetPath}`);
-      if (content.includes("\r")) errors.push(`\u6362\u884C\u6821\u9A8C\u5931\u8D25\uFF1A${op.targetPath} \u542B CR/CRLF`);
-      if (!content.split("\n").some((l) => l === `# ${stem}`)) {
-        errors.push(`\u4E00\u81F4\u6027\u6821\u9A8C\u5931\u8D25\uFF1A${op.targetPath} \u7684 H1 \u4E0E\u6587\u4EF6\u540D\u4E0D\u4E00\u81F4`);
-      }
-    }
+    if (op.kind === "split") validateSplitOperation(op, seenPaths, errors);
+    else if (op.kind === "rename") validateRenameOperation(op, seenPaths, errors);
   }
   return { ok: errors.length === 0, errors };
 }

@@ -1172,60 +1172,71 @@ function isSubstantiveParagraph(p: any) {
   return compact.length >= 12 && proseCount >= 6;
 }
 
+function claimPlanPath(rawPath: any, path: any, seenPaths: any, errors: string[]) {
+  const key = path.toLowerCase();
+  if (seenPaths.has(key)) errors.push(`目标文件名重复：${rawPath}`);
+  seenPaths.add(key);
+}
+
+function validateSplitOutput(op: any, out: any, seenPaths: any, errors: string[]) {
+  const path = normalizePath(out.path);
+  claimPlanPath(out.path, path, seenPaths, errors);
+  const stem = stripMdExt(basename(path));
+  if (!allowedFileName(stem)) errors.push(`命名校验失败：${out.path} 不符合「第N章 标题」/「第0章 序章/前言」/「Chapter N」格式`);
+  const content = String(out.content ?? "");
+  if (content.charCodeAt(0) === 0xfeff) errors.push(`BOM 校验失败：${out.path}`);
+  if (content.includes("\r")) errors.push(`换行校验失败：${out.path} 含 CR/CRLF`);
+  const lines = content.split("\n");
+  if (lines[0] !== `# ${stem}`) errors.push(`一致性校验失败：${out.path} 的 H1 与文件名不一致`);
+  // B-11：正文里以「# 」开头的普通文本行是合法内容，不再按 H1 数量报错；
+  // 首行 H1 已由上一行单独校验。
+  const body = lines.slice(1).join("\n").trim();
+  const paras = body ? body.split(/\n\n+/).map((p: any) => p.trim()).filter(Boolean) : [];
+  const seenParas = new Set();
+  for (const p of paras) {
+    if (p === stem) errors.push(`标题重复校验失败：${out.path} 正文出现与标题相同的段落`);
+    // 仅对较长的实际正文段落查重：纯标点/省略号、短对话/感叹/拟声词（如「嗯……」「啪啪啪……」「啊！！」）
+    // 在小说中常反复出现，不是伪造重复正文；长正文段落完全重复仍拦截。
+    const isSubstantive = isSubstantiveParagraph(p);
+    if (isSubstantive && seenParas.has(p)) errors.push(`重复段落校验失败：${out.path} 出现重复段落「${p.slice(0, 20)}」`);
+    if (isSubstantive) seenParas.add(p);
+    const pStrip = p.replace(/\s+/g, "");
+    if (op.sourceComparableText && pStrip && !String(op.sourceComparableText).includes(pStrip)) {
+      errors.push(`段落级校验失败：${out.path} 的段落「${p.slice(0, 24)}」无法在原文中逐字找到`);
+    }
+  }
+}
+
+function validateSplitOperation(op: any, seenPaths: any, errors: string[]) {
+  for (const out of op.outputs || []) validateSplitOutput(op, out, seenPaths, errors);
+  const outChars = (op.outputs || [])
+    .map((o: any) => String(o.content ?? "").split("\n").slice(1).join("\n").replace(/\s+/g, ""))
+    .join("");
+  if (op.expectedBodyChars !== undefined && outChars !== op.expectedBodyChars) {
+    errors.push(`字符级校验失败：${op.sourcePath} 输出正文与源文（忽略空白）不一致`);
+  }
+}
+
+function validateRenameOperation(op: any, seenPaths: any, errors: string[]) {
+  const path = normalizePath(op.targetPath);
+  claimPlanPath(op.targetPath, path, seenPaths, errors);
+  const stem = stripMdExt(basename(path));
+  if (!allowedFileName(stem)) errors.push(`命名校验失败：${op.targetPath} 不符合章节命名格式`);
+  const content = String(op.content ?? "");
+  if (content.charCodeAt(0) === 0xfeff) errors.push(`BOM 校验失败：${op.targetPath}`);
+  if (content.includes("\r")) errors.push(`换行校验失败：${op.targetPath} 含 CR/CRLF`);
+  // B-12：逐行检查对应 H1 行，兼容「H1 是最后一行且无结尾换行」的内容。
+  if (!content.split("\n").some((l: any) => l === `# ${stem}`)) {
+    errors.push(`一致性校验失败：${op.targetPath} 的 H1 与文件名不一致`);
+  }
+}
+
 function validatePlanInternal(plan: any) {
   const errors: string[] = [];
   const seenPaths = new Set();
   for (const op of plan.operations || []) {
-    if (op.kind === "split") {
-      for (const out of op.outputs || []) {
-        const path = normalizePath(out.path);
-        if (seenPaths.has(path.toLowerCase())) errors.push(`目标文件名重复：${out.path}`);
-        seenPaths.add(path.toLowerCase());
-        const stem = stripMdExt(basename(path));
-        if (!allowedFileName(stem)) errors.push(`命名校验失败：${out.path} 不符合「第N章 标题」/「第0章 序章/前言」/「Chapter N」格式`);
-        const content = String(out.content ?? "");
-        if (content.charCodeAt(0) === 0xfeff) errors.push(`BOM 校验失败：${out.path}`);
-        if (content.includes("\r")) errors.push(`换行校验失败：${out.path} 含 CR/CRLF`);
-        const lines = content.split("\n");
-        if (lines[0] !== `# ${stem}`) errors.push(`一致性校验失败：${out.path} 的 H1 与文件名不一致`);
-        // B-11：正文里以「# 」开头的普通文本行是合法内容，不再按 H1 数量报错；
-        // 首行 H1 已由上一行单独校验。
-        const body = lines.slice(1).join("\n").trim();
-        const paras = body ? body.split(/\n\n+/).map((p: any) => p.trim()).filter(Boolean) : [];
-        const seenParas = new Set();
-        for (const p of paras) {
-          if (p === stem) errors.push(`标题重复校验失败：${out.path} 正文出现与标题相同的段落`);
-          // 仅对较长的实际正文段落查重：纯标点/省略号、短对话/感叹/拟声词（如「嗯……」「啪啪啪……」「啊！！」）
-          // 在小说中常反复出现，不是伪造重复正文；长正文段落完全重复仍拦截。
-          const isSubstantive = isSubstantiveParagraph(p);
-          if (isSubstantive && seenParas.has(p)) errors.push(`重复段落校验失败：${out.path} 出现重复段落「${p.slice(0, 20)}」`);
-          if (isSubstantive) seenParas.add(p);
-          const pStrip = p.replace(/\s+/g, "");
-          if (op.sourceComparableText && pStrip && !String(op.sourceComparableText).includes(pStrip)) {
-            errors.push(`段落级校验失败：${out.path} 的段落「${p.slice(0, 24)}」无法在原文中逐字找到`);
-          }
-        }
-      }
-      const outChars = (op.outputs || [])
-        .map((o: any) => String(o.content ?? "").split("\n").slice(1).join("\n").replace(/\s+/g, ""))
-        .join("");
-      if (op.expectedBodyChars !== undefined && outChars !== op.expectedBodyChars) {
-        errors.push(`字符级校验失败：${op.sourcePath} 输出正文与源文（忽略空白）不一致`);
-      }
-    } else if (op.kind === "rename") {
-      const path = normalizePath(op.targetPath);
-      if (seenPaths.has(path.toLowerCase())) errors.push(`目标文件名重复：${op.targetPath}`);
-      seenPaths.add(path.toLowerCase());
-      const stem = stripMdExt(basename(path));
-      if (!allowedFileName(stem)) errors.push(`命名校验失败：${op.targetPath} 不符合章节命名格式`);
-      const content = String(op.content ?? "");
-      if (content.charCodeAt(0) === 0xfeff) errors.push(`BOM 校验失败：${op.targetPath}`);
-      if (content.includes("\r")) errors.push(`换行校验失败：${op.targetPath} 含 CR/CRLF`);
-      // B-12：逐行检查对应 H1 行，兼容「H1 是最后一行且无结尾换行」的内容。
-      if (!content.split("\n").some((l: any) => l === `# ${stem}`)) {
-        errors.push(`一致性校验失败：${op.targetPath} 的 H1 与文件名不一致`);
-      }
-    }
+    if (op.kind === "split") validateSplitOperation(op, seenPaths, errors);
+    else if (op.kind === "rename") validateRenameOperation(op, seenPaths, errors);
   }
   return { ok: errors.length === 0, errors };
 }

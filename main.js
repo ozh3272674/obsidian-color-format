@@ -1341,7 +1341,7 @@ function validatePlanInternal(plan) {
 function isFileExplorerMenuSource(source) {
   return source === "file-explorer" || source === "file-explorer-context-menu";
 }
-function buildOrganizerPlan(input, aiSuggestions) {
+function createPlanContext(input, aiSuggestions) {
   const settings = Object.assign(
     { previewBeforeApply: true, recursive: true, backupDir: DEFAULT_ORGANIZER_BACKUP_DIR },
     input.settings || {}
@@ -1355,120 +1355,140 @@ function buildOrganizerPlan(input, aiSuggestions) {
   const isFolder = Boolean(input.isFolder);
   const sourcePaths = files.map((f) => f.path);
   const usedPaths = new Set(sourcePaths.map((p) => p.toLowerCase()));
-  const operations = [];
-  const skipped = [];
-  const anomalies = [];
-  const aiTasks = [];
-  const sortedFiles = files.slice().sort((a, b) => a.path.localeCompare(b.path));
-  for (const file of sortedFiles) {
-    if (!/\.md$/i.test(file.path)) {
-      skipped.push({ path: file.path, reason: "\u4E0D\u662F Markdown \u6587\u4EF6\uFF08\u5F53\u524D\u4EC5\u5904\u7406 .md\uFF09" });
-      continue;
-    }
-    if (isFolder) {
-      const rel = targetPath === "" ? file.path : file.path.startsWith(targetPath + "/") ? file.path.slice(targetPath.length + 1) : "";
-      if (!rel) {
-        skipped.push({ path: file.path, reason: "\u4E0D\u5728\u76EE\u6807\u6587\u4EF6\u5939\u5185" });
-        continue;
-      }
-      if (!settings.recursive && rel.includes("/")) {
-        skipped.push({ path: file.path, reason: "\u672A\u5F00\u542F\u6587\u4EF6\u5939\u9012\u5F52\uFF0C\u8DF3\u8FC7\u5B50\u76EE\u5F55\u6587\u4EF6" });
-        continue;
-      }
-    }
-    const analysis = analyzeSource(file.path, file, suggestions, createEmptyCleanup());
-    if (analysis.mode === "skip") {
-      skipped.push({ path: file.path, reason: analysis.reason });
-      continue;
-    }
-    for (const k of Object.keys(analysis.cleanup)) allCleanup[k] += analysis.cleanup[k] || 0;
-    anomalies.push(...analysis.anomalies || []);
-    const sourceDir = dirname(file.path);
-    if (analysis.mode === "split") {
-      const outputs = [];
-      for (const page of analysis.pages) {
-        const reserved = reserveTitle(sourceDir, page.baseTitle, usedPaths, file.path, false);
-        usedPaths.add(reserved.path.toLowerCase());
-        const content = buildSplitContent(reserved.title, page.paragraphs);
-        outputs.push({
-          path: reserved.path,
-          title: reserved.title,
-          content,
-          baseTitle: page.baseTitle,
-          paragraphs: page.paragraphs,
-          overwrite: existingPaths.has(reserved.path) && reserved.path !== file.path,
-          aiAssist: page.titleSource === "ai",
-          titleSource: page.titleSource,
-          needsAiTitle: page.needsAiTitle,
-          version: page.version
-        });
-      }
-      for (const task of analysis.rawTitleTasks) {
-        if (suggestions[task.id]) continue;
-        aiTasks.push({ ...task, sourcePath: file.path });
-      }
-      operations.push({
-        kind: "split",
-        sourcePath: file.path,
-        outputs,
-        trashPaths: [file.path],
-        encoding: analysis.encoding,
-        hadBom: analysis.hadBom,
-        hadCr: analysis.hadCr,
-        anomalies: analysis.anomalies,
-        cleanup: analysis.cleanup,
-        sourceComparableText: analysis.sourceComparableText,
-        expectedBodyChars: analysis.expectedBodyChars,
-        overwriteCount: outputs.filter((o) => o.overwrite).length,
-        aiUsed: outputs.some((o) => o.aiAssist)
-      });
-    } else if (analysis.mode === "rename") {
-      const reserved = reserveTitle(sourceDir, analysis.baseTitle, usedPaths, file.path, true);
-      usedPaths.add(reserved.path.toLowerCase());
-      const content = buildRenameContent(analysis, reserved.title);
-      const targetPathFinal = reserved.path;
-      const sameAsSource = targetPathFinal === file.path;
-      const originalNormalized = analysis.sourceText.replace(/\r/g, "");
-      const contentChanged = content !== originalNormalized;
-      if (sameAsSource && !contentChanged) {
-        skipped.push({ path: file.path, reason: "\u6587\u4EF6\u540D\u4E0E H1 \u6807\u9898\u5DF2\u7B26\u5408\u89C4\u8303\uFF0C\u65E0\u9700\u6539\u52A8" });
-        continue;
-      }
-      operations.push({
-        kind: "rename",
-        sourcePath: file.path,
-        targetPath: targetPathFinal,
-        title: reserved.title,
-        content,
-        baseTitle: analysis.baseTitle,
-        trashPaths: sameAsSource ? [] : [file.path],
-        overwrite: !sameAsSource && existingPaths.has(targetPathFinal),
-        encoding: analysis.encoding,
-        hadBom: analysis.hadBom,
-        hadCr: analysis.hadCr,
-        anomalies: analysis.anomalies,
-        cleanup: analysis.cleanup,
-        sameAsSource
-      });
-    }
-  }
-  const plan = {
+  return {
+    settings,
+    suggestions,
+    allCleanup,
+    files,
+    existingPaths,
     targetPath,
     isFolder,
-    settings,
-    operations,
-    skipped,
-    anomalies,
-    cleanup: allCleanup,
-    aiTasks,
-    aiSuggestions: aiSuggestions || [],
-    input,
-    generatedCount: operations.reduce((n, op) => n + (op.kind === "split" ? op.outputs.length : op.kind === "rename" ? 1 : 0), 0)
+    usedPaths,
+    operations: [],
+    skipped: [],
+    anomalies: [],
+    aiTasks: [],
+    sortedFiles: files.slice().sort((a, b) => a.path.localeCompare(b.path))
   };
-  plan.validation = validatePlanInternal(plan);
-  plan.overwrites = plan.operations.flatMap(
+}
+function planSplitOperation(ctx, file, analysis) {
+  const sourceDir = dirname(file.path);
+  const outputs = [];
+  for (const page of analysis.pages) {
+    const reserved = reserveTitle(sourceDir, page.baseTitle, ctx.usedPaths, file.path, false);
+    ctx.usedPaths.add(reserved.path.toLowerCase());
+    const content = buildSplitContent(reserved.title, page.paragraphs);
+    outputs.push({
+      path: reserved.path,
+      title: reserved.title,
+      content,
+      baseTitle: page.baseTitle,
+      paragraphs: page.paragraphs,
+      overwrite: ctx.existingPaths.has(reserved.path) && reserved.path !== file.path,
+      aiAssist: page.titleSource === "ai",
+      titleSource: page.titleSource,
+      needsAiTitle: page.needsAiTitle,
+      version: page.version
+    });
+  }
+  for (const task of analysis.rawTitleTasks) {
+    if (ctx.suggestions[task.id]) continue;
+    ctx.aiTasks.push({ ...task, sourcePath: file.path });
+  }
+  ctx.operations.push({
+    kind: "split",
+    sourcePath: file.path,
+    outputs,
+    trashPaths: [file.path],
+    encoding: analysis.encoding,
+    hadBom: analysis.hadBom,
+    hadCr: analysis.hadCr,
+    anomalies: analysis.anomalies,
+    cleanup: analysis.cleanup,
+    sourceComparableText: analysis.sourceComparableText,
+    expectedBodyChars: analysis.expectedBodyChars,
+    overwriteCount: outputs.filter((o) => o.overwrite).length,
+    aiUsed: outputs.some((o) => o.aiAssist)
+  });
+}
+function planRenameOperation(ctx, file, analysis) {
+  const sourceDir = dirname(file.path);
+  const reserved = reserveTitle(sourceDir, analysis.baseTitle, ctx.usedPaths, file.path, true);
+  ctx.usedPaths.add(reserved.path.toLowerCase());
+  const content = buildRenameContent(analysis, reserved.title);
+  const targetPathFinal = reserved.path;
+  const sameAsSource = targetPathFinal === file.path;
+  const originalNormalized = analysis.sourceText.replace(/\r/g, "");
+  const contentChanged = content !== originalNormalized;
+  if (sameAsSource && !contentChanged) {
+    ctx.skipped.push({ path: file.path, reason: "\u6587\u4EF6\u540D\u4E0E H1 \u6807\u9898\u5DF2\u7B26\u5408\u89C4\u8303\uFF0C\u65E0\u9700\u6539\u52A8" });
+    return;
+  }
+  ctx.operations.push({
+    kind: "rename",
+    sourcePath: file.path,
+    targetPath: targetPathFinal,
+    title: reserved.title,
+    content,
+    baseTitle: analysis.baseTitle,
+    trashPaths: sameAsSource ? [] : [file.path],
+    overwrite: !sameAsSource && ctx.existingPaths.has(targetPathFinal),
+    encoding: analysis.encoding,
+    hadBom: analysis.hadBom,
+    hadCr: analysis.hadCr,
+    anomalies: analysis.anomalies,
+    cleanup: analysis.cleanup,
+    sameAsSource
+  });
+}
+function collectPlanOverwrites(operations) {
+  return operations.flatMap(
     (op) => op.kind === "split" ? op.outputs.filter((o) => o.overwrite).map((o) => o.path) : op.overwrite ? [op.targetPath] : []
   );
+}
+function buildOrganizerPlan(input, aiSuggestions) {
+  const ctx = createPlanContext(input, aiSuggestions);
+  for (const file of ctx.sortedFiles) {
+    if (!/\.md$/i.test(file.path)) {
+      ctx.skipped.push({ path: file.path, reason: "\u4E0D\u662F Markdown \u6587\u4EF6\uFF08\u5F53\u524D\u4EC5\u5904\u7406 .md\uFF09" });
+      continue;
+    }
+    if (ctx.isFolder) {
+      const rel = ctx.targetPath === "" ? file.path : file.path.startsWith(ctx.targetPath + "/") ? file.path.slice(ctx.targetPath.length + 1) : "";
+      if (!rel) {
+        ctx.skipped.push({ path: file.path, reason: "\u4E0D\u5728\u76EE\u6807\u6587\u4EF6\u5939\u5185" });
+        continue;
+      }
+      if (!ctx.settings.recursive && rel.includes("/")) {
+        ctx.skipped.push({ path: file.path, reason: "\u672A\u5F00\u542F\u6587\u4EF6\u5939\u9012\u5F52\uFF0C\u8DF3\u8FC7\u5B50\u76EE\u5F55\u6587\u4EF6" });
+        continue;
+      }
+    }
+    const analysis = analyzeSource(file.path, file, ctx.suggestions, createEmptyCleanup());
+    if (analysis.mode === "skip") {
+      ctx.skipped.push({ path: file.path, reason: analysis.reason });
+      continue;
+    }
+    for (const k of Object.keys(analysis.cleanup)) ctx.allCleanup[k] += analysis.cleanup[k] || 0;
+    ctx.anomalies.push(...analysis.anomalies || []);
+    if (analysis.mode === "split") planSplitOperation(ctx, file, analysis);
+    else if (analysis.mode === "rename") planRenameOperation(ctx, file, analysis);
+  }
+  const plan = {
+    targetPath: ctx.targetPath,
+    isFolder: ctx.isFolder,
+    settings: ctx.settings,
+    operations: ctx.operations,
+    skipped: ctx.skipped,
+    anomalies: ctx.anomalies,
+    cleanup: ctx.allCleanup,
+    aiTasks: ctx.aiTasks,
+    aiSuggestions: aiSuggestions || [],
+    input,
+    generatedCount: ctx.operations.reduce((n, op) => n + (op.kind === "split" ? op.outputs.length : op.kind === "rename" ? 1 : 0), 0)
+  };
+  plan.validation = validatePlanInternal(plan);
+  plan.overwrites = collectPlanOverwrites(plan.operations);
   return plan;
 }
 function planOrganizer(input) {

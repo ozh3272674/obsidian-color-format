@@ -1234,7 +1234,7 @@ export function isFileExplorerMenuSource(source: any) {
   return source === "file-explorer" || source === "file-explorer-context-menu";
 }
 
-function buildOrganizerPlan(input: any, aiSuggestions: any) {
+function createPlanContext(input: any, aiSuggestions: any) {
   const settings = Object.assign(
     { previewBeforeApply: true, recursive: true, backupDir: DEFAULT_ORGANIZER_BACKUP_DIR },
     input.settings || {}
@@ -1248,132 +1248,155 @@ function buildOrganizerPlan(input: any, aiSuggestions: any) {
   const isFolder = Boolean(input.isFolder);
   const sourcePaths = files.map((f: any) => f.path);
   const usedPaths = new Set(sourcePaths.map((p: any) => p.toLowerCase()));
-  const operations: any[] = [];
-  const skipped: any[] = [];
-  const anomalies: string[] = [];
-  const aiTasks: any[] = [];
-
-  const sortedFiles = files.slice().sort((a: any, b: any) => a.path.localeCompare(b.path));
-  for (const file of sortedFiles) {
-    if (!/\.md$/i.test(file.path)) {
-      skipped.push({ path: file.path, reason: "不是 Markdown 文件（当前仅处理 .md）" });
-      continue;
-    }
-    if (isFolder) {
-      const rel = targetPath === ""
-        ? file.path
-        : file.path.startsWith(targetPath + "/")
-          ? file.path.slice(targetPath.length + 1)
-          : "";
-      if (!rel) {
-        skipped.push({ path: file.path, reason: "不在目标文件夹内" });
-        continue;
-      }
-      if (!settings.recursive && rel.includes("/")) {
-        skipped.push({ path: file.path, reason: "未开启文件夹递归，跳过子目录文件" });
-        continue;
-      }
-    }
-    const analysis = analyzeSource(file.path, file, suggestions, createEmptyCleanup());
-    if (analysis.mode === "skip") {
-      skipped.push({ path: file.path, reason: analysis.reason });
-      continue;
-    }
-    // 合并 cleanup
-    for (const k of Object.keys((analysis as any).cleanup)) (allCleanup as any)[k] += (analysis as any).cleanup[k] || 0;
-    anomalies.push(...(analysis.anomalies || []));
-    const sourceDir = dirname(file.path);
-    if (analysis.mode === "split") {
-      const outputs: any[] = [];
-      for (const page of (analysis as any).pages) {
-        const reserved = reserveTitle(sourceDir, page.baseTitle, usedPaths, file.path, false);
-        usedPaths.add(reserved.path.toLowerCase());
-        const content = buildSplitContent(reserved.title, page.paragraphs);
-        outputs.push({
-          path: reserved.path,
-          title: reserved.title,
-          content,
-          baseTitle: page.baseTitle,
-          paragraphs: page.paragraphs,
-          overwrite: existingPaths.has(reserved.path) && reserved.path !== file.path,
-          aiAssist: page.titleSource === "ai",
-          titleSource: page.titleSource,
-          needsAiTitle: page.needsAiTitle,
-          version: page.version,
-        });
-      }
-      for (const task of (analysis as any).rawTitleTasks) {
-        if (suggestions[task.id]) continue;
-        aiTasks.push({ ...task, sourcePath: file.path });
-      }
-      operations.push({
-        kind: "split",
-        sourcePath: file.path,
-        outputs,
-        trashPaths: [file.path],
-        encoding: analysis.encoding,
-        hadBom: analysis.hadBom,
-        hadCr: analysis.hadCr,
-        anomalies: analysis.anomalies,
-        cleanup: analysis.cleanup,
-        sourceComparableText: analysis.sourceComparableText,
-        expectedBodyChars: analysis.expectedBodyChars,
-        overwriteCount: outputs.filter((o: any) => o.overwrite).length,
-        aiUsed: outputs.some((o: any) => o.aiAssist),
-      });
-    } else if (analysis.mode === "rename") {
-      const reserved = reserveTitle(sourceDir, analysis.baseTitle, usedPaths, file.path, true);
-      usedPaths.add(reserved.path.toLowerCase());
-      const content = buildRenameContent(analysis, reserved.title);
-      const targetPathFinal = reserved.path;
-      const sameAsSource = targetPathFinal === file.path;
-      // 判断是否需要改动（路径或内容与原文不同）
-      const originalNormalized = analysis.sourceText.replace(/\r/g, "");
-      const contentChanged = content !== originalNormalized;
-      if (sameAsSource && !contentChanged) {
-        skipped.push({ path: file.path, reason: "文件名与 H1 标题已符合规范，无需改动" });
-        continue;
-      }
-      operations.push({
-        kind: "rename",
-        sourcePath: file.path,
-        targetPath: targetPathFinal,
-        title: reserved.title,
-        content,
-        baseTitle: analysis.baseTitle,
-        trashPaths: sameAsSource ? [] : [file.path],
-        overwrite: !sameAsSource && existingPaths.has(targetPathFinal),
-        encoding: analysis.encoding,
-        hadBom: analysis.hadBom,
-        hadCr: analysis.hadCr,
-        anomalies: analysis.anomalies,
-        cleanup: analysis.cleanup,
-        sameAsSource,
-      });
-    }
-  }
-  const plan: any = {
+  return {
+    settings,
+    suggestions,
+    allCleanup,
+    files,
+    existingPaths,
     targetPath,
     isFolder,
-    settings,
-    operations,
-    skipped,
-    anomalies,
-    cleanup: allCleanup,
-    aiTasks,
-    aiSuggestions: aiSuggestions || [],
-    input,
-    generatedCount: operations.reduce((n: number, op: any) => n + (op.kind === "split" ? op.outputs.length : op.kind === "rename" ? 1 : 0), 0),
+    usedPaths,
+    operations: [] as any[],
+    skipped: [] as any[],
+    anomalies: [] as string[],
+    aiTasks: [] as any[],
+    sortedFiles: files.slice().sort((a: any, b: any) => a.path.localeCompare(b.path))
   };
-  plan.validation = validatePlanInternal(plan);
-  // 补充覆盖清单
-  plan.overwrites = plan.operations.flatMap((op: any) =>
+}
+
+function planSplitOperation(ctx: any, file: any, analysis: any) {
+  const sourceDir = dirname(file.path);
+  const outputs: any[] = [];
+  for (const page of analysis.pages) {
+    const reserved = reserveTitle(sourceDir, page.baseTitle, ctx.usedPaths, file.path, false);
+    ctx.usedPaths.add(reserved.path.toLowerCase());
+    const content = buildSplitContent(reserved.title, page.paragraphs);
+    outputs.push({
+      path: reserved.path,
+      title: reserved.title,
+      content,
+      baseTitle: page.baseTitle,
+      paragraphs: page.paragraphs,
+      overwrite: ctx.existingPaths.has(reserved.path) && reserved.path !== file.path,
+      aiAssist: page.titleSource === "ai",
+      titleSource: page.titleSource,
+      needsAiTitle: page.needsAiTitle,
+      version: page.version
+    });
+  }
+  for (const task of analysis.rawTitleTasks) {
+    if (ctx.suggestions[task.id]) continue;
+    ctx.aiTasks.push({ ...task, sourcePath: file.path });
+  }
+  ctx.operations.push({
+    kind: "split",
+    sourcePath: file.path,
+    outputs,
+    trashPaths: [file.path],
+    encoding: analysis.encoding,
+    hadBom: analysis.hadBom,
+    hadCr: analysis.hadCr,
+    anomalies: analysis.anomalies,
+    cleanup: analysis.cleanup,
+    sourceComparableText: analysis.sourceComparableText,
+    expectedBodyChars: analysis.expectedBodyChars,
+    overwriteCount: outputs.filter((o: any) => o.overwrite).length,
+    aiUsed: outputs.some((o: any) => o.aiAssist)
+  });
+}
+
+function planRenameOperation(ctx: any, file: any, analysis: any) {
+  const sourceDir = dirname(file.path);
+  const reserved = reserveTitle(sourceDir, analysis.baseTitle, ctx.usedPaths, file.path, true);
+  ctx.usedPaths.add(reserved.path.toLowerCase());
+  const content = buildRenameContent(analysis, reserved.title);
+  const targetPathFinal = reserved.path;
+  const sameAsSource = targetPathFinal === file.path;
+  // 判断是否需要改动（路径或内容与原文不同）
+  const originalNormalized = analysis.sourceText.replace(/\r/g, "");
+  const contentChanged = content !== originalNormalized;
+  if (sameAsSource && !contentChanged) {
+    ctx.skipped.push({ path: file.path, reason: "文件名与 H1 标题已符合规范，无需改动" });
+    return;
+  }
+  ctx.operations.push({
+    kind: "rename",
+    sourcePath: file.path,
+    targetPath: targetPathFinal,
+    title: reserved.title,
+    content,
+    baseTitle: analysis.baseTitle,
+    trashPaths: sameAsSource ? [] : [file.path],
+    overwrite: !sameAsSource && ctx.existingPaths.has(targetPathFinal),
+    encoding: analysis.encoding,
+    hadBom: analysis.hadBom,
+    hadCr: analysis.hadCr,
+    anomalies: analysis.anomalies,
+    cleanup: analysis.cleanup,
+    sameAsSource
+  });
+}
+
+function collectPlanOverwrites(operations: any[]) {
+  return operations.flatMap((op: any) =>
     op.kind === "split"
       ? op.outputs.filter((o: any) => o.overwrite).map((o: any) => o.path)
       : op.overwrite
         ? [op.targetPath]
         : []
   );
+}
+
+function buildOrganizerPlan(input: any, aiSuggestions: any) {
+  const ctx = createPlanContext(input, aiSuggestions);
+  for (const file of ctx.sortedFiles) {
+    if (!/\.md$/i.test(file.path)) {
+      ctx.skipped.push({ path: file.path, reason: "不是 Markdown 文件（当前仅处理 .md）" });
+      continue;
+    }
+    if (ctx.isFolder) {
+      const rel = ctx.targetPath === ""
+        ? file.path
+        : file.path.startsWith(ctx.targetPath + "/")
+          ? file.path.slice(ctx.targetPath.length + 1)
+          : "";
+      if (!rel) {
+        ctx.skipped.push({ path: file.path, reason: "不在目标文件夹内" });
+        continue;
+      }
+      if (!ctx.settings.recursive && rel.includes("/")) {
+        ctx.skipped.push({ path: file.path, reason: "未开启文件夹递归，跳过子目录文件" });
+        continue;
+      }
+    }
+    const analysis: any = analyzeSource(file.path, file, ctx.suggestions, createEmptyCleanup());
+    if (analysis.mode === "skip") {
+      ctx.skipped.push({ path: file.path, reason: analysis.reason });
+      continue;
+    }
+    // 合并 cleanup
+    for (const k of Object.keys(analysis.cleanup)) (ctx.allCleanup as any)[k] += analysis.cleanup[k] || 0;
+    ctx.anomalies.push(...(analysis.anomalies || []));
+    if (analysis.mode === "split") planSplitOperation(ctx, file, analysis);
+    else if (analysis.mode === "rename") planRenameOperation(ctx, file, analysis);
+  }
+  const plan: any = {
+    targetPath: ctx.targetPath,
+    isFolder: ctx.isFolder,
+    settings: ctx.settings,
+    operations: ctx.operations,
+    skipped: ctx.skipped,
+    anomalies: ctx.anomalies,
+    cleanup: ctx.allCleanup,
+    aiTasks: ctx.aiTasks,
+    aiSuggestions: aiSuggestions || [],
+    input,
+    generatedCount: ctx.operations.reduce((n: number, op: any) => n + (op.kind === "split" ? op.outputs.length : op.kind === "rename" ? 1 : 0), 0)
+  };
+  plan.validation = validatePlanInternal(plan);
+  // 补充覆盖清单
+  plan.overwrites = collectPlanOverwrites(plan.operations);
   return plan;
 }
 

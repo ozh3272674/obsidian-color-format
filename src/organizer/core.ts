@@ -178,10 +178,13 @@ function parseMarkerAtStart(content: any, isHeading: any) {
 function isPlausibleGluedLine(content: any, idx: any, restRaw: any, parts: any) {
   if (idx <= 0) return false;
   const before = content[idx - 1] ?? "";
+  const before2 = content[idx - 2] ?? "";
   // 参照常见小说分章项目：正文中的「第N章」提及不能当章节切点。
-  // 粘连标题只接受标记前为空白或句末/引号类标点，且标题后必须有非空正文；
-  // 这样「时隔两个多月的第四章，希望大家……」这类作者话/正文提及会被拒绝。
-  if (!/[\s\u3000。！？!?；;：:”"’'」』）)\]】]/.test(before)) return false;
+  // B-08：标记前必须是句末/引号类标点，或至少 2 个连续空白；只有单个空格
+  // （如「大家好 第四章 很好看  接下来…」）不算强边界，避免误切正文。
+  const punctBoundary = /[。！？!?；;：:”"’'」』）)\]】]/.test(before);
+  const spaceBoundary = /[\s\u3000]/.test(before) && /[\s\u3000]/.test(before2);
+  if (!punctBoundary && !spaceBoundary) return false;
   if (!parts.titleText || !parts.bodyText) return false;
   if (/^[，。！？、；：,.!?;:]/.test(parts.titleText)) return false;
   if (parts.titleText.length > 40) return false;
@@ -500,7 +503,11 @@ function sameSpecialIdentity(finalTitle: any, rawLine: any) {
 
 function isDownloaderHeader(paragraph: any) {
   const t = String(paragraph ?? "").trim();
-  if (/^\*\*[^*]+\*\*$/.test(t)) return true;
+  // B-09：整段加粗不再无条件当下载器页眉；作者话本身必须保留，避免把 **作者的话** 等删掉。
+  if (/^\*\*[^*]+\*\*$/.test(t)) {
+    if (/^\*\*\s*(?:作者的话|作者有话|作者有话说|作者PS|PS)\s*(?:[:：].*)?\*\*$/.test(t)) return false;
+    if (/作者|书名|下载|首发|网址|版权|www\.|https?:|小说|网站/i.test(t)) return true;
+  }
   if (/^【[^】]+】/.test(t) && /作者\s*[:：]/.test(t)) return true;
   return false;
 }
@@ -527,6 +534,15 @@ function isBodyDividerLine(line: any) {
   if (isExplicitBodyDividerLine(raw)) return true;
   if (PURE_DECOR_LINE_RE.test(raw)) return raw.replace(/\s+/g, "").length >= 3;
   return false;
+}
+
+function isMarkdownHrLine(line: any) {
+  return /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/.test(String(line ?? ""));
+}
+
+function isRenameRemovableDivider(line: any) {
+  // B-10：合法 Markdown 水平分隔线（--- / *** / ___）保留，只清模板装飾线。
+  return isBodyDividerLine(line) && !isMarkdownHrLine(line);
 }
 
 function looksLikeAuthorNotePrefix(lines: any) {
@@ -1064,7 +1080,13 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
     };
   }
   const baseTitle = formatTitle(marker, titleText, "");
-  const dividerCleanupCount = lines.slice(frontmatterEnd + 1).filter((l: any) => isBodyDividerLine(l)).length;
+  const bodyStartLine = frontmatterEnd + 1;
+  const dividerCleanupCount = lines.slice(bodyStartLine).filter((l: any, offset: number) => {
+    if (authorNoteTitleIndex >= 0) {
+      return bodyStartLine + offset < authorNoteTitleIndex ? isBodyDividerLine(l) : isRenameRemovableDivider(l);
+    }
+    return isRenameRemovableDivider(l);
+  }).length;
   if (dividerCleanupCount > 0) cleanup.separators = (cleanup.separators || 0) + dividerCleanupCount;
   const linesCopy = lines.slice();
   const trailingNewline = normalized.endsWith("\n");
@@ -1094,11 +1116,12 @@ function buildRenameContent(analysis: any, finalTitle: any) {
   const lines = analysis.lines.slice();
   const fmEnd = analysis.frontmatterEnd ?? -1;
   const authorNoteTitleIndex = analysis.authorNoteTitleIndex ?? -1;
-  const filterDividers = (arr: any[]) => arr.filter((l: any) => !isBodyDividerLine(l));
+  const filterDividers = (arr: any[]) => arr.filter((l: any) => !isRenameRemovableDivider(l));
   if (authorNoteTitleIndex >= 0) {
     const insertAt = fmEnd >= 0 ? fmEnd + 1 : 0;
     const prefix = lines.slice(0, insertAt);
-    const before = filterDividers(lines.slice(insertAt, authorNoteTitleIndex));
+    // 作者话与标题之间的分界线按作者话分隔处理（含 *** 等），标题后的正文保留合法 Markdown 分隔线。
+    const before = lines.slice(insertAt, authorNoteTitleIndex).filter((l: any) => !isBodyDividerLine(l));
     const after = filterDividers(lines.slice(authorNoteTitleIndex + 1));
     while (before.length > 0 && before[0].trim() === "") before.shift();
     while (before.length > 0 && before[before.length - 1].trim() === "") before.pop();
@@ -1204,8 +1227,8 @@ function validatePlanInternal(plan: any) {
         if (content.includes("\r")) errors.push(`换行校验失败：${out.path} 含 CR/CRLF`);
         const lines = content.split("\n");
         if (lines[0] !== `# ${stem}`) errors.push(`一致性校验失败：${out.path} 的 H1 与文件名不一致`);
-        const h1Count = lines.filter((l: any) => /^#\s+/.test(l)).length;
-        if (h1Count !== 1) errors.push(`文档结构校验失败：${out.path} 的 H1 数量为 ${h1Count}（应为 1）`);
+        // B-11：正文里以「# 」开头的普通文本行是合法内容，不再按 H1 数量报错；
+        // 首行 H1 已由上一行单独校验。
         const body = lines.slice(1).join("\n").trim();
         const paras = body ? body.split(/\n\n+/).map((p: any) => p.trim()).filter(Boolean) : [];
         const seenParas = new Set();
@@ -1237,13 +1260,9 @@ function validatePlanInternal(plan: any) {
       const content = String(op.content ?? "");
       if (content.charCodeAt(0) === 0xfeff) errors.push(`BOM 校验失败：${op.targetPath}`);
       if (content.includes("\r")) errors.push(`换行校验失败：${op.targetPath} 含 CR/CRLF`);
-      const firstLine = content.split("\n").find((l: any) => l.trim() !== "" && l.trim() !== "---") ?? "";
-      if (!content.includes(`\n# ${stem}\n`) && !content.startsWith(`# ${stem}\n`)) {
+      // B-12：逐行检查对应 H1 行，兼容「H1 是最后一行且无结尾换行」的内容。
+      if (!content.split("\n").some((l: any) => l === `# ${stem}`)) {
         errors.push(`一致性校验失败：${op.targetPath} 的 H1 与文件名不一致`);
-      }
-      if (content.startsWith("---")) {
-        // frontmatter 保留时仅要求存在对应 H1
-        if (!content.split("\n").some((l: any) => l === `# ${stem}`)) errors.push(`一致性校验失败：${op.targetPath} 缺少与文件名一致的 H1`);
       }
     }
   }

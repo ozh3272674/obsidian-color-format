@@ -39,6 +39,7 @@ function isChapterTitle(text: any) {
 }
 var RE_INDENTED = /^(?: {4}|\t)/;
 var RE_TABLE_LINE = /(?:^|[^\\])\|/;
+var HTML_VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
 function splitLines(text: any) {
   if (text.length === 0) return [];
   const out: any[] = [];
@@ -58,7 +59,17 @@ function classifyLines(text: any, opts: any = {}) {
   const chapterTitles = opts.chapterTitles ?? true;
   const raws = splitLines(text);
   const lines = raws.map((r: any) => ({ ...r, kind: "text", peelEnd: r.start }));
-  let inFront = lines.length > 0 && /^---[ \t]*$/.test(lines[0].text);
+  // B-13：只有在前 200 行内找到闭合 --- / ... 才按 frontmatter 处理；未闭合时首行 --- 当普通 hr。
+  let inFront = false;
+  if (lines.length > 0 && /^---[ \t]*$/.test(lines[0].text)) {
+    const limit = Math.min(lines.length - 1, 200);
+    for (let k = 1; k <= limit; k += 1) {
+      if (/^(?:---|\.\.\.)[ \t]*$/.test(lines[k].text)) {
+        inFront = true;
+        break;
+      }
+    }
+  }
   let fence: any = null;
   let inComment = false;
   let inMath = false;
@@ -149,7 +160,7 @@ function classifyLines(text: any, opts: any = {}) {
           kind = "html-block";
           reason = "html-block";
           const tag = html[1].toLowerCase();
-          if (!new RegExp(`</${tag}\\s*>`, "i").test(t) && !t.includes("/>")) inHtmlTag = tag;
+          if (!HTML_VOID_TAGS.has(tag) && !new RegExp(`</${tag}\\s*>`, "i").test(t) && !t.includes("/>")) inHtmlTag = tag;
         } else if (RE_QUOTE_PREFIX.test(t)) {
           kind = "quote";
           reason = "quote-marker";
@@ -176,4 +187,4 @@ function classifyLines(text: any, opts: any = {}) {
   return lines;
 }
 
-export { RE_HEADING, RE_HR, RE_FENCE, RE_FENCE_CLOSE, RE_MATH_START, RE_COMMENT_START, RE_CALLOUT, RE_QUOTE_PREFIX, RE_LIST_PREFIX, RE_TASK_PREFIX, RE_LINK_REF, RE_FOOTNOTE_DEF, RE_HTML_OPEN, RE_BLOCK_ID, CHAPTER_NUMERALS, CHAPTER_UNITS, RE_LEAD_INDENT, RE_CHAPTER_MAIN, RE_CHAPTER_ALT, RE_SENTENCE_PUNCT, RE_DELIM, isChapterTitle, RE_INDENTED, RE_TABLE_LINE, splitLines, classifyLines };
+export { RE_HEADING, RE_HR, RE_FENCE, RE_FENCE_CLOSE, RE_MATH_START, RE_COMMENT_START, RE_CALLOUT, RE_QUOTE_PREFIX, RE_LIST_PREFIX, RE_TASK_PREFIX, RE_LINK_REF, RE_FOOTNOTE_DEF, RE_HTML_OPEN, RE_BLOCK_ID, CHAPTER_NUMERALS, CHAPTER_UNITS, RE_LEAD_INDENT, RE_CHAPTER_MAIN, RE_CHAPTER_ALT, RE_SENTENCE_PUNCT, RE_DELIM, isChapterTitle, RE_INDENTED, RE_TABLE_LINE, HTML_VOID_TAGS, splitLines, classifyLines };

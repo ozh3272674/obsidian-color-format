@@ -394,7 +394,10 @@ function parseMarkerAtStart(content, isHeading) {
 function isPlausibleGluedLine(content, idx, restRaw, parts) {
   if (idx <= 0) return false;
   const before = content[idx - 1] ?? "";
-  if (!/[\s\u3000。！？!?；;：:”"’'」』）)\]】]/.test(before)) return false;
+  const before2 = content[idx - 2] ?? "";
+  const punctBoundary = /[。！？!?；;：:”"’'」』）)\]】]/.test(before);
+  const spaceBoundary = /[\s\u3000]/.test(before) && /[\s\u3000]/.test(before2);
+  if (!punctBoundary && !spaceBoundary) return false;
   if (!parts.titleText || !parts.bodyText) return false;
   if (/^[，。！？、；：,.!?;:]/.test(parts.titleText)) return false;
   if (parts.titleText.length > 40) return false;
@@ -677,7 +680,10 @@ function sameSpecialIdentity(finalTitle, rawLine) {
 }
 function isDownloaderHeader(paragraph) {
   const t = String(paragraph ?? "").trim();
-  if (/^\*\*[^*]+\*\*$/.test(t)) return true;
+  if (/^\*\*[^*]+\*\*$/.test(t)) {
+    if (/^\*\*\s*(?:作者的话|作者有话|作者有话说|作者PS|PS)\s*(?:[:：].*)?\*\*$/.test(t)) return false;
+    if (/作者|书名|下载|首发|网址|版权|www\.|https?:|小说|网站/i.test(t)) return true;
+  }
   if (/^【[^】]+】/.test(t) && /作者\s*[:：]/.test(t)) return true;
   return false;
 }
@@ -700,6 +706,12 @@ function isBodyDividerLine(line) {
   if (isExplicitBodyDividerLine(raw)) return true;
   if (PURE_DECOR_LINE_RE.test(raw)) return raw.replace(/\s+/g, "").length >= 3;
   return false;
+}
+function isMarkdownHrLine(line) {
+  return /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/.test(String(line ?? ""));
+}
+function isRenameRemovableDivider(line) {
+  return isBodyDividerLine(line) && !isMarkdownHrLine(line);
 }
 function looksLikeAuthorNotePrefix(lines) {
   const text = lines.map((l) => String(l ?? "")).join("\n").trim();
@@ -1198,7 +1210,13 @@ function analyzeSource(sourcePath, file, suggestions, cleanup) {
     };
   }
   const baseTitle = formatTitle(marker, titleText, "");
-  const dividerCleanupCount = lines.slice(frontmatterEnd + 1).filter((l) => isBodyDividerLine(l)).length;
+  const bodyStartLine = frontmatterEnd + 1;
+  const dividerCleanupCount = lines.slice(bodyStartLine).filter((l, offset) => {
+    if (authorNoteTitleIndex >= 0) {
+      return bodyStartLine + offset < authorNoteTitleIndex ? isBodyDividerLine(l) : isRenameRemovableDivider(l);
+    }
+    return isRenameRemovableDivider(l);
+  }).length;
   if (dividerCleanupCount > 0) cleanup.separators = (cleanup.separators || 0) + dividerCleanupCount;
   const linesCopy = lines.slice();
   const trailingNewline = normalized.endsWith("\n");
@@ -1227,11 +1245,11 @@ function buildRenameContent(analysis, finalTitle) {
   const lines = analysis.lines.slice();
   const fmEnd = analysis.frontmatterEnd ?? -1;
   const authorNoteTitleIndex = analysis.authorNoteTitleIndex ?? -1;
-  const filterDividers = (arr) => arr.filter((l) => !isBodyDividerLine(l));
+  const filterDividers = (arr) => arr.filter((l) => !isRenameRemovableDivider(l));
   if (authorNoteTitleIndex >= 0) {
     const insertAt = fmEnd >= 0 ? fmEnd + 1 : 0;
     const prefix = lines.slice(0, insertAt);
-    const before = filterDividers(lines.slice(insertAt, authorNoteTitleIndex));
+    const before = lines.slice(insertAt, authorNoteTitleIndex).filter((l) => !isBodyDividerLine(l));
     const after = filterDividers(lines.slice(authorNoteTitleIndex + 1));
     while (before.length > 0 && before[0].trim() === "") before.shift();
     while (before.length > 0 && before[before.length - 1].trim() === "") before.pop();
@@ -1328,8 +1346,6 @@ function validatePlanInternal(plan) {
         if (content.includes("\r")) errors.push(`\u6362\u884C\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u542B CR/CRLF`);
         const lines = content.split("\n");
         if (lines[0] !== `# ${stem}`) errors.push(`\u4E00\u81F4\u6027\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u7684 H1 \u4E0E\u6587\u4EF6\u540D\u4E0D\u4E00\u81F4`);
-        const h1Count = lines.filter((l) => /^#\s+/.test(l)).length;
-        if (h1Count !== 1) errors.push(`\u6587\u6863\u7ED3\u6784\u6821\u9A8C\u5931\u8D25\uFF1A${out.path} \u7684 H1 \u6570\u91CF\u4E3A ${h1Count}\uFF08\u5E94\u4E3A 1\uFF09`);
         const body = lines.slice(1).join("\n").trim();
         const paras = body ? body.split(/\n\n+/).map((p) => p.trim()).filter(Boolean) : [];
         const seenParas = /* @__PURE__ */ new Set();
@@ -1357,15 +1373,8 @@ function validatePlanInternal(plan) {
       const content = String(op.content ?? "");
       if (content.charCodeAt(0) === 65279) errors.push(`BOM \u6821\u9A8C\u5931\u8D25\uFF1A${op.targetPath}`);
       if (content.includes("\r")) errors.push(`\u6362\u884C\u6821\u9A8C\u5931\u8D25\uFF1A${op.targetPath} \u542B CR/CRLF`);
-      const firstLine = content.split("\n").find((l) => l.trim() !== "" && l.trim() !== "---") ?? "";
-      if (!content.includes(`
-# ${stem}
-`) && !content.startsWith(`# ${stem}
-`)) {
+      if (!content.split("\n").some((l) => l === `# ${stem}`)) {
         errors.push(`\u4E00\u81F4\u6027\u6821\u9A8C\u5931\u8D25\uFF1A${op.targetPath} \u7684 H1 \u4E0E\u6587\u4EF6\u540D\u4E0D\u4E00\u81F4`);
-      }
-      if (content.startsWith("---")) {
-        if (!content.split("\n").some((l) => l === `# ${stem}`)) errors.push(`\u4E00\u81F4\u6027\u6821\u9A8C\u5931\u8D25\uFF1A${op.targetPath} \u7F3A\u5C11\u4E0E\u6587\u4EF6\u540D\u4E00\u81F4\u7684 H1`);
       }
     }
   }
@@ -2264,7 +2273,7 @@ function stripHighlights(line) {
 }
 function stripWrapping(markdown) {
   const out = [];
-  let sawBgDiv = false;
+  let bgOpen = false;
   let afterBgOpen = false;
   for (const raw of markdown.split("\n")) {
     let line = raw;
@@ -2272,7 +2281,7 @@ function stripWrapping(markdown) {
     if (t === BG_OPEN_MARK || t === BG_CLOSE_MARK) continue;
     const isBgDiv = t.startsWith('<div data-cf="bg"') && t.endsWith(">");
     if (isBgDiv) {
-      sawBgDiv = true;
+      bgOpen = true;
       afterBgOpen = true;
       continue;
     }
@@ -2281,7 +2290,10 @@ function stripWrapping(markdown) {
       continue;
     }
     afterBgOpen = false;
-    if (t === "</div>" && sawBgDiv) continue;
+    if (t === "</div>" && bgOpen) {
+      bgOpen = false;
+      continue;
+    }
     const markIdx = line.lastIndexOf(LINE_MARK);
     if (markIdx >= 0 && line.slice(markIdx + LINE_MARK.length).trim() === "") {
       line = line.slice(0, markIdx);
@@ -2770,13 +2782,31 @@ function wrapColoredTitle(text, palette) {
 function wrapColored(text, palette, state) {
   return colorizeWithSyntax(text, palette, state, "bodyText");
 }
+var INLINE_HTML_TAG_RE = /<\/?[A-Za-z][^>\n]*>/g;
+function inlineHtmlRanges(text) {
+  const out = [];
+  const re = new RegExp(INLINE_HTML_TAG_RE.source, "g");
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    out.push({ from: m.index, to: m.index + m[0].length });
+  }
+  return out;
+}
 function colorizeWithSyntax(text, palette, state, base) {
-  const ranges = inlineSyntaxRanges(text);
+  const htmlRanges = inlineHtmlRanges(text);
+  const syntaxRanges = inlineSyntaxRanges(text);
+  const ranges = [];
+  for (const h of htmlRanges) ranges.push({ ...h, raw: true });
+  for (const s of syntaxRanges) {
+    if (!htmlRanges.some((h) => s.from < h.to && h.from < s.to)) ranges.push({ ...s, raw: false });
+  }
+  ranges.sort((a, b) => a.from - b.from);
   const parts = [];
   let cursor = 0;
   for (const r of ranges) {
+    if (r.from < cursor) continue;
     parts.push(...colorizeToHtml(text.slice(cursor, r.from), palette, state, base));
-    parts.push(escapeHtml(text.slice(r.from, r.to)));
+    parts.push(r.raw ? text.slice(r.from, r.to) : escapeHtml(text.slice(r.from, r.to)));
     cursor = r.to;
   }
   parts.push(...colorizeToHtml(text.slice(cursor), palette, state, base));
@@ -2945,17 +2975,16 @@ function paintTextNode(node) {
   if (hits.length === 0) return;
   const doc = node.ownerDocument;
   const frag = doc.createDocumentFragment();
-  const chars = Array.from(text);
   let cursor = 0;
   for (const hit of hits) {
-    if (hit.openStart > cursor) frag.append(chars.slice(cursor, hit.openStart).join(""));
+    if (hit.openStart > cursor) frag.append(text.slice(cursor, hit.openStart));
     const span = doc.createElement("span");
     span.className = `cf-hl cf-hl-${hit.colorId}`;
     span.textContent = hit.body;
     frag.append(span);
     cursor = hit.closeStart + 2;
   }
-  if (cursor < chars.length) frag.append(chars.slice(cursor).join(""));
+  if (cursor < text.length) frag.append(text.slice(cursor));
   node.replaceWith(frag);
 }
 var SKIP_PARENT = /* @__PURE__ */ new Set([
@@ -5743,10 +5772,13 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
       case "number":
         row.addText((t) => {
           t.inputEl.type = "number";
+          if (spec.min !== void 0) t.inputEl.min = String(spec.min);
+          if (spec.max !== void 0) t.inputEl.max = String(spec.max);
+          if (spec.step !== void 0) t.inputEl.step = String(spec.step);
           t.setValue(String(current)).onChange(async (v) => {
-            const n = Number(v);
-            if (!Number.isFinite(n) || n < (spec.min ?? 0)) return;
-            await this.commit(spec, Math.round(n));
+            const n = normalizeNumberInput(spec, v);
+            if (n === null) return;
+            await this.commit(spec, n);
           });
         });
         break;
@@ -6067,6 +6099,16 @@ function readVersion(plugin) {
   const manifest = plugin?.manifest;
   return manifest?.version ?? "dev";
 }
+function normalizeNumberInput(spec, value) {
+  const n = Number(value);
+  const min = typeof spec?.min === "number" ? spec.min : Number.NEGATIVE_INFINITY;
+  const max = typeof spec?.max === "number" ? spec.max : Number.POSITIVE_INFINITY;
+  if (!Number.isFinite(n) || n < min || n > max) return null;
+  const step = Number(spec?.step);
+  if (!Number.isFinite(step) || step <= 0 || step >= 1) return Math.round(n);
+  const decimals = Math.min(10, Math.max(0, Math.ceil(-Math.log10(step))));
+  return Number(n.toFixed(decimals));
+}
 
 // src/ui/statusProgress.ts
 var StatusProgress = class {
@@ -6324,6 +6366,7 @@ function isChapterTitle(text) {
 }
 var RE_INDENTED = /^(?: {4}|\t)/;
 var RE_TABLE_LINE = /(?:^|[^\\])\|/;
+var HTML_VOID_TAGS = /* @__PURE__ */ new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
 function splitLines(text) {
   if (text.length === 0) return [];
   const out = [];
@@ -6343,7 +6386,16 @@ function classifyLines(text, opts = {}) {
   const chapterTitles = opts.chapterTitles ?? true;
   const raws = splitLines(text);
   const lines = raws.map((r) => ({ ...r, kind: "text", peelEnd: r.start }));
-  let inFront = lines.length > 0 && /^---[ \t]*$/.test(lines[0].text);
+  let inFront = false;
+  if (lines.length > 0 && /^---[ \t]*$/.test(lines[0].text)) {
+    const limit = Math.min(lines.length - 1, 200);
+    for (let k = 1; k <= limit; k += 1) {
+      if (/^(?:---|\.\.\.)[ \t]*$/.test(lines[k].text)) {
+        inFront = true;
+        break;
+      }
+    }
+  }
   let fence = null;
   let inComment = false;
   let inMath = false;
@@ -6434,7 +6486,7 @@ function classifyLines(text, opts = {}) {
           kind = "html-block";
           reason = "html-block";
           const tag = html[1].toLowerCase();
-          if (!new RegExp(`</${tag}\\s*>`, "i").test(t) && !t.includes("/>")) inHtmlTag = tag;
+          if (!HTML_VOID_TAGS.has(tag) && !new RegExp(`</${tag}\\s*>`, "i").test(t) && !t.includes("/>")) inHtmlTag = tag;
         } else if (RE_QUOTE_PREFIX.test(t)) {
           kind = "quote";
           reason = "quote-marker";
@@ -9280,11 +9332,7 @@ function createVaultOrganizerIO(plugin) {
         await app.fileManager.trashFile(hit);
         return;
       }
-      if (app.vault.delete) {
-        await app.vault.delete(hit);
-        return;
-      }
-      throw new Error(`\u65E0\u6CD5\u79FB\u5165\u56DE\u6536\u7AD9\uFF1A${p}`);
+      throw new Error(`\u65E0\u6CD5\u79FB\u5165\u56DE\u6536\u7AD9\uFF1A${p}\uFF08\u5F53\u524D\u73AF\u5883\u4E0D\u652F\u6301 FileManager.trashFile\uFF09`);
     },
     async backupFiles(entries) {
       if (!fs || !path) throw new Error("\u684C\u9762\u6587\u4EF6\u7CFB\u7EDF\u6A21\u5757\u4E0D\u53EF\u7528");
@@ -10063,7 +10111,7 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
       return null;
     });
     if (!result) return;
-    const finalResult = this.applyPostProcess(result, features);
+    const finalResult = this.applyPostProcess(result, features, prepared.plan);
     const outcome = decideOutcome(finalResult, prepared);
     const jobOf = new Map(prepared.jobs.map((j) => [j.blockIndex, j]));
     const locateBlock = (blockIndex) => {
@@ -10160,11 +10208,12 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
     }
   }
   /** H09 + H10 后置处理：对通过校验的块文本再跑一遍确定性规则 */
-  applyPostProcess(result, features) {
+  applyPostProcess(result, features, plan = null) {
     const post = (s) => postProcess(s, { compressBlank: features.blankLines, indent: features.indent });
     const replacements = /* @__PURE__ */ new Map();
     for (const [k, v] of result.replacements) replacements.set(k, post(v));
-    return { ...result, replacements, preview: post(result.preview) };
+    const preview = plan ? reflow(plan, replacements).text : post(result.preview);
+    return { ...result, replacements, preview };
   }
   /** H14：把 usage 转成人话；未回报用量时返回空串，不显示假数据 */
   describeRunUsage(result) {

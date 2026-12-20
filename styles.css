@@ -1,0 +1,3867 @@
+/* ==================== 浮动工具条 ====================
+ *
+ * 两半的分界靠三件事同时成立，缺一条用户就会认错：
+ *   1) 两组之间的竖线（divider）—— 间距只表示「同组兄弟」，这里语义相反
+ *   2) 反色气泡（黑底白符 / 白底黑符）—— 颜色本身就是分类标签
+ *   3) 每半各自 role=group + aria-label —— 读屏与 hover 提示都能读到组名
+ *
+ * 颜色全部走 CSS 变量，由 theme/palettes.ts 经 render/beautify.ts 写到 body 上。
+ * 于是「切换配色方案」一次改掉两类样式，不需要分别改工具条和正文。
+ */
+
+.cf-toolbar {
+  /* 定位交给外层 .cf-toolbar-root（球与完整条共用同一套拖动定位），
+     这里不再自己 fixed，否则两层各管一套必然打架 */
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 20%);
+  opacity: 0.94;
+  transition: opacity 120ms ease;
+}
+
+.cf-toolbar:hover {
+  opacity: 1;
+}
+
+.cf-toolbar--bottom-center {
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.cf-toolbar--bottom-right {
+  bottom: 24px;
+  right: 24px;
+}
+
+/* 半区：只负责排布，不上色 */
+.cf-toolbar__half {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 两组之间的硬分隔 */
+.cf-toolbar__divider {
+  width: 1px;
+  align-self: stretch;
+  margin: 3px 7px;
+  background: var(--cf-divider, rgb(127 127 127 / 40%));
+  flex: 0 0 auto;
+}
+
+/* 气泡：圆形，靠 data-cat 区分两类样式 */
+.cf-bubble {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  /* Obsidian 给 button 加了默认底色与阴影，不清掉会把黑白两色顶回去 */
+  box-shadow: none;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  transition:
+    transform 120ms ease,
+    filter 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.cf-bubble svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* 排版：黑底白符号 */
+.cf-bubble[data-cat='typeset'] {
+  background: var(--cf-typeset-bg, #000);
+  color: var(--cf-typeset-fg, #fff);
+}
+
+/* 美化：白底黑符号。白底在亮色主题里会融进背景，所以必须带描边 */
+.cf-bubble[data-cat='beautify'] {
+  background: var(--cf-beautify-bg, #fff);
+  color: var(--cf-beautify-fg, #000);
+  border-color: var(--cf-edge, #000);
+}
+
+/* 中性工具：不参与黑白语义，只留一层淡灰 */
+.cf-bubble[data-cat='tool'] {
+  width: 26px;
+  height: 26px;
+  background: transparent;
+  color: var(--cf-tool-fg, #8a8f98);
+}
+
+.cf-bubble:hover {
+  transform: scale(1.08);
+}
+
+.cf-bubble[data-cat='typeset']:hover {
+  filter: brightness(1.35);
+}
+
+.cf-bubble[data-cat='beautify']:hover {
+  filter: brightness(0.94);
+}
+
+.cf-bubble[data-cat='tool']:hover {
+  color: var(--cf-edge, #000);
+  background: var(--background-modifier-hover);
+}
+
+.cf-bubble:active {
+  transform: scale(0.96);
+}
+
+.cf-bubble:focus-visible {
+  outline: 2px solid var(--cf-edge, currentcolor);
+  outline-offset: 2px;
+}
+
+/* ==================== 美化（仅渲染） ====================
+ *
+ * 这份样式只在 body 带 .cf-beautify 时生效。
+ * 摘掉 class 即全部失效——这就是「关掉插件就恢复原文样式」的实现方式，
+ * 不需要任何备份/还原逻辑，因为文件根本没被改过。
+ */
+
+/* 只管配色。字体族、字号、行距、字距、段距已整体移除——
+ * 它们改的是阅读区自己的排版，与 Obsidian 外观设置抢同一批属性，
+ * 用户改完分不清是谁生效的。
+ *
+ * ⚠️ 2026-12-09 删除两条死规则：`--cf-text-color` 与 `--cf-page-bg`
+ * 全仓从未定义，`body.cf-beautify` 这个类也从未被代码添加过，
+ * 所以这两条选择器永远不生效。正文色现在改为写进 `.md` 背景 div 的
+ * `color` 属性（见 readerPalette.applyPaletteToMarkdown），
+ * 跟着文件走、不依赖本插件样式是否加载——这才是「配色跟随文件」的本意。
+ */
+
+/* ==================== 报告弹窗 ==================== */
+
+.cf-report__body,
+.cf-review__pane pre {
+  max-height: 52vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font-monospace);
+  font-size: 12px;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--background-primary-alt);
+}
+
+/* ==================== 审阅弹窗 ==================== */
+
+.cf-review__panes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.cf-review__rejected {
+  max-height: 20vh;
+  overflow: auto;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ==================== 设置页 ====================
+ *
+ * 2026-12-03 整体重做，参照 obsidian-wechat-converter 的设置界面
+ * （分析见 docs/对参考插件的设计分析.md）。四层结构：
+ *   页标题 h2 → tab 条（下划线）→ tab 说明句 → 折叠卡 → 卡内小节 → 控件行
+ * 与旧版最大的不同：可折叠组从「一节一张卡」改成「一组一张卡，组内小节无框」，
+ * 多出一层，用来同时表达「这几节属于同一件事」和「这一节里是哪几行」。
+ *
+ * 间距与字号走 --cf-* 刻度（4/8/12/16/24 · 11/12/13/14/18），但**颜色仍全用
+ * Obsidian 变量**：参考插件硬编码了一套 --apple-* 色值，换主题后不会跟着变，
+ * 在我这套需要兼容明暗主题的插件里是负担。
+ *
+ * 参考插件还有两处**刻意没跟**：
+ *   1) 吸顶 tab 条 —— 要加负边距抵消外壳 padding，而 Obsidian 1.4/1.13 的
+ *      内边距不同（32px / 48px），得运行时读 computed 再写内联样式，等于
+ *      新开一条会坏的路，收益只是「少滚一下」。
+ *   2) 卡内输入框 112px —— 那是给颜色值/尺寸这类短值准备的；本插件的文本框
+ *      装的是路径、Key、技能目录，压到 112px 会变成横向滚动的一条缝。
+ */
+
+.cf-settings {
+  --cf-space-1: 4px;
+  --cf-space-2: 8px;
+  --cf-space-3: 12px;
+  --cf-space-4: 16px;
+  --cf-space-6: 24px;
+
+  --cf-radius-sm: 4px;
+  --cf-radius-md: 8px;
+  --cf-radius-lg: 12px;
+
+  --cf-font-xs: 11px;
+  --cf-font-sm: 12px;
+  --cf-font-md: 13px;
+  --cf-font-lg: 14px;
+  --cf-font-xl: 18px;
+
+  /* 卡片与内部细线共用一个「更淡一点的边框色」，
+     全站只用这一个表达式，改深改浅只改一处 */
+  --cf-hairline: color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
+}
+
+/* 页标题：只写插件名（外壳已经说明了这是「设置」） */
+.cf-settings__title {
+  margin: 0 0 var(--cf-space-1);
+  padding: 0;
+  font-size: var(--cf-font-xl);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-normal);
+}
+
+/* tab 条：下划线式，与参考插件同款；不做吸顶（理由见段首） */
+.cf-settings__tabs {
+  display: flex;
+  gap: 0;
+  margin: var(--cf-space-4) 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.cf-settings__tab {
+  flex-shrink: 0;
+  padding: 8px 20px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--cf-font-lg);
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.cf-settings__tab:hover {
+  color: var(--text-normal);
+  background: transparent;
+}
+
+.cf-settings__tab.is-active {
+  color: var(--text-accent);
+  border-bottom-color: var(--text-accent);
+}
+
+.cf-settings__tab:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+  border-radius: var(--cf-radius-sm) var(--cf-radius-sm) 0 0;
+}
+
+.cf-settings__panel[hidden] {
+  display: none;
+}
+
+/* 每个 tab 顶部那句判据：压在 tab 条下面，比正文弱一级 */
+.cf-settings__lead {
+  margin: -2px 0 var(--cf-space-4);
+  font-size: var(--cf-font-sm);
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+/* ------------------------------------------------------------
+   卡片：可折叠组 = 一张带边框的卡；普通页 = 每节一张卡
+   ------------------------------------------------------------ */
+.cf-section {
+  margin: 0 0 var(--cf-space-4);
+  border: 1px solid var(--cf-hairline);
+  border-radius: var(--cf-radius-md);
+  background: var(--background-primary);
+  overflow: hidden;
+}
+
+/* 普通页的卡：没有标题行，标题与内容一起缩进 */
+.cf-section > .cf-section__title {
+  margin: var(--cf-space-4) var(--cf-space-4) var(--cf-space-1);
+  font-size: var(--cf-font-lg);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.cf-section > .cf-section__desc {
+  margin: 0 var(--cf-space-4) var(--cf-space-1);
+}
+
+.cf-section > .cf-section__controls {
+  padding: 0 var(--cf-space-4) var(--cf-space-1);
+}
+
+.cf-section > .cf-section__pending {
+  margin: var(--cf-space-2) var(--cf-space-4) var(--cf-space-3);
+}
+
+/* 卡内小节（可折叠组里的一节）：用一条上细线分开，自己不再画框 */
+.cf-section__body {
+  padding: 0 var(--cf-space-4) var(--cf-space-1);
+}
+
+.cf-section__body + .cf-section__body {
+  border-top: 1px solid var(--cf-hairline);
+  padding-top: var(--cf-space-2);
+}
+
+/* 小节标题：比控件名还小一级、加重，起「标签」作用而不是「标题」作用 */
+.cf-section__body > .cf-section__title {
+  margin: var(--cf-space-3) 0 0;
+  font-size: var(--cf-font-sm);
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  color: var(--text-normal);
+}
+
+.cf-section__body > .cf-section__title:first-child {
+  margin-top: var(--cf-space-3);
+}
+
+.cf-section__desc {
+  font-size: var(--cf-font-sm);
+  color: var(--text-muted);
+  margin: 2px 0 0;
+  line-height: 1.55;
+}
+
+/* ============ 可折叠分节的标题行 ============
+   整行是一个按钮，底色比卡身浅一档，收起时右侧回显一句统计。
+   箭头用 CSS 画的折角（参考插件同款），不引图标——图标在不同主题/图标包里
+   粗细不一，会和原生设置页的线性图标打架。 */
+.cf-section__head {
+  display: flex;
+  align-items: center;
+  gap: var(--cf-space-2);
+  width: 100%;
+  margin: 0;
+  padding: var(--cf-space-3) var(--cf-space-4);
+  border: none;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--background-secondary) 72%, transparent);
+  box-shadow: none;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  color: var(--text-normal);
+  font-size: var(--cf-font-md);
+  font-weight: 600;
+  line-height: 1.4;
+  transition: background-color 0.2s ease;
+}
+
+.cf-section__head:hover {
+  background: color-mix(in srgb, var(--background-modifier-hover) 70%, transparent);
+  color: var(--text-normal);
+}
+
+.cf-section__head:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+/* 展开时朝上，收起时朝下——与参考插件的 details 箭头方向一致 */
+.cf-section__chevron {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid var(--text-muted);
+  border-bottom: 2px solid var(--text-muted);
+  transform: rotate(-135deg) translate(-1px, -1px);
+  transition: transform 0.2s ease;
+}
+
+.cf-section--collapsed .cf-section__chevron {
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+
+.cf-section__head .cf-section__title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  min-width: 0;
+}
+
+/* 收起后出现的统计：始终贴右，标题再长也不会把它挤到换行 */
+.cf-section__summary {
+  margin-left: auto;
+  padding-left: var(--cf-space-2);
+  font-size: var(--cf-font-xs);
+  font-weight: 400;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 收起态：DOM 里只剩折叠卡本身与标题行（tab.ts 收起时不再建 body，
+   这组是为了「万一将来改成只藏不删」时仍能正确收起） */
+.cf-section--collapsed > .cf-section__body,
+.cf-section--collapsed > .cf-section__controls {
+  display: none;
+}
+
+/* 收起时标题不再被 summary 挤，允许单行省略（R4 的截断已由窄屏 wrap 兜住） */
+.cf-section--collapsed .cf-section__head {
+  border-radius: var(--cf-radius-md);
+}
+
+/* ============ 风险角标：「会改原文」 ============ */
+/* 名称是 14px/600 的正文，角标只能是比它更安静的一颗浅底药丸：
+   描边小框压在粗体旁边会被读成「误贴的标签」。 */
+.cf-risk-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-warning, #d08b28) 14%, transparent);
+  color: var(--text-warning, #d08b28);
+  font-size: var(--cf-font-xs);
+  font-weight: 500;
+  line-height: 18px;
+  vertical-align: 1px;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.cf-risk-badge:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+/* ============ 提示词抽屉：开关行尾按钮 + 展开区 ============ */
+/* 块本身不画边框：块里的第一行就是普通 .setting-item，
+   外面再套一层框会出现「框中框」，密集列表里很吵。 */
+.cf-prompt-block {
+  border-top: 1px solid var(--cf-hairline);
+}
+
+.cf-prompt-block .cf-prompt-block__head {
+  border-top: none;
+}
+
+.cf-prompt-block__head .setting-item-control {
+  /* 提示词按钮比开关宽，右栏不再强制最小宽度 */
+  min-width: 0;
+}
+
+.cf-prompt-toggle {
+  font-size: var(--cf-font-sm);
+  padding: 2px 10px;
+  height: auto;
+  line-height: 1.6;
+  box-shadow: none;
+}
+
+/* 已自定义：按钮右上角一个小圆点（不用颜色单独传达，仍有无障碍读屏文案） */
+.cf-prompt-toggle--edited::after {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: var(--interactive-accent);
+  vertical-align: 1px;
+}
+
+/* 抽屉：左侧竖线表示「这段属于上面那一行」 */
+.cf-prompt-drawer {
+  margin: 0 0 var(--cf-space-1);
+  padding-left: var(--cf-space-3);
+  border-left: 2px solid var(--cf-hairline);
+}
+
+/* 抽屉里的行不是列表项：它属于上面那一行，去掉自己的上边线，
+   竖线只画在抽屉容器上。选择器要带上层前缀才压得过两栏规则。 */
+.cf-section__controls .cf-prompt-drawer .setting-item,
+.cf-prompt-drawer .setting-item:first-child {
+  border-top: none;
+  padding-top: 2px;
+  padding-bottom: 10px;
+}
+
+.cf-prompt-drawer .setting-item-info .setting-item-name {
+  font-size: var(--cf-font-sm);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+/* ------------------------------------------------------------
+   控件行（两栏）
+   ------------------------------------------------------------ */
+.cf-section__controls .setting-item {
+  padding: 14px 0;
+  border-top: 1px solid var(--cf-hairline);
+  /* 名称与控件严格两栏，右侧控件纵向对齐成一条线 */
+  align-items: center;
+  gap: var(--cf-space-4);
+}
+
+/* 首行特例：列表的第一行不画上边线，压在与标题/说明之间。
+   AI 功能的第一行现在包在 .cf-prompt-block 里，所以两个选择器都要写。 */
+.cf-section__controls > .setting-item:first-child,
+.cf-section__controls > .cf-prompt-block:first-child .setting-item {
+  border-top: none;
+  padding-top: var(--cf-space-2);
+}
+
+/* 名称列：允许收缩换行，但不被右侧控件挤压成逐字竖排 */
+.cf-section__controls .setting-item-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-right: 0;
+}
+
+/* 控件列：靠右对齐，同类控件长度统一 */
+.cf-section__controls .setting-item-control {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--cf-space-2);
+  min-width: 0;
+}
+
+/* 短值控件给一个固定宽度，让右侧成一条线；长文本控件单独放开（见下） */
+.cf-section__controls .setting-item-control > select,
+.cf-section__controls .setting-item-control > input[type='number'] {
+  width: 180px;
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+/* 文本 / 密码框装的是路径、Key、模型名，长短差很多：
+   给一个「够读两段路径」的宽度并允许收缩，不按参考插件的 112px 定死 */
+.cf-section__controls .setting-item-control > input[type='text'],
+.cf-section__controls .setting-item-control > input[type='password'] {
+  width: 280px;
+  flex: 0 1 280px;
+  min-width: 140px;
+  max-width: 100%;
+}
+
+/* 带提示词/多行的行：控件列本身要让出宽度给 textarea（.cf-prompt 自己有 flex 基准） */
+.cf-section__controls .setting-item-control > .cf-prompt {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+/* 多行 textarea（技能目录说明等）：占满控件列，不按单行宽度定死。
+   min-width 必须为 0——240px 的硬下限会把左栏文字挤成一个字宽，
+   参考插件的做法是让 textarea 独占下一行（见下一条） */
+.cf-section__controls .setting-item-control textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* 有 textarea 的行改上下两栏：参考插件里同样的行也是「标签在上、整块控件在下」，
+   挤在右侧会只剩一条缝，长段落根本读不了 */
+.cf-section__controls .setting-item:has(> .setting-item-control textarea),
+.cf-section__controls .setting-item:has(> .setting-item-control > .cf-prompt__area) {
+  display: block;
+}
+
+.cf-section__controls
+  .setting-item:has(> .setting-item-control textarea)
+  > .setting-item-control,
+.cf-section__controls
+  .setting-item:has(> .setting-item-control > .cf-prompt__area)
+  > .setting-item-control {
+  margin-left: 0;
+  margin-top: var(--cf-space-2);
+  justify-content: flex-start;
+}
+
+/* 上下两栏时，提示词块要占满整行：它的 320px flex 基准在块布局里不再生效，
+   不写这条 .cf-prompt 会缩到内容宽度，右边留一大块空白 */
+.cf-section__controls
+  .setting-item:has(> .setting-item-control textarea)
+  > .setting-item-control
+  > .cf-prompt {
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+/* 滑块轨道统一宽度 */
+.cf-section__controls .setting-item-control > input[type='range'] {
+  width: 160px;
+}
+
+/* 名称：14px/600 —— 整页最重的一档正文，和参考插件一致 */
+.cf-section__controls .setting-item-name {
+  font-size: var(--cf-font-lg);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-normal);
+}
+
+/* 说明文案：12px，与名称同一左边界 */
+.cf-section__controls .setting-item-description {
+  margin-top: var(--cf-space-1);
+  font-size: var(--cf-font-sm);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.cf-section__note {
+  font-size: var(--cf-font-sm);
+  color: var(--text-faint);
+  margin: 6px 0 0;
+  line-height: 1.55;
+}
+
+/* 「未接线」清单：把已归类但还没实现的功能明着列出来，避免用户以为藏起来了 */
+.cf-section__pending {
+  font-size: var(--cf-font-sm);
+  color: var(--text-muted);
+  margin: var(--cf-space-2) 0 var(--cf-space-1);
+  padding: var(--cf-space-2) 10px;
+  border-radius: var(--cf-radius-md);
+  background: var(--background-primary-alt);
+  border-left: 3px solid var(--text-warning, #d08b28);
+  line-height: 1.6;
+}
+
+/* 窄屏：两栏改上下，控件靠左；tab 收窄，保证三个 tab 一屏放得下 */
+@media (max-width: 480px) {
+  .cf-settings__tabs {
+    margin: var(--cf-space-3) 0;
+  }
+
+  .cf-settings__tab {
+    padding: 8px 12px;
+    font-size: var(--cf-font-md);
+  }
+
+  .cf-section__controls .setting-item {
+    display: block;
+  }
+
+  /* R4：窄屏下长标题与右侧统计抢一行会被截成「依赖 AI 参…」，改成上下两行 */
+  .cf-section__head {
+    flex-wrap: wrap;
+    row-gap: var(--cf-space-1);
+  }
+
+  .cf-section__head .cf-section__summary {
+    flex-basis: 100%;
+    padding-left: 0;
+    white-space: normal;
+    overflow: visible;
+  }
+
+  .cf-section__controls .setting-item-control {
+    margin-left: 0;
+    margin-top: 10px;
+    justify-content: flex-start;
+  }
+
+  /* 窄屏按钮保持一行：折成「检 / 测」两字竖排会被读成排版坏了 */
+  .cf-section__controls .setting-item-control button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .cf-section__controls .setting-item-control > input[type='text'],
+  .cf-section__controls .setting-item-control > input[type='password'] {
+    flex: 1 1 120px;
+    width: auto;
+    min-width: 0;
+  }
+}
+
+/* ------------------------------------------------------------
+   报错块：设置页顶部的就地报错（替代弹窗，参考插件同款做法）
+   ------------------------------------------------------------ */
+.cf-settings__error {
+  margin: 0 0 var(--cf-space-3);
+  padding: var(--cf-space-3) var(--cf-space-4);
+  border: 1px solid color-mix(in srgb, var(--text-error) 45%, transparent);
+  border-radius: var(--cf-radius-md);
+  background: color-mix(in srgb, var(--text-error) 8%, transparent);
+}
+
+.cf-settings__error-msg {
+  font-size: var(--cf-font-sm);
+  font-weight: 600;
+  line-height: 1.55;
+  color: var(--text-error);
+}
+
+.cf-settings__error-stack {
+  max-height: 160px;
+  margin: var(--cf-space-2) 0 0;
+  overflow: auto;
+  font-family: var(--font-monospace);
+  font-size: var(--cf-font-xs);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.cf-settings__error-hint {
+  margin-top: var(--cf-space-2);
+  font-size: var(--cf-font-xs);
+  color: var(--text-faint);
+}
+
+.cf-settings__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--background-modifier-border);
+  font-size: 11px;
+  color: var(--text-faint);
+}
+/* ============================================================
+   设置页：提示词只读框（.cf-prompt）
+   只读与可编辑靠底色与光标区分——边框颜色在深色主题下几乎看不出来，
+   而「能不能改」是这一块唯一要传达的信息。
+   ============================================================ */
+.cf-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 320px;
+  min-width: 0;
+  max-width: 100%;
+}
+.cf-prompt__box {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font-family: var(--font-monospace);
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 8px 10px;
+  border-radius: 6px;
+  white-space: pre-wrap;
+}
+/* 只读：灰底、无光标感；文字仍是正常前景色，因为这里就是要给人看的内容。
+   2026-12-03：换参考插件风格后 .setting-item-control 变成 flex 行，textarea 没写高度
+   会被 flex 拉成默认的 2 行，长提示词只剩一条缝——这里给一个「至少 4 行半」的高度，
+   用手动拖拽（resize: vertical）再放大。两条 --readonly / --editing 共用一个高度。 */
+textarea.cf-prompt__box {
+  height: 96px;
+  min-height: 96px;
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.cf-prompt__box--readonly {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  border: 1px solid transparent;
+  cursor: default;
+}
+.cf-prompt__box--readonly:focus {
+  outline: none;
+}
+/* 编辑中：白底 + 主题色描边，明显「现在能改」 */
+.cf-prompt__box--editing {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  border: 1px solid var(--interactive-accent);
+}
+.cf-prompt__meta {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.cf-prompt__actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+/* ============================================================
+   设置页：花费与余额面板（.cf-cost）
+   三格数字 + 一个余额块。不引图表库：这几项都是「当前值」，
+   趋势图既增加依赖又要在每帧重算，收益远小于成本。
+   ============================================================ */
+.cf-cost {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 4px 0 14px;
+}
+.cf-cost__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 calc(-1 * var(--cf-space-4));
+  padding: 0 var(--cf-space-4);
+}
+.cf-cost__cell {
+  flex: 1 1 120px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--cf-radius-md);
+  /* 无框浅底：三块并排时三条描边会把卡内切碎，和参考插件「层级靠留白」一致。
+     行容器 .cf-cost__row 向左右各探出 16px（抵掉 .cf-section__body 的内边距），
+     三块才能等分到卡的两端，而不是缩在中间留一圈白。 */
+  background: color-mix(in srgb, var(--background-secondary) 72%, transparent);
+}
+.cf-cost__label {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+.cf-cost__value {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-normal);
+}
+.cf-cost__hint {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--text-faint);
+  word-break: break-word;
+}
+.cf-cost__balance {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+}
+.cf-cost__balance-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.cf-cost__updated {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+/* 余额块里的三格不再叠一层卡片底，否则深色主题下会「盒子套盒子」 */
+.cf-cost__balance .cf-cost__cell {
+  background: var(--background-primary);
+}
+.cf-cost__empty {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.cf-cost__warn {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-error);
+}
+
+.cf-cost__balance {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+}
+/* ---- 单价来源：三行说清「用的是谁的价、哪一档、哪天核对的」 ---- */
+.cf-cost__price {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+}
+.cf-cost__price-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.cf-cost__price-line {
+  font-size: 12px;
+  color: var(--text-normal);
+  word-break: break-word;
+}
+.cf-cost__source {
+  font-weight: 500;
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: var(--text-muted);
+}
+/* 三种来源用颜色区分：绿=自动、蓝=覆盖、红=没有 */
+.cf-cost__source--auto {
+  color: var(--text-success);
+  border-color: var(--text-success);
+}
+.cf-cost__source--manual {
+  color: var(--text-accent);
+  border-color: var(--text-accent);
+}
+.cf-cost__source--none {
+  color: var(--text-error);
+  border-color: var(--text-error);
+}
+.cf-cost__tiers {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.cf-cost__tier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+/* 当前生效的那一档高亮，用户扫一眼就知道「现在按哪个价算」 */
+.cf-cost__tier--now {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  font-weight: 600;
+}
+.cf-cost__tier-name {
+  min-width: 2.4em;
+  color: var(--text-faint);
+}
+.cf-cost__tier--now .cf-cost__tier-name {
+  color: var(--text-normal);
+}
+.cf-cost__tier-price {
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+.cf-cost__tier-now {
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.cf-cost__price-note {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text-faint);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+/* ---- 刷新余额按钮：在余额块右上角，与「更新时间」同一行视觉层级 ---- */
+.cf-cost__refresh {
+  float: right;
+  margin-left: 8px;
+  font-size: 12px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+/* 刷新中：按钮不能再点，视觉上也该「按下去」而不是「亮着」 */
+.cf-cost__refresh[disabled],
+.cf-cost__refresh:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* ============================================================
+   查找 / 替换对话框 —— 结构参照 obsidian-find-replace-regex 的 SearchPanel
+   形态为 Modal（用户决策 Q2=B）。样式尽量走原生变量，与主题一致。
+   ============================================================ */
+.cf-find {
+  width: 620px;
+  max-width: 94vw;
+}
+
+.cf-find__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+/* 查找/替换行：输入框占满，右侧一组按钮 */
+.cf-find__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cf-find__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  font-size: 13px;
+  font-family: var(--font-monospace);
+}
+
+.cf-find__toggles,
+.cf-find__nav,
+.cf-find__repbtns {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+/* 小方块开关：参照项目用 ExtraButtonComponent，这里用同形态的 button */
+.cf-find__toggle {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  border-radius: 4px;
+  box-shadow: none;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+.cf-find__toggle.is-on {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+}
+
+.cf-find__icon {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1;
+  border-radius: 4px;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.cf-find__icon:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.cf-find__counter {
+  min-width: 44px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-find__action {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 4px;
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+/* 选项条：模式 + 三项复选 + 选区范围 */
+.cf-find__options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--background-modifier-border);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.cf-find__modes,
+.cf-find__checks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 需求 1：复选与范围项都在 __checks 里，一行放不下时允许换行（窄屏） */
+.cf-find__checks {
+  flex-wrap: wrap;
+}
+
+.cf-find__optlabel {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.cf-find__mode {
+  padding: 1px 8px;
+  height: 22px;
+  font-size: 11.5px;
+  border-radius: 11px;
+  box-shadow: none;
+  background: var(--background-secondary);
+  border: 1px solid transparent;
+  color: var(--text-muted);
+}
+
+.cf-find__mode.is-on {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+}
+
+.cf-find__check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cf-find__check input {
+  margin: 0;
+  width: 13px;
+  height: 13px;
+  cursor: pointer;
+}
+
+.cf-find__check label {
+  cursor: pointer;
+  color: var(--text-normal);
+}
+
+.cf-find__check.is-disabled {
+  opacity: 0.5;
+}
+
+/* 跨文件按钮 */
+.cf-find__files {
+  display: flex;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.cf-find__status {
+  min-height: 18px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.cf-find__status.is-ok { color: var(--text-success); }
+.cf-find__status.is-warn { color: var(--text-warning); }
+.cf-find__status.is-error { color: var(--text-error); }
+
+.cf-find__results {
+  max-height: 200px;
+  overflow-y: auto;
+  font-size: 12px;
+}
+
+.cf-find__file { margin-bottom: 6px; }
+
+.cf-find__path {
+  font-weight: 600;
+  color: var(--text-accent);
+  padding: 2px 0;
+}
+
+.cf-find__hit {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  gap: 6px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.cf-find__hit:hover {
+  background: var(--background-modifier-hover);
+}
+
+.cf-find__line {
+  color: var(--text-faint);
+  text-align: right;
+  font-family: var(--font-monospace);
+}
+
+.cf-find__preview {
+  font-family: var(--font-monospace);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cf-find__more {
+  color: var(--text-faint);
+  padding: 1px 4px;
+}
+
+/* 移动端：输入行换行，按钮缩小 */
+.is-phone .cf-find { width: 96vw; }
+
+.is-phone .cf-find__row {
+  flex-wrap: wrap;
+}
+
+.is-phone .cf-find__input {
+  flex: 1 1 100%;
+}
+
+.is-phone .cf-find__toggle,
+.is-phone .cf-find__icon {
+  width: 34px;
+  height: 34px;
+}
+
+@media (max-width: 620px) {
+  .cf-find { width: 94vw; }
+  .cf-find__row { flex-wrap: wrap; }
+  .cf-find__input { flex: 1 1 100%; }
+}
+
+/* ============================================================
+   查找命中高亮（ViewPlugin + Decoration 注入的 class）
+   参照项目用 .obsidian-search-match-highlight / .cm-highlight，
+   这里用自己前缀，避免与宿主或其它插件撞名。
+   ============================================================ */
+.cf-hl {
+  background: color-mix(in srgb, var(--interactive-accent) 22%, transparent);
+  border-radius: 2px;
+}
+
+/* 当前项：用实色底 + 反色文字，保证在任何主题下都与其余命中区分得开 */
+.cf-hl-current {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-radius: 2px;
+}
+
+/* ============================================================
+   浮层：拖动 + 失焦半透明
+   三种状态必须在视觉上分得开：
+     正常  —— 不透明、有阴影
+     拖动中 —— 加更重的阴影与抓取光标，明确「正在移动」
+     半透明 —— 降透明度 + 虚线边框，明确「已失焦但还活着」
+   ============================================================ */
+
+/* 标题栏作为拖动手柄 */
+.cf-find__handle {
+  cursor: grab;
+  user-select: none;
+}
+
+.cf-find--dragging .cf-find__handle {
+  cursor: grabbing;
+}
+
+/* 浮层本体：可拖意味着必须有别于模态居中的视觉语言 */
+.cf-find {
+  transition: opacity 160ms ease, box-shadow 160ms ease;
+  will-change: left, top;
+}
+
+.cf-find--dragging {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+
+/* 半透明态：降透明度由内联 style 负责，这里补一个视觉提示 */
+.cf-find--dimmed {
+  outline: 1px dashed var(--background-modifier-border);
+  outline-offset: 2px;
+}
+
+/* 半透明时让滑块等交互控件仍然清晰可辨（不要跟着一起糊掉） */
+.cf-find--dimmed .modal-content {
+  opacity: 0.95;
+}
+
+/* 透明度滑块：挂在标题栏右侧 */
+.cf-find__opacity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding-right: 30px; /* 给 Modal 自带的关闭按钮让位 */
+  font-size: 11px;
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.cf-find__opacity-label {
+  white-space: nowrap;
+  user-select: none;
+}
+
+.cf-find__opacity-slider {
+  width: 96px;
+  height: 14px;
+  margin: 0;
+  cursor: pointer;
+  /* 阻止拖动滑块时触发标题栏拖动 */
+  pointer-events: auto;
+}
+
+.cf-find__opacity-value {
+  min-width: 32px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+/* 标题栏布局：标题左、滑块右 */
+.cf-find .modal-header {
+  display: flex;
+  align-items: center;
+}
+
+.cf-find .modal-title {
+  flex: 0 1 auto;
+}
+
+/* 移动端：滑块缩窄，避免挤压标题 */
+.is-phone .cf-find__opacity-slider {
+  width: 64px;
+}
+
+.is-phone .cf-find__opacity {
+  padding-right: 26px;
+}
+
+/* 删除「在文件夹中查找 / 文件夹中全部替换」两个按钮后，
+   原 .cf-find__files 容器不再生成；保留规则无意义，这里显式清掉间距来源 */
+
+/* 透明度滑块必须能接收指针事件（它在拖动手柄内部） */
+.cf-find__opacity {
+  pointer-events: auto;
+}
+
+.cf-find__opacity-slider {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* 拖动时排除滑块区域，避免抓手光标误导用户以为整条标题栏都能拖 */
+.cf-find--dragging .cf-find__opacity {
+  cursor: default;
+}
+/* ============================================================
+   转换浮层（预览式）
+   布局：每行「标签 | 控件」，标签定宽保证左对齐成一条竖线
+   ============================================================ */
+.cf-convert {
+  width: 460px;
+  max-width: 92vw;
+}
+
+.cf-convert__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+
+/* 字段行：标签定宽 68px，控件区自适应 */
+.cf-convert__field {
+  display: grid;
+  grid-template-columns: 68px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.cf-convert__field:last-of-type {
+  border-bottom: none;
+}
+
+.cf-convert__label {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.cf-convert__select {
+  width: 100%;
+  height: 30px;
+  font-size: 13px;
+}
+
+/* 方向：两个候选按钮 + 中间交换箭头 */
+.cf-convert__dir {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* 需求 3：方向按钮文字可能很长（如「繁体（词级） → 简体（词级）」），
+   以前会因为按钮被内容撑开而溢出容器。三处一起管：
+     min-width:0   —— 允许 flex 子项收缩到比内容更窄
+     overflow:hidden + text-overflow —— 收缩后省略而不是溢出
+     width:100% 的内部 span 承担省略号 */
+.cf-convert__dirbtn {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+  height: 30px;
+  padding: 0 6px;
+  font-size: 12.5px;
+  box-shadow: none;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-align: left;
+}
+
+/* 内部文字块：承担省略 */
+.cf-convert__dirtext {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 当前方向：实色高亮，一眼看出正按哪边转 */
+.cf-convert__dirbtn.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+  font-weight: 600;
+}
+
+.cf-convert__arrow {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  line-height: 24px;
+  text-align: center;
+  border-radius: 4px;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.cf-convert__arrow:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+/* 范围单选 / 标题复选 */
+.cf-convert__radios {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.cf-convert__radio,
+.cf-convert__check {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.cf-convert__radio.is-disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.cf-convert__radio input,
+.cf-convert__check input {
+  margin: 0;
+  width: 13px;
+  height: 13px;
+  cursor: pointer;
+}
+
+.cf-convert__radio label,
+.cf-convert__check label {
+  cursor: pointer;
+  color: var(--text-normal);
+}
+
+/* 动作按钮 */
+.cf-convert__actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.cf-convert__scan {
+  flex: 1 1 auto;
+  height: 32px;
+  font-size: 13px;
+}
+
+.cf-convert__clear {
+  flex: 0 0 auto;
+  height: 32px;
+  font-size: 12.5px;
+  box-shadow: none;
+}
+
+/* 计数与状态 */
+.cf-convert__counter {
+  display: none;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  background: var(--background-modifier-success);
+  color: var(--text-normal);
+}
+
+.cf-convert__counter.is-on {
+  display: block;
+}
+
+.cf-convert__status {
+  min-height: 18px;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 6px;
+}
+
+.cf-convert__status.is-ok { color: var(--text-success); }
+.cf-convert__status.is-warn { color: var(--text-warning); }
+.cf-convert__status.is-error { color: var(--text-error); }
+
+.cf-convert__empty {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.6;
+  padding: 10px 0;
+}
+
+.is-phone .cf-convert {
+  width: 96vw;
+}
+
+.is-phone .cf-convert__field {
+  grid-template-columns: 56px 1fr;
+}
+
+/* ---------- 转换浮层：两步流程 / 导航 / 标题组 / 撤回 ---------- */
+
+/* 标题行组：三个「复选框 + 标签」横向排成一行。
+   顺序为 包含标题行 → 只有标题行 → 对整个文件夹…"
+   flex-wrap 保证窄屏时优雅折行而不是溢出。 */
+.cf-convert__headgroup {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+/* 子选项与「只有标题行」之间用一点额外间距区分从属，
+   但仍在同一行，不换行、不缩进（缩进会让复选框与前两个对不齐）。 */
+.cf-convert__headgroup > .cf-convert__check:nth-child(3) {
+  margin-left: 4px;
+}
+
+.cf-convert__sublabel {
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* 标题组里的每个 check 行：不换行，紧凑 */
+.cf-convert__headgroup .cf-convert__check {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.cf-convert__headgroup .cf-convert__check label {
+  font-size: 12.5px;
+}
+
+/* 窄屏：允许折成两行，但不溢出 */
+@media (max-width: 520px) {
+  .cf-convert__headgroup {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}
+
+.cf-convert__check.is-disabled {
+  opacity: 0.45;
+}
+
+.cf-convert__check.is-disabled label {
+  cursor: default;
+}
+
+/* 动作按钮：扫描 / 确认 / 撤回 三颗并排 */
+.cf-convert__actions {
+  display: flex;
+  gap: 8px;
+  padding-top: 10px;
+  flex-wrap: wrap;
+}
+
+.cf-convert__scan {
+  flex: 1 1 auto;
+  height: 32px;
+  font-size: 13px;
+  box-shadow: none;
+}
+
+/* 需求 4：不用 mod-cta 的默认蓝。默认与普通按钮一致，
+   只在被选中（键盘聚焦）时才显示强调色。 */
+.cf-convert__commit {
+  flex: 1 1 auto;
+  height: 32px;
+  font-size: 13px;
+  box-shadow: none;
+  background: var(--interactive-normal);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.cf-convert__commit:hover {
+  background: var(--interactive-hover);
+}
+
+.cf-convert__commit:focus-visible {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+.cf-convert__commit.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.cf-convert__undo {
+  flex: 0 0 auto;
+  height: 32px;
+  font-size: 12.5px;
+  box-shadow: none;
+}
+
+/* 导航条：默认隐藏，有命中才出现 */
+.cf-convert__nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--background-secondary);
+}
+
+.cf-convert__nav.is-hidden {
+  display: none;
+}
+
+.cf-convert__navlabel {
+  flex: 1 1 auto;
+  font-size: 12.5px;
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-convert__navbtn {
+  flex: 0 0 auto;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+  box-shadow: none;
+}
+
+/* ============================================================
+   浮动工具条：胶囊球态 ←→ 展开态
+   两者都在 .cf-toolbar-root 里，拖动改的是 root
+   ============================================================ */
+.cf-toolbar-root {
+  position: fixed;
+  z-index: var(--layer-popover, 30);
+  /* 默认贴底居中；一旦被拖动就改用内联 left/top */
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  transition: opacity 120ms ease;
+}
+
+.cf-toolbar-root--bottom-right {
+  left: auto;
+  right: 18px;
+  bottom: 18px;
+  transform: none;
+}
+
+/* 被拖动过：固定坐标，取消默认的居中/贴边规则 */
+.cf-toolbar-root--pinned {
+  transform: none;
+  right: auto;
+  bottom: auto;
+}
+
+.cf-toolbar-root--dragging {
+  cursor: grabbing;
+  opacity: 0.9;
+}
+
+/* 拖动中的球/条不要触发内部的 hover 反馈，避免"边拖边闪" */
+.cf-toolbar-root--dragging .cf-ball:hover {
+  transform: none;
+}
+
+/* ---------------- 胶囊球 ---------------- */
+.cf-ball {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  cursor: grab;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 26%);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+  /* 两端颜色来自配色变量，与展开态同源 */
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.cf-ball:hover {
+  transform: scale(1.06);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 32%);
+}
+
+/* 左右两个半圆：左=排版色，右=美化色 */
+.cf-ball__cap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+}
+
+.cf-ball__cap--typeset {
+  left: 0;
+  background: var(--cf-typeset-bg);
+}
+
+.cf-ball__cap--beautify {
+  right: 0;
+  background: var(--cf-beautify-bg);
+}
+
+/* 球心胶囊图标：横置胶囊，两半各取一个半圆，颜色与背景反相以保证可见 */
+.cf-ball__icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 22px;
+  height: 11px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 22%);
+  display: flex;
+}
+
+.cf-ball__pill {
+  flex: 1 1 0;
+}
+
+/* 图标左半与球的左端反相：左端黑 → 图标左半白 */
+.cf-ball__pill--l {
+  background: var(--cf-typeset-fg);
+}
+
+.cf-ball__pill--r {
+  background: var(--cf-beautify-fg);
+}
+
+/* ---------------- 展开态的折叠按钮 ---------------- */
+.cf-toolbar__fold {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin-left: 2px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cf-tool-fg);
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.cf-toolbar__fold:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+/* 移动端：球稍大便于点击 */
+.is-phone .cf-ball {
+  width: 50px;
+  height: 50px;
+}
+
+/* ==========================================================================
+   状态栏进度（H13 · 2026-12-01）
+   挂在 Obsidian 右下角「反向链接 / 字数」那一条里。
+   元素常驻、平时 display:none —— 每次任务新建节点会让状态栏越插越多。
+   ========================================================================== */
+
+.cf-status {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 0 6px;
+  user-select: none;
+}
+
+.cf-status__label {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cf-status__bar {
+  display: inline-block;
+  width: 48px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--background-modifier-border);
+  overflow: hidden;
+}
+
+.cf-status__fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--interactive-accent);
+  transition: width 120ms linear;
+}
+
+.cf-status__stop {
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+  color: var(--text-muted);
+  border: 1px solid var(--background-modifier-border);
+  white-space: nowrap;
+}
+
+.cf-status__stop:hover {
+  color: var(--text-error);
+  border-color: var(--text-error);
+}
+
+.cf-status__stop[aria-disabled='true'] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* 浮动确认窗的右上角关闭按钮（2026-12-01）
+   放在标题栏内、与透明度滑块同一行；用 Obsidian 内置 x 图标，
+   颜色跟随主题变量，深色主题下不会变成黑点。 */
+.cf-float-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 6px;
+  border-radius: 4px;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.cf-float-close:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.cf-float-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ==========================================================================
+   排版审阅弹窗（2026-12-02 重排）
+   ----------------------------------------------------------------------------
+   此前只定义了 .cf-review__panes / __pane / __rejected 三个类，
+   而代码里用了 14 个 —— 行级 Diff 的那一整套（行、行号、正负号、焦点行）
+   完全没有样式，表现为：所有行挤成一团、看不出增删、点「上一处」没有视觉反馈。
+   这里补齐。
+   ========================================================================== */
+
+/* 差异摘要：独占一行，作为本弹窗的「主信息」 */
+.cf-review__summary-row {
+  margin: 4px 0 8px;
+}
+
+.cf-review__summary {
+  font-size: 0.95em;
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 工具条：左侧跳转组，右侧视图开关组 */
+.cf-review__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 6px 0 8px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  margin-bottom: 8px;
+}
+
+/* 跳转组：两个按钮 + 中间的 1/N 计数器，看起来是一个整体 */
+.cf-review__nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cf-review__navbtn {
+  padding: 2px 10px;
+  font-size: 0.9em;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.cf-review__navbtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.cf-review__pos {
+  min-width: 42px;
+  text-align: center;
+  font-size: 0.85em;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 视图开关组：每个开关带可见文字标签，不再只靠 hover 提示 */
+.cf-review__views {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.cf-review__viewtoggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cf-review__viewlabel {
+  font-size: 0.85em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* Setting 自带上下留白，塞进工具条里要压掉 */
+.cf-review__viewswitch .setting-item {
+  padding: 0;
+  border: none;
+}
+
+/* Diff 滚动区：限高并独立滚动，否则长文档会把按钮挤出视口 */
+.cf-review__diff {
+  max-height: 52vh;
+  overflow-y: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  font-family: var(--font-monospace);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* 单行：符号列 + 两个行号列 + 正文列，用 grid 对齐 */
+.cf-review__line {
+  display: grid;
+  grid-template-columns: 1.4em 3em 3em 1fr;
+  gap: 0 4px;
+  padding: 0 6px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 增行绿底、删行红底 —— 这是「看得出改了什么」的关键 */
+.cf-review__line--add {
+  background: color-mix(in srgb, var(--color-green) 14%, transparent);
+}
+
+.cf-review__line--del {
+  background: color-mix(in srgb, var(--color-red) 14%, transparent);
+}
+
+.cf-review__line--focus {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.cf-review__sign {
+  color: var(--text-muted);
+  text-align: center;
+  user-select: none;
+}
+
+.cf-review__no {
+  color: var(--text-faint);
+  text-align: right;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-review__text {
+  white-space: pre-wrap;
+}
+
+/* 折叠占位 */
+.cf-review__folded {
+  padding: 2px 6px;
+  color: var(--text-faint);
+  font-size: 0.9em;
+  background: var(--background-secondary);
+}
+
+.cf-review__note {
+  font-size: 0.85em;
+  color: var(--text-muted);
+  margin: 2px 0;
+}
+/* 窄屏兜底：两字按钮折成「保 / 存」会被读成排版坏了，任何宽度下都保持一行 */
+.cf-settings__controls button,
+.cf-section__controls button {
+  white-space: nowrap;
+}
+
+/* 提示词只读框的高度：必须放在最后——.cf-section__controls .setting-item-control textarea
+   （行内那条 width:100%）与 base 样式在同层竞争，高度只在这里声明一次，写在末尾
+   免得被后面更大的选择器覆盖回去 */
+
+/* ============================================================
+   右栏预览视图（.cf-preview-*）
+   版式与设置页同源：顶栏一行 → 预览区 → 右侧「排版样式设置」面板，
+   面板内是「小节标签 + 行」的两层结构（参考插件的 apple-setting-section）
+   ============================================================ */
+.cf-preview-view {
+  --cf-space-1: 4px;
+  --cf-space-2: 8px;
+  --cf-space-3: 12px;
+  --cf-space-4: 16px;
+  --cf-space-6: 24px;
+  --cf-radius-sm: 4px;
+  --cf-radius-md: 8px;
+  --cf-radius-lg: 12px;
+  --cf-font-xs: 11px;
+  --cf-font-sm: 12px;
+  --cf-font-md: 13px;
+  --cf-font-lg: 14px;
+  --cf-font-xl: 18px;
+  --cf-hairline: color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0;
+}
+
+/* 顶栏：左边一个入口按钮，右边一个主操作 */
+.cf-preview-header {
+  display: flex;
+  align-items: center;
+  gap: var(--cf-space-2);
+  flex: 0 0 auto;
+  padding: var(--cf-space-2) var(--cf-space-3);
+  border-bottom: 1px solid var(--cf-hairline);
+}
+
+.cf-preview-header__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--cf-hairline);
+  border-radius: var(--cf-radius-sm);
+  background: var(--background-primary);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--cf-font-md);
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cf-preview-header__btn:hover {
+  background: var(--background-modifier-hover);
+}
+
+.cf-preview-header__btn.is-active {
+  border-color: var(--interactive-accent);
+  color: var(--text-accent);
+}
+
+.cf-preview-header__btn.mod-cta {
+  border-color: var(--interactive-accent);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.cf-preview-header__btn.mod-cta:hover {
+  background: var(--interactive-accent-hover);
+}
+
+/* 主体：预览在左，面板在右；面板收起时预览独占 */
+.cf-preview-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--cf-space-4);
+}
+
+/* 预览里背景色要铺满整块，不能只包住文字 */
+.cf-preview-body > div[data-cf='bg'] {
+  min-height: 100%;
+  padding: var(--cf-space-4);
+  border-radius: var(--cf-radius-md);
+}
+
+.cf-preview-settings {
+  flex: 0 0 auto;
+  max-height: 58%;
+  overflow-y: auto;
+  padding: var(--cf-space-2) var(--cf-space-4) var(--cf-space-4);
+  border-top: 1px solid var(--cf-hairline);
+  background: var(--background-primary);
+}
+
+.cf-preview-settings.is-hidden {
+  display: none;
+}
+
+/* 小节：标签 12/600 大写式样，下面接行 */
+.cf-preview-section {
+  padding: var(--cf-space-3) 0;
+  border-top: 1px solid var(--cf-hairline);
+}
+
+.cf-preview-section:first-child {
+  border-top: none;
+}
+
+.cf-preview-section__label {
+  margin-bottom: var(--cf-space-1);
+  font-size: var(--cf-font-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.3px;
+}
+
+.cf-preview-section__content .setting-item {
+  padding: var(--cf-space-2) 0;
+  border-top: none;
+}
+
+.cf-preview-section__content .setting-item-name {
+  font-size: var(--cf-font-lg);
+  font-weight: 600;
+}
+
+.cf-preview-section__content .setting-item-description {
+  margin-top: 2px;
+  font-size: var(--cf-font-sm);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.cf-preview-section__content .setting-item-control {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.cf-preview-section__content .setting-item-control > select {
+  width: 120px;
+}
+
+.cf-preview-section__content .setting-item-control > input[type='color'] {
+  width: 44px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--cf-hairline);
+  border-radius: var(--cf-radius-sm);
+  background: none;
+  cursor: pointer;
+}
+
+/* 方案卡片网格 */
+.cf-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--cf-space-2);
+  margin-top: var(--cf-space-2);
+}
+
+.cf-preset-card {
+  position: relative;
+  padding: var(--cf-space-2);
+  border: 1px solid var(--cf-hairline);
+  border-radius: var(--cf-radius-md);
+  background: var(--background-primary);
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.cf-preset-card:hover {
+  background: var(--background-modifier-hover);
+}
+
+.cf-preset-card.is-selected {
+  border-color: var(--interactive-accent);
+  box-shadow: inset 0 0 0 1px var(--interactive-accent);
+}
+
+.cf-preset-card__name {
+  font-size: var(--cf-font-md);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cf-preset-card__swatches {
+  display: flex;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.cf-preset-card__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgb(0 0 0 / 12%);
+}
+
+.cf-preset-card__tools {
+  display: flex;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.cf-preset-card__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--cf-radius-sm);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.cf-preset-card__btn:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.cf-preset-card__btn .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.cf-preset-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  padding: var(--cf-space-2);
+  border: 1px dashed var(--cf-hairline);
+  border-radius: var(--cf-radius-md);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--cf-font-md);
+  cursor: pointer;
+}
+
+.cf-preset-add:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+@media (max-width: 480px) {
+  .cf-preview-header__btn {
+    padding: 4px 8px;
+    font-size: var(--cf-font-sm);
+  }
+
+  .cf-preview-settings {
+    max-height: 50%;
+  }
+
+  .cf-preview-section__content .setting-item {
+    display: block;
+  }
+
+  .cf-preview-section__content .setting-item-control {
+    margin-left: 0;
+    margin-top: var(--cf-space-2);
+    justify-content: flex-start;
+  }
+}
+
+.cf-preview-header__icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.cf-preview-header__icon .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.cf-preview-header__right {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+/* 右栏预览：预览区是可滚动的舞台，设置面板贴底、可折叠 */
+.cf-preview-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.cf-preview-header__left {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.cf-preview-header__title {
+  font-size: var(--cf-font-md);
+  font-weight: 600;
+  color: var(--text-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ============================================================
+   右栏「手机框」复刻（2026-12-09）
+   ------------------------------------------------------------
+   照 obsidian-wechat-converter 的 .apple-phone-frame 一套量搬过来，
+   类名由 apple-* 改为 cf-*，其余数值逐一对应，不做「按右栏宽度缩放」
+   的自作主张（用户 2026-12-09 明确要求「它怎么设定我们就怎么设定」）。
+
+   几个必须知道的前提：
+   1. 手机框是 340px 定宽 + 8px 外描边 = 实际占 356px；右栏默认只有 300px 左右，
+      照搬会横向溢出。参考项目的解法是**给右栏设最小宽度**（见下方面板宽度闸门），
+      不是把手机框改窄——这里同样照做。
+   2. 外层 `.cf-preview-wrapper` 用 `overflow-x: auto` 兜底：即便右栏被拖窄，
+      也只是出现横向滚动条，不会把手机框压变形（`flex: 0 0 auto` 禁止压缩）。
+   3. 深色模式下白手机会与背景融为一体，所以单独加深色分支的描边与阴影。
+   ============================================================ */
+
+/* ---- 顶栏（双行）---- */
+.cf-preview-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+}
+
+.cf-preview-header-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  gap: var(--cf-space-2);
+}
+
+.cf-preview-header-bottom.is-hidden {
+  display: none;
+}
+
+/* ---- 顶栏左：插件名 + 文档名（两行文字）---- */
+.cf-toolbar-title {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.cf-toolbar-plugin-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.cf-toolbar-plugin-name {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--text-faint);
+}
+
+.cf-toolbar-doc-name {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  width: 100%;
+  color: var(--text-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- 顶栏右：模式胶囊 + 图标按钮 ---- */
+.cf-preview-mode-segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid rgb(0 0 0 / 4%);
+  border-radius: 8px;
+  background: rgb(0 0 0 / 5%);
+}
+
+.theme-dark .cf-preview-mode-segment {
+  border-color: rgb(255 255 255 / 5%);
+  background: rgb(255 255 255 / 8%);
+}
+
+.cf-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: #68686d;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.theme-dark .cf-mode-btn {
+  color: rgb(255 255 255 / 65%);
+}
+
+.cf-mode-btn:hover {
+  color: var(--text-normal);
+  background: rgb(0 0 0 / 3%);
+}
+
+.theme-dark .cf-mode-btn:hover {
+  background: rgb(255 255 255 / 4%);
+}
+
+/* 选中态：白色浮起（与参考项目一致，蓝色只留给「取值」不留给「导航」） */
+.cf-mode-btn.active {
+  border-color: rgb(0 0 0 / 8%);
+  background: #ffffff;
+  color: #1d1d1f;
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 12%),
+    0 1px 2px rgb(0 0 0 / 4%);
+}
+
+.theme-dark .cf-mode-btn.active {
+  border-color: rgb(255 255 255 / 15%);
+  background: #ffffff;
+  color: #1d1d1f;
+}
+
+.cf-toolbar-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+/* 图标按钮：32×32、无底色、悬停才有浅灰块（参考项目 .apple-icon-btn） */
+.cf-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--cf-radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.cf-icon-btn:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.cf-icon-btn.active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+/* ---- 内外两层容器 ---- */
+.cf-converter-container {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  height: 100%;
+  /* Obsidian 给 .view-content 自带内边距，参考项目靠容器铺满来抵消 */
+  padding: 0;
+}
+
+/* ---- 预览画布（手机框的外层舞台）---- */
+.cf-preview-wrapper {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: clamp(12px, 2.5vh, 24px) 16px;
+  background: var(--background-secondary);
+  /* 兜底：右栏被拖得比手机框还窄时出现横向滚动，而不是压扁手机框 */
+  overflow-x: auto;
+  /* 纵向滚动交给手机内部，外层不出现第二条滚动条 */
+  overflow-y: hidden;
+}
+
+.theme-dark .cf-preview-wrapper {
+  background: #1e1e1e;
+}
+
+/* ---- 手机框本体（照搬 .apple-phone-frame 的全部量）---- */
+.cf-phone-frame {
+  /* 340px 定宽 + 8px 外描边；比例按参考项目「修长」的设定 */
+  width: 340px;
+  min-width: 340px;
+  max-width: 100%;
+  height: 100%;
+  max-height: 740px;
+  min-height: 320px;
+  box-sizing: border-box;
+  /* 禁止水平 Flex 压缩：宁可出滚动条，也不让手机框变形 */
+  flex: 0 0 auto;
+  margin: auto;
+  border-radius: 44px;
+  background: #ffffff;
+  /* 拟态：2px 内浅边 + 8px 黑色机身边框 + 柔和投影 */
+  box-shadow:
+    inset 0 0 0 2px #e5e5e5,
+    0 0 0 8px #1d1d1f,
+    0 20px 40px -10px rgb(0 0 0 / 35%);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  transition: box-shadow 0.3s ease;
+}
+
+/* 深色模式：加 1px 微弱高光外描边，避免白色机身与深色背景糊在一起 */
+.theme-dark .cf-phone-frame {
+  box-shadow:
+    inset 0 0 0 2px #e5e5e5,
+    0 0 0 8px #1d1d1f,
+    0 0 0 9px rgb(255 255 255 / 10%),
+    0 20px 40px -10px rgb(0 0 0 / 80%);
+}
+
+/* ---- iOS 状态栏 ---- */
+.cf-phone-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 12;
+  box-sizing: border-box;
+  height: 28px;
+  min-height: 28px;
+  /* 两侧内收，避开机身顶角圆角 */
+  padding: 0 26px;
+  background: #ffffff;
+  color: #1d1d1f;
+  font-size: 12px;
+  font-weight: 600;
+  user-select: none;
+}
+
+.cf-status-time {
+  width: 44px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  color: #1d1d1f;
+}
+
+.cf-status-island {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 66px;
+  height: 16px;
+  border-radius: 20px;
+  background: #000000;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.cf-status-icons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  width: 44px;
+}
+
+/* 信号：四根渐高的竖条 */
+.cf-status-signal {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  height: 10px;
+}
+
+.cf-status-signal span {
+  width: 2px;
+  border-radius: 0.5px;
+  background: currentcolor;
+}
+
+.cf-status-signal span:nth-child(1) { height: 3px; }
+.cf-status-signal span:nth-child(2) { height: 5px; }
+.cf-status-signal span:nth-child(3) { height: 7px; }
+.cf-status-signal span:nth-child(4) { height: 9.5px; }
+
+.cf-status-wifi {
+  display: inline-block;
+  flex-shrink: 0;
+  color: currentcolor;
+}
+
+.cf-status-wifi .svg-icon {
+  width: 15px;
+  height: 11px;
+}
+
+.cf-status-battery {
+  display: flex;
+  align-items: center;
+  position: relative;
+  box-sizing: border-box;
+  width: 20px;
+  height: 10px;
+  padding: 1px;
+  border: 1.2px solid currentcolor;
+  border-radius: 3px;
+}
+
+/* 电池正极的小凸起 */
+.cf-status-battery::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: -3px;
+  width: 1.2px;
+  height: 3.5px;
+  border-radius: 0 1px 1px 0;
+  background: currentcolor;
+}
+
+.cf-status-battery-level {
+  width: 80%;
+  height: 100%;
+  border-radius: 1px;
+  background: currentcolor;
+}
+
+/* ---- 微信文章页导航栏 ---- */
+.cf-phone-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: 36px;
+  min-height: 36px;
+  margin-top: 0;
+  border-bottom: 1px solid rgb(0 0 0 / 5%);
+  background: #ffffff;
+  color: #1d1d1f;
+  font-size: 14.5px;
+  font-weight: 600;
+  z-index: 10;
+}
+
+.cf-phone-header .title {
+  font-size: 14.5px;
+  font-weight: 600;
+  text-align: center;
+  color: #1d1d1f;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60%;
+}
+
+/* 右上角「···（○）」胶囊按钮 */
+.cf-phone-capsule {
+  position: absolute;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid rgb(0 0 0 / 12%);
+  border-radius: 12px;
+  background: rgb(0 0 0 / 2%);
+  user-select: none;
+}
+
+.cf-phone-capsule .dots {
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: 1px;
+  color: rgb(0 0 0 / 65%);
+  transform: translateY(-1px);
+}
+
+.cf-phone-capsule .divider {
+  width: 1px;
+  height: 10px;
+  background: rgb(0 0 0 / 12%);
+}
+
+.cf-phone-capsule .circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid rgb(0 0 0 / 65%);
+  border-radius: 50%;
+}
+
+.cf-phone-capsule .circle::after {
+  content: '';
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 65%);
+}
+
+/* ---- 正文滚动区（手机内部独立滚动）---- */
+.cf-converter-preview {
+  flex: 1;
+  min-height: 0;
+  padding: 16px 14px;
+  background: #ffffff;
+  color: #1d1d1f;
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* 边缘触底不带动外层画布 */
+  overscroll-behavior: contain;
+}
+
+/* ---- 底部 Home Indicator ---- */
+.cf-home-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 24px;
+  min-height: 24px;
+  background: #ffffff;
+  z-index: 10;
+}
+
+.cf-home-indicator::after {
+  content: '';
+  width: 110px;
+  height: 4px;
+  border-radius: 100px;
+  background: #000000;
+  opacity: 16%;
+}
+
+/* ---- 空态 ---- */
+.cf-preview-empty {
+  padding: var(--cf-space-6) var(--cf-space-4);
+  color: var(--text-muted);
+  font-size: var(--cf-font-md);
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* ---- 面板宽度闸门 ----
+   参考项目的做法：用户拖的是侧栏，所以闸门下在侧栏上；
+   396px 时机身刚好放得下，380px 起出现横向滚动，故取 400px。
+   窄窗口兜底：给正文留 360px 余量，避免小窗下侧栏把正文挤没。 */
+.workspace-split.mod-sidedock.cf-pane-min-width:not(.is-sidedock-collapsed) {
+  min-width: min(var(--cf-pane-min-width, 400px), calc(100vw - 360px));
+}
+
+/* ---- 较矮视口（13 寸笔记本等）：整体收一档 ---- */
+@media (max-height: 760px) {
+  .cf-preview-wrapper {
+    padding: 8px 12px;
+  }
+
+  .cf-phone-frame {
+    border-radius: 38px;
+    box-shadow:
+      inset 0 0 0 2px #e5e5e5,
+      0 0 0 7px #1d1d1f,
+      0 14px 28px -8px rgb(0 0 0 / 35%);
+  }
+
+  .theme-dark .cf-phone-frame {
+    box-shadow:
+      inset 0 0 0 2px #e5e5e5,
+      0 0 0 7px #1d1d1f,
+      0 0 0 8px rgb(255 255 255 / 10%),
+      0 14px 28px -8px rgb(0 0 0 / 80%);
+  }
+
+  .cf-phone-status-bar {
+    height: 24px;
+    min-height: 24px;
+    padding: 0 22px;
+  }
+
+  .cf-status-island {
+    top: 4px;
+    width: 58px;
+    height: 14px;
+  }
+
+  .cf-phone-header {
+    height: 32px;
+    min-height: 32px;
+    font-size: 13.5px;
+  }
+
+  .cf-home-indicator {
+    height: 20px;
+    min-height: 20px;
+  }
+}
+
+/* ============================================================
+   右栏悬浮设置层（照 .apple-settings-overlay）
+   ------------------------------------------------------------
+   它不是「从下面顶出一块面板」，而是从顶栏底下滑下来盖住预览上沿：
+   72% 白 + 20px 毛玻璃 + 下圆角 20px + 初始上移 20px 淡入。
+   预览本身不重排——这点与收起式抽屉不同，是参考项目的既有观感。
+   ============================================================ */
+
+.cf-settings-overlay {
+  position: absolute;
+  /* 顶栏高度由 syncHeaderHeight() 按实际行数写进这个变量 */
+  top: var(--cf-header-height, 98px);
+  left: 0;
+  right: 0;
+  z-index: 100;
+  box-sizing: border-box;
+  max-height: min(
+    60%,
+    calc(100% - var(--cf-header-height, 98px) - max(8px, env(safe-area-inset-bottom)))
+  );
+  padding: 24px 12px 32px;
+  border-bottom: 1px solid rgb(0 0 0 / 10%);
+  border-bottom-left-radius: 20px;
+  border-bottom-right-radius: 20px;
+  background: rgb(255 255 255 / 72%);
+  box-shadow:
+    0 10px 40px -10px rgb(0 0 0 / 15%),
+    0 2px 10px rgb(0 0 0 / 5%);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  /* 初始态：收起。展开由 .is-visible 触发 */
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-20px);
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.theme-dark .cf-settings-overlay {
+  border-bottom-color: rgb(255 255 255 / 10%);
+  background: rgb(30 30 30 / 80%);
+  box-shadow:
+    0 10px 40px -10px rgb(0 0 0 / 50%),
+    0 0 0 1px rgb(255 255 255 / 5%);
+}
+
+.cf-settings-overlay.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+/* 细滚动条：面板内滚动不抢视觉 */
+.cf-settings-overlay::-webkit-scrollbar {
+  width: 4px;
+}
+
+.cf-settings-overlay::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.cf-settings-overlay::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgb(120 120 128 / 50%);
+}
+
+/* 内容列：居中、限宽 320px（参考项目同值，避免一行拉太长） */
+.cf-settings-area {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 320px;
+  margin: 0 auto;
+}
+
+.cf-settings-article-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.cf-settings-article-wrapper.is-hidden,
+.cf-settings-article-wrapper[hidden] {
+  display: none;
+}
+
+/* ---- 小节：名称 + 内容 两层 ---- */
+.cf-setting-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cf-setting-label {
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.cf-setting-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* ============================================================
+   右栏设置面板：三组改造后的样式（2026-12-09）
+   ------------------------------------------------------------
+   ① 配色方案按钮  ② 9 色位行（色点 + 自定义 + 右侧开关）  ③ 分节标题 4 按钮
+   ============================================================ */
+
+/* ---- ① 配色方案：两列网格 ---- */
+.cf-scheme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--cf-space-2);
+}
+
+.cf-scheme-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--cf-hairline);
+  border-radius: var(--cf-radius-md);
+  background: var(--background-primary);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--cf-font-sm);
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.cf-scheme-btn:hover {
+  border-color: var(--interactive-accent);
+}
+
+.cf-scheme-btn.is-active {
+  border-color: var(--interactive-accent);
+  box-shadow: inset 0 0 0 1px var(--interactive-accent);
+}
+
+.cf-scheme-btn__name {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---- ② 9 色位行：名称 | 色点… | 开关 ---- */
+.cf-palette-row {
+  display: flex;
+  align-items: center;
+  gap: var(--cf-space-2);
+  padding: 5px 0;
+  border-top: 1px solid var(--cf-hairline);
+}
+
+.cf-palette-row:first-child {
+  border-top: none;
+}
+
+.cf-palette-row__name {
+  flex: 0 0 auto;
+  min-width: 76px;
+  font-size: var(--cf-font-md);
+  color: var(--text-normal);
+  white-space: nowrap;
+}
+
+.cf-palette-row__swatches {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+}
+
+/* 单个色点：16px 圆点 */
+.cf-swatch {
+  position: relative;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid rgb(0 0 0 / 15%);
+  border-radius: 50%;
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+
+.cf-swatch:hover {
+  transform: scale(1.15);
+}
+
+/* 当前选中的色点：外圈描边加粗 */
+.cf-swatch.is-active {
+  box-shadow: 0 0 0 2px var(--background-primary), 0 0 0 3px var(--interactive-accent);
+}
+
+
+
+/* 右侧开关：只有 6 个可选位有 */
+.cf-palette-row__toggle {
+  position: relative;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 30px;
+  height: 16px;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--background-modifier-border);
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.cf-palette-row__toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  transition: transform 0.15s;
+}
+
+.cf-palette-row__toggle.is-on {
+  background: var(--interactive-accent);
+}
+
+.cf-palette-row__toggle.is-on::after {
+  transform: translateX(14px);
+}
+
+/* ---- ③ 标题等级：只读徽标 + 三个按钮（2026-12-11 落地） ---- */
+.cf-level-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cf-space-2);
+  padding: 5px 0;
+}
+
+/*
+ * 复用色位行的头行：名称 + 开关**靠在一起**（2026-12-10 第二轮）。
+ * 第一版把开关推到了行尾，与「章节标题色」那一行的观感不一致；
+ * 现在完全交给色位行自己的规则，这里只保证本行是 flex 头行。
+ */
+.cf-level-row .cf-palette-row__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/*
+ * 只读徽标：替掉原来的开关位。尺寸按 `hN` 两个字符定宽，
+ * 不设 cursor / hover —— 它不可点，任何「看起来能点」的暗示都是误导（R4）。
+ */
+.cf-level-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  padding: 0 5px;
+  border: 1px solid var(--cf-hairline);
+  border-radius: var(--cf-radius-sm);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: var(--cf-font-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  user-select: none;
+}
+
+/* 越界（h1 不能再增大 / h6 不能再减小）时直接灰掉，不写 data 属性 */
+.cf-heading-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cf-heading-btn:disabled:hover {
+  border-color: var(--cf-hairline);
+}
+
+/* 三个按钮等分，与「分节标题」的四格同一套按钮样式 */
+.cf-level-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* ---- ③ 分节标题：4 个等分按钮 ---- */
+.cf-heading-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--cf-space-2);
+}
+
+.cf-heading-btn {
+  padding: 5px 4px;
+  border: 1px solid var(--cf-hairline);
+  border-radius: var(--cf-radius-sm);
+  background: var(--background-primary);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-size: var(--cf-font-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cf-heading-btn:hover {
+  border-color: var(--interactive-accent);
+}
+
+.cf-heading-btn.is-active {
+  border-color: var(--interactive-accent);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+/* 窄屏：色位名与开关换行，避免色点被挤成一列 */
+@media (max-width: 480px) {
+  .cf-palette-row {
+    flex-wrap: wrap;
+  }
+
+  .cf-palette-row__name {
+    min-width: 0;
+  }
+
+  .cf-scheme-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================
+   右栏设置面板 · 版式重做（2026-12-09 晚）
+   ------------------------------------------------------------
+   照 obsidian-wechat-converter 设置界面的观感对齐：
+     · 内容区左右留白，整列居中且限宽 → 不贴边、不拉散
+     · 分组标题 12px/600/大写字距、次级色
+     · 选项以「文字按钮」呈现，选中态是浅蓝底 + 蓝字 + 淡蓝描边
+     · 按钮之间 4px、分组之间 24px、组内标题与内容 8px
+   三条硬约束（用户要求）：① 内容左右留白；② 主题用名称按钮；
+   ③ 设置项与功能不变，只改版式。
+   ============================================================ */
+
+/* ---- 内容列：左右留白 + 限宽居中 ---- */
+.cf-settings-overlay {
+  /* 面板自身上下留白已在原规则里，这里只补左右：内容不贴边 */
+  padding-left: clamp(16px, 4vw, 28px);
+  padding-right: clamp(16px, 4vw, 28px);
+}
+
+.cf-settings-area {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 100%;
+  /* 参考项目是 320px；右栏更宽时也让它居中，不摊成一大片 */
+  max-width: 340px;
+  margin: 0 auto;
+}
+
+/* ---- 分组：标题在上，内容在下 ---- */
+.cf-setting-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cf-setting-label {
+  margin: 0 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  /* 参考项目用大写增强标题感；中文没有大小写，保留字距即可 */
+  text-transform: uppercase;
+}
+
+.cf-setting-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* ============================================================
+   ① 配色方案：两列文字按钮（名称 + 三个色点预览）
+   ============================================================ */
+.cf-scheme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cf-scheme-btn {
+  display: flex;
+  align-items: center;
+  /* 2026-12-09：按钮内只剩方案名，居中显示（原为 space-between 给右侧色点留位） */
+  justify-content: center;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-primary);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  overflow: hidden;
+}
+
+.cf-scheme-btn:hover {
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+
+/* 选中态：浅蓝底 + 蓝字 + 淡蓝描边（照参考项目 .apple-btn-size.active） */
+.cf-scheme-btn.is-active {
+  border-color: rgb(0 113 227 / 30%);
+  background: rgb(0 113 227 / 10%);
+  color: var(--interactive-accent);
+}
+
+.cf-scheme-btn__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ============================================================
+   ② 9 色位：名称 | 色点 | 开关
+   ============================================================ */
+.cf-palette-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.cf-palette-row:first-child {
+  border-top: none;
+}
+
+.cf-palette-row__name {
+  flex: 0 0 auto;
+  min-width: 72px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.cf-palette-row__swatches {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-width: 0;
+}
+
+.cf-swatch {
+  position: relative;
+  box-sizing: border-box;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: 1px solid rgb(0 0 0 / 15%);
+  border-radius: 50%;
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+
+.cf-swatch:hover {
+  transform: scale(1.15);
+}
+
+.cf-swatch.is-active {
+  box-shadow: 0 0 0 2px var(--background-primary), 0 0 0 3px var(--interactive-accent);
+}
+
+
+
+/* 开关：胶囊，开=强调色 */
+.cf-palette-row__toggle {
+  position: relative;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 28px;
+  height: 15px;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--background-modifier-border);
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.cf-palette-row__toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  transition: transform 0.15s;
+}
+
+.cf-palette-row__toggle.is-on {
+  background: var(--interactive-accent);
+}
+
+.cf-palette-row__toggle.is-on::after {
+  transform: translateX(13px);
+}
+
+/* ============================================================
+   ③ 分节标题：4 等分文字按钮
+   ============================================================ */
+.cf-heading-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cf-heading-btn {
+  padding: 6px 4px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-primary);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.cf-heading-btn:hover {
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+
+.cf-heading-btn.is-active {
+  border-color: rgb(0 113 227 / 30%);
+  background: rgb(0 113 227 / 10%);
+  color: var(--interactive-accent);
+}
+
+/* ============================================================
+   面板里的 Obsidian 原生控件（亮暗下拉、跨行开关）统一观感
+   ============================================================ */
+.cf-setting-content .setting-item {
+  padding: 6px 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.cf-setting-content .setting-item:first-child {
+  border-top: none;
+}
+
+.cf-setting-content .setting-item-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.cf-setting-content .setting-item-description {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-faint);
+}
+
+/* ============================================================
+   宽度适配
+   ============================================================ */
+/* 宽右栏：留白收紧一点，内容仍居中 */
+@media (min-width: 520px) {
+  .cf-settings-area {
+    max-width: 360px;
+    gap: 24px;
+  }
+}
+
+/* 窄右栏：单列 + 色位行换行，避免色点被挤成一列 */
+@media (max-width: 460px) {
+  .cf-settings-overlay {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .cf-settings-area {
+    max-width: none;
+    gap: 18px;
+  }
+
+  .cf-scheme-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cf-palette-row {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .cf-palette-row__name {
+    min-width: 0;
+  }
+
+  /* 折行后开关仍靠右，不与色点挤在一起 */
+  .cf-palette-row__toggle {
+    margin-left: auto;
+  }
+
+  .cf-heading-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ============================================================
+   色位两段式布局（2026-12-10 方案 A 改造）
+   ------------------------------------------------------------
+   每个色位占两行，两段是 .cf-palette-row 的直接子元素：
+     第 1 行 .cf-palette-row__head     —— 名称 + 开关
+     第 2 行 .cf-palette-row__swatches —— 6 个六色色点（28px 外圈 + 18px 实心圆）
+
+   2026-12-10 方案 A：色位由 9 个删到 5 个，色值只收 Markdown 原生
+   `==highlight==` 的六色，所以「自定义」取色器整段下线（三段式→两段式）。
+   文件上方那两段同选择器的历史定义仍是末尾覆盖的基底，保留不动。
+   ============================================================ */
+
+/* 容器：纵向三段 */
+.cf-palette-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--cf-hairline);
+}
+
+.cf-palette-row:first-child {
+  border-top: none;
+}
+
+/* ---- 第 1 行：名称 + 开关 ---- */
+.cf-palette-row__head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+}
+
+.cf-palette-row__name {
+  flex: 0 0 auto;
+  min-width: 0;
+  font-size: var(--cf-font-md);
+  color: var(--text-normal);
+  white-space: nowrap;
+}
+
+/* 开关紧跟名称，不再靠 margin-left 推到行尾 */
+.cf-palette-row__toggle {
+  margin-left: 0;
+}
+
+/* ---- 第 2 行：色点 ---- */
+.cf-palette-row__swatches {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* 28px 外圈，颜色由 ::after 的 18px 实心圆承担，外圈留给选中描边 */
+.cf-swatch {
+  position: relative;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.cf-swatch::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--cf-swatch-color, currentColor);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 15%);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.cf-swatch:hover {
+  transform: none;
+  border-color: var(--background-modifier-border);
+}
+
+.cf-swatch.is-active {
+  border-color: var(--interactive-accent);
+  box-shadow: none;
+}
+
+/* 色点的颜色变量由 JS 写在行内 style 上；
+   这里给一个兜底值，避免 JS 没写时 ::after 完全透明看不见 */
+
+
+
+
+
+/* ============================================================
+   2026-12-10 第二次收口：删掉的两段样式
+   ------------------------------------------------------------
+   · `.cf-select` 整段（亮/暗主题下拉框）——「主题」入口已下线，
+     亮暗改为跟随 Obsidian 当前主题，面板里不再有下拉框。
+   · `.cf-scheme-btn--add`（「+ 自定义」虚线按钮）——随「我的方案」下线。
+   · `.cf-scheme-btn--preset` 及其工具组（重命名/副本/删除）——同上。
+   ============================================================ */
+
+/* ============================================================
+   顶栏改版（2026-12-09 逐项改造 · 第 3 项）
+   ------------------------------------------------------------
+   照 obsidian-wechat-converter 的 .apple-preview-header：
+     - 整体纵向 column，两行之间留 12px
+     - 第一行：插件名（11px 灰）+ 文章名（15px 粗）左对齐竖排
+     - 第二行：左侧模式胶囊，右侧图标按钮组靠最右
+   ============================================================ */
+.cf-preview-header {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  flex: 0 0 auto;
+  padding: 16px 18px 14px 18px;
+  border-bottom: 1px solid var(--cf-hairline);
+  background: var(--background-primary);
+}
+
+.cf-preview-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+}
+
+.cf-preview-header-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+}
+
+.cf-toolbar-title {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  overflow: hidden;
+}
+
+.cf-toolbar-plugin-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.cf-toolbar-plugin-name {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--text-faint);
+}
+
+.cf-toolbar-doc-name {
+  width: 100%;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 图标按钮组靠最右 */
+.cf-toolbar-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+/* 「以图片导出」功能未接入，先隐藏（DOM 保留，后续去掉 is-hidden 即可） */
+.cf-icon-btn.is-hidden {
+  display: none;
+}
+
+/* ============================================================
+   2026-12-09 第 4 项：「我的方案」改成与「配色方案」同款按钮
+   ------------------------------------------------------------
+   原先每个方案是一张卡片（名称 + 一排色点 + 右上角工具），
+   现在改成与 .cf-scheme-btn 完全一致的按钮：只显示方案名，不显示色点。
+   自建方案额外带「重命名 / 新建副本 / 删除」三个图标按钮，
+   工具组绝对定位在按钮右侧、悬停才显形，不占方案名的宽度。
+   ============================================================ */
+
+/* ============================================================
+   2026-12-09 第 5 项：「分节标题」只剩 3 个按钮（汉字/数字/纯数字）
+   ------------------------------------------------------------
+   原栅格写死 repeat(4, ...)，删掉「序号」后会空出一格，
+   改成三列均分，三个按钮正好排满一行。
+   ============================================================ */
+
+.cf-heading-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* ============================================================
+   2026-12-10 方案 A：==六色高亮== 的渲染
+   ------------------------------------------------------------
+   写回文件的形态是 `==🔴文字==`（Markdown 原生高亮 + 六色 emoji），
+   这里把 emoji 变回对应颜色：
+
+     · `.markdown-rendered` / `.markdown-preview-view` —— 阅读视图
+     · `.cm-line` —— 编辑视图（Live Preview 与源码模式）
+
+   做法是「隐身 emoji + 染色文字」：::before 用绝对定位的色条垫在文字
+   底下，插件注入的 `.cf-hl-emoji` span 把 emoji 缩成 0 号字吃掉。
+   emoji 本身留在源码里，文件仍然是纯 Markdown。
+
+   六色用 Obsidian 自带的 --color-* 变量，跟主题走；主题没定义时
+   用兜底色（与 src/palette/readerPalette.ts 的 MD_HIGHLIGHT_COLORS 一致）。
+   ============================================================ */
+
+/* ---- 阅读视图 ---- */
+.markdown-rendered .cf-hl-red,
+.markdown-rendered .cf-hl-orange,
+.markdown-rendered .cf-hl-yellow,
+.markdown-rendered .cf-hl-green,
+.markdown-rendered .cf-hl-blue,
+.markdown-rendered .cf-hl-purple,
+.markdown-preview-view .cf-hl-red,
+.markdown-preview-view .cf-hl-orange,
+.markdown-preview-view .cf-hl-yellow,
+.markdown-preview-view .cf-hl-green,
+.markdown-preview-view .cf-hl-blue,
+.markdown-preview-view .cf-hl-purple,
+.cm-line .cf-hl-red,
+.cm-line .cf-hl-orange,
+.cm-line .cf-hl-yellow,
+.cm-line .cf-hl-green,
+.cm-line .cf-hl-blue,
+.cm-line .cf-hl-purple {
+  position: relative;
+  border-radius: 2px;
+  isolation: isolate;
+}
+
+.markdown-rendered .cf-hl-red::before,
+.markdown-rendered .cf-hl-orange::before,
+.markdown-rendered .cf-hl-yellow::before,
+.markdown-rendered .cf-hl-green::before,
+.markdown-rendered .cf-hl-blue::before,
+.markdown-rendered .cf-hl-purple::before,
+.markdown-preview-view .cf-hl-red::before,
+.markdown-preview-view .cf-hl-orange::before,
+.markdown-preview-view .cf-hl-yellow::before,
+.markdown-preview-view .cf-hl-green::before,
+.markdown-preview-view .cf-hl-blue::before,
+.markdown-preview-view .cf-hl-purple::before,
+.cm-line .cf-hl-red::before,
+.cm-line .cf-hl-orange::before,
+.cm-line .cf-hl-yellow::before,
+.cm-line .cf-hl-green::before,
+.cm-line .cf-hl-blue::before,
+.cm-line .cf-hl-purple::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 2px;
+}
+
+/* ---- 六色色条 ---- */
+.cf-hl-red::before {
+  background: color-mix(in srgb, var(--color-red, #e74c3c) 26%, transparent);
+}
+.cf-hl-orange::before {
+  background: color-mix(in srgb, var(--color-orange, #e67e22) 26%, transparent);
+}
+.cf-hl-yellow::before {
+  background: color-mix(in srgb, var(--color-yellow, #946800) 26%, transparent);
+}
+.cf-hl-green::before {
+  background: color-mix(in srgb, var(--color-green, #27ae60) 26%, transparent);
+}
+.cf-hl-blue::before {
+  background: color-mix(in srgb, var(--color-blue, #2980b9) 26%, transparent);
+}
+.cf-hl-purple::before {
+  background: color-mix(in srgb, var(--color-purple, #8e44ad) 26%, transparent);
+}
+
+/* 源码模式：Markdown 不解析，整行就是 `==🔴文字==` 的原文。
+   把行尾标记与 == 藏掉，色条照旧垫在文字底下 */
+.cm-s-obsidian .cf-hl-red,
+.cm-s-obsidian .cf-hl-orange,
+.cm-s-obsidian .cf-hl-yellow,
+.cm-s-obsidian .cf-hl-green,
+.cm-s-obsidian .cf-hl-blue,
+.cm-s-obsidian .cf-hl-purple {
+  border-radius: 2px;
+}
+
+.cm-s-obsidian .cf-hl-mark {
+  font-size: 0;
+  letter-spacing: 0;
+}
+
+/* ---- 吃掉 emoji：插件注入的装饰 span ---- */
+.markdown-rendered .cf-hl-emoji,
+.markdown-preview-view .cf-hl-emoji,
+.cm-line .cf-hl-emoji {
+  font-size: 0;
+  line-height: 0;
+  letter-spacing: 0;
+}

@@ -212,3 +212,39 @@ test("paletteStore: toPaletteDiskShape 深拷贝配色且保留标题/开关设�
   disk.light.chapterTitle = "#000000";
   assert.equal(state.light.chapterTitle, before);
 });
+
+test("B-06: minAppVersion 与使用 API 对齐为 1.11.4 并同步 versions.json", () => {
+  const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8").replace(/^\uFEFF/, ""));
+  const versions = JSON.parse(fs.readFileSync("versions.json", "utf8").replace(/^\uFEFF/, ""));
+  assert.equal(manifest.minAppVersion, "1.11.4");
+  assert.equal(versions["0.2.0"], "1.11.4");
+});
+
+test("B-07: number 输入按 step 决定精度，保留 0.28 / 0.07 单价", () => {
+  assert.equal(cf.normalizeNumberInput({ min: 0, max: 1e5, step: 0.01 }, "0.28"), 0.28);
+  assert.equal(cf.normalizeNumberInput({ min: 0, max: 1e5, step: 0.01 }, "0.07"), 0.07);
+  assert.equal(cf.normalizeNumberInput({ min: 0, max: 1440, step: 5 }, "30.6"), 31);
+  assert.equal(cf.normalizeNumberInput({ min: 0, max: 1e5, step: 0.01 }, "100001"), null);
+});
+
+test("B-19: 后置处理后的预览按 plan 重排，保护区逐字节不变", () => {
+  const source = "# 第1章 开始\n\n正文甲。\n\n```\n代码一\n\n\n代码二\n```\n";
+  const prepared = cf.prepare(source, {});
+  const job = prepared.jobs[0];
+  assert.ok(job);
+  const repl = new Map([[job.blockIndex, "改写正文。\n\n\n续写。"]]);
+  const result = {
+    replacements: repl,
+    preview: cf.applyTextChanges(source, cf.buildBlockChanges(prepared, repl)),
+  };
+  const final = cf.ColorFormatPlugin.prototype.applyPostProcess.call(
+    {},
+    result,
+    { blankLines: true, indent: false },
+    prepared.plan
+  );
+  const postRepl = new Map([[job.blockIndex, cf.postProcess(repl.get(job.blockIndex), { compressBlank: true, indent: false })]]);
+  const expected = cf.reflow(prepared.plan, postRepl).text;
+  assert.equal(final.preview, expected);
+  assert.ok(final.preview.includes("代码一\n\n\n代码二"));
+});

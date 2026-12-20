@@ -499,10 +499,13 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       case "number":
         row.addText((t: any) => {
           t.inputEl.type = "number";
+          if (spec.min !== void 0) t.inputEl.min = String(spec.min);
+          if (spec.max !== void 0) t.inputEl.max = String(spec.max);
+          if (spec.step !== void 0) t.inputEl.step = String(spec.step);
           t.setValue(String(current)).onChange(async (v: any) => {
-            const n = Number(v);
-            if (!Number.isFinite(n) || n < (spec.min ?? 0)) return;
-            await this.commit(spec, Math.round(n));
+            const n = normalizeNumberInput(spec, v);
+            if (n === null) return;
+            await this.commit(spec, n);
           });
         });
         break;
@@ -823,5 +826,16 @@ function readVersion(plugin: any) {
   const manifest = plugin?.manifest;
   return manifest?.version ?? "dev";
 }
+/** B-07：number 控件按 step 决定小数精度；step>=1 才取整，保留 0.28/0.07 等单价。 */
+function normalizeNumberInput(spec: any, value: any) {
+  const n = Number(value);
+  const min = typeof spec?.min === "number" ? spec.min : Number.NEGATIVE_INFINITY;
+  const max = typeof spec?.max === "number" ? spec.max : Number.POSITIVE_INFINITY;
+  if (!Number.isFinite(n) || n < min || n > max) return null;
+  const step = Number(spec?.step);
+  if (!Number.isFinite(step) || step <= 0 || step >= 1) return Math.round(n);
+  const decimals = Math.min(10, Math.max(0, Math.ceil(-Math.log10(step))));
+  return Number(n.toFixed(decimals));
+}
 
-export { FormatSettingTab, describe, readVersion };
+export { FormatSettingTab, describe, readVersion, normalizeNumberInput };

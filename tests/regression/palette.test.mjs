@@ -701,6 +701,46 @@ test("P2-10/D-04: 慢速 vault.read 未返回时连点只读取一次并保持�
   assert.equal(ctx.levelBusy, false);
 });
 
+test("B-15: stripWrapping 只剥除一次 bg 收尾，不删除用户自己的 </div>", () => {
+  const input = '<div data-cf="bg">\n正文\n</div>\n<div>\n用户块\n</div>\n';
+  const out = cf.stripWrapping(input);
+  assert.ok(out.includes("<div>\n用户块\n</div>"), out);
+});
+
+test("B-16: 行内 HTML 标签原样保留，不转义也不给标签名染色", () => {
+  const out = cf.applyPaletteToMarkdown("这是<b>加粗</b>文字", light);
+  assert.ok(out.markdown.includes("<b>"), out.markdown);
+  assert.ok(out.markdown.includes("</b>"), out.markdown);
+  assert.equal(out.markdown.includes("&lt;"), false);
+  assert.equal(out.markdown.includes("==🔵b=="), false);
+});
+
+test("B-17: paintTextNode 按 UTF-16 偏移重建含 emoji 高亮，不丢字", () => {
+  const appended = [];
+  const spans = [];
+  const frag = {
+    append(x) {
+      appended.push(typeof x === "string" ? x : x.textContent);
+    },
+  };
+  const doc = {
+    createDocumentFragment: () => frag,
+    createElement: () => {
+      const s = { className: "", textContent: "" };
+      spans.push(s);
+      return s;
+    },
+  };
+  const node = {
+    nodeValue: "前==🔴红==后==🟢绿==",
+    ownerDocument: doc,
+    replaceWith() {},
+  };
+  cf.paintTextNode(node);
+  assert.equal(appended.join(""), "前红后绿");
+  assert.deepEqual(spans.map((s) => s.textContent), ["红", "绿"]);
+});
+
 test("B-02: 配色保存按编辑器缓冲区计算、先只读预检；失败不覆盖缓冲区不报成功", async () => {
   const file = { extension: "md", path: "save-test.md" };
   const palette = cf.pickPalette(null, "light");

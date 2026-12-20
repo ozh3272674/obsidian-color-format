@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import Module from "node:module";
 import path from "node:path";
+import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -65,6 +66,12 @@ test("产物可装载并导出插件类", () => {
   assert.equal(typeof PluginClass, "function");
 });
 
+test("B-18: 仓库根提供非空 styles.css（全新安装三件套齐全）", () => {
+  const p = path.join(root, "styles.css");
+  assert.equal(fs.existsSync(p), true);
+  assert.ok(fs.statSync(p).size > 0);
+});
+
 test("onload 可完成，命令数 = 15", async () => {
   const plugin = new PluginClass(fakeApp(), {
     id: "color-format",
@@ -84,7 +91,11 @@ test("onload 可完成，命令数 = 15", async () => {
   for (const c of plugin.commands) {
     assert.equal(typeof c.name, "string");
     assert.ok(c.name.length > 0);
-    assert.notEqual(c.callback, "none", `命令 ${c.id} 未接线`);
+    // B-20：编辑器命令用 editorCallback，普通命令用 callback；原断言对 undefined 恒真。
+    assert.ok(
+      typeof c.callback === "function" || typeof c.editorCallback === "function",
+      `命令 ${c.id} 未接线`
+    );
   }
 
   assert.equal(plugin.settingTabs.length, 1, "应注册 1 个设置页");

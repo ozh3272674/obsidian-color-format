@@ -19,6 +19,7 @@ import { applyLocalPreset, isLocalOnlyPreset } from "./pipeline/localPresets";
 import { annotateHeadingLines, headingEditsToChanges } from "./palette/readerPalette";
 import { applyChanges, applyTextChanges, buildBlockChanges } from "./pipeline/writeback";
 import { postProcess, preProcess } from "./pipeline/cleanup";
+import { reflow } from "./struct/reflow";
 import { chapterSpansOf, describeUsage, segmentText } from "./pipeline/segment";
 import { chunkMaxChars, splitBlock } from "./pipeline/budget";
 import { runPipeline } from "./pipeline/runner";
@@ -675,7 +676,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       return null;
     });
     if (!result) return;
-    const finalResult = this.applyPostProcess(result, features);
+    const finalResult = this.applyPostProcess(result, features, prepared.plan);
     const outcome = decideOutcome(finalResult, prepared);
     const jobOf = new Map(prepared.jobs.map((j: any) => [j.blockIndex, j]));
     const locateBlock = (blockIndex: any) => {
@@ -772,11 +773,13 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
     }
   }
   /** H09 + H10 后置处理：对通过校验的块文本再跑一遍确定性规则 */
-  applyPostProcess(result: any, features: any) {
+  applyPostProcess(result: any, features: any, plan: any = null) {
     const post = (s: any) => postProcess(s, { compressBlank: features.blankLines, indent: features.indent });
     const replacements = /* @__PURE__ */ new Map();
     for (const [k, v] of result.replacements) replacements.set(k, post(v));
-    return { ...result, replacements, preview: post(result.preview) };
+    // B-19：预览必须按 plan 用后处理后的 replacements 重排；直接对整篇 preview 做后处理会改到保护区。
+    const preview = plan ? reflow(plan, replacements).text : post(result.preview);
+    return { ...result, replacements, preview };
   }
   /** H14：把 usage 转成人话；未回报用量时返回空串，不显示假数据 */
   describeRunUsage(result: any) {

@@ -147,7 +147,7 @@ test("organizer: 粘连标题拆分，前缀归入上一章", () => {
     "",
     "正文第一段。",
     "",
-    '这是上一章末句 第2章 约定  "很真实。"陈旭泽评价道。',
+    '这是上一章末句  第2章 约定  "很真实。"陈旭泽评价道。',
     "",
     "后续正文。",
     "",
@@ -685,6 +685,102 @@ test("organizer: 设置默认值、旧配置兼容与设置页新 tab", () => {
   assert.equal(cf.isFileExplorerMenuSource("file-explorer-context-menu"), true);
   assert.equal(cf.isFileExplorerMenuSource("file-explorer"), true);
   assert.equal(cf.isFileExplorerMenuSource("editor-menu"), false);
+});
+
+test("B-06/B-39: trashFile 不可用时拒绝硬删除源文件", async () => {
+  let deleted = 0;
+  const plugin = {
+    app: {
+      vault: {
+        adapter: { getBasePath: () => "." },
+        getAbstractFileByPath: () => ({ path: "作品/第1章.md" }),
+        delete: async () => { deleted += 1; },
+      },
+    },
+    settings: { docOrganizer: { backupDir: "_backups/doc-organizer" } },
+  };
+  const io = cf.createVaultOrganizerIO(plugin);
+  await assert.rejects(() => io.trash("作品/第1章.md"), /无法移入回收站|回收站/);
+  assert.equal(deleted, 0);
+});
+
+test("B-08: 正文行内「单空格 + 第N章」不误判为新章节", () => {
+  const src = [
+    "# 第1章 开始",
+    "",
+    "正文第一段。",
+    "",
+    "大家好 第四章 很好看  接下来是正文内容。",
+    "",
+    "后续正文。",
+    "",
+  ].join("\n");
+  const plan = planSingle("第1章 开始.md", src);
+  assert.ok(plan.validation.ok, plan.validation.errors.join("; "));
+  const titles = plan.operations.flatMap((o) => o.outputs ? o.outputs.map((x) => x.title) : []);
+  assert.equal(titles.some((t) => t.includes("第4章")), false);
+  assert.equal(plan.operations.some((o) => o.kind === "split"), false);
+});
+
+test("B-09: 多章合集保留加粗的 **作者的话** 行", () => {
+  const src = [
+    "**作者的话**",
+    "",
+    "这一章更新晚了，谢谢大家支持！",
+    "",
+    "————正文分界线————",
+    "",
+    "第一章 开始",
+    "",
+    "正文甲。",
+    "",
+    "第二章 继续",
+    "",
+    "正文乙。",
+    "",
+  ].join("\n");
+  const plan = planSingle("合集.md", src);
+  assert.ok(plan.validation.ok, plan.validation.errors.join("; "));
+  assert.equal(plan.operations[0].kind, "split");
+  assert.ok(plan.operations[0].outputs[0].content.includes("**作者的话**"));
+});
+
+test("B-10: rename 保留合法 Markdown 分隔线（--- / *** / ___）", () => {
+  const src = ["# 第一章 标题", "", "正文甲。", "", "---", "", "正文乙。", ""].join("\n");
+  const plan = planSingle("旧名.md", src);
+  assert.ok(plan.validation.ok, plan.validation.errors.join("; "));
+  const op = plan.operations.find((o) => o.kind === "rename");
+  assert.ok(op);
+  assert.ok(op.content.includes("\n---\n"));
+  assert.ok(op.content.includes("正文乙。"));
+});
+
+test("B-11: 正文以 # 开头的行不再触发 H1 数量校验失败", () => {
+  const src = [
+    "# 第1章 开始",
+    "",
+    "正文甲。",
+    "",
+    "# 这是正文里的井号行",
+    "",
+    "# 第2章 继续",
+    "",
+    "正文乙。",
+    "",
+  ].join("\n");
+  const plan = planSingle("合集.md", src);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  assert.equal(plan.operations[0].kind, "split");
+  assert.ok(plan.operations[0].outputs[0].content.includes("# 这是正文里的井号行"));
+});
+
+test("B-12: rename 的 H1 在末行且无结尾换行时校验通过", () => {
+  const plan = planSingle("旧名.md", "第一章 标题");
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  const op = plan.operations.find((o) => o.kind === "rename");
+  assert.ok(op);
+  assert.equal(op.targetPath, "第1章 标题.md");
+  assert.equal(op.content, "# 第1章 标题");
 });
 
 test("organizer: 默认备份/临时目录迁出插件目录，备份清单改名 backup-manifest.json", async () => {

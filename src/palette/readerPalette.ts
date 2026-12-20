@@ -290,7 +290,7 @@ function stripHighlights(line: any) {
 }
 function stripWrapping(markdown: any) {
   const out: any[] = [];
-  let sawBgDiv = false;
+  let bgOpen = false;
   let afterBgOpen = false;
   for (const raw of markdown.split("\n")) {
     let line = raw;
@@ -298,7 +298,7 @@ function stripWrapping(markdown: any) {
     if (t === BG_OPEN_MARK || t === BG_CLOSE_MARK) continue;
     const isBgDiv = t.startsWith('<div data-cf="bg"') && t.endsWith(">");
     if (isBgDiv) {
-      sawBgDiv = true;
+      bgOpen = true;
       afterBgOpen = true;
       continue;
     }
@@ -307,7 +307,11 @@ function stripWrapping(markdown: any) {
       continue;
     }
     afterBgOpen = false;
-    if (t === "</div>" && sawBgDiv) continue;
+    if (t === "</div>" && bgOpen) {
+      // B-15：只剥除 bg 包装自己的收尾闭标签，消费一次后立即复位，不能删用户后续的 </div>。
+      bgOpen = false;
+      continue;
+    }
     const markIdx = line.lastIndexOf(LINE_MARK);
     if (markIdx >= 0 && line.slice(markIdx + LINE_MARK.length).trim() === "") {
       line = line.slice(0, markIdx);
@@ -806,17 +810,36 @@ function wrapColoredTitle(text: any, palette: any) {
 function wrapColored(text: any, palette: any, state: any) {
   return colorizeWithSyntax(text, palette, state, "bodyText");
 }
+var INLINE_HTML_TAG_RE = /<\/?[A-Za-z][^>\n]*>/g;
+function inlineHtmlRanges(text: any) {
+  const out: any[] = [];
+  const re = new RegExp(INLINE_HTML_TAG_RE.source, "g");
+  let m: any;
+  while ((m = re.exec(text)) !== null) {
+    out.push({ from: m.index, to: m.index + m[0].length });
+  }
+  return out;
+}
 function colorizeWithSyntax(text: any, palette: any, state: any, base: any) {
-  const ranges = inlineSyntaxRanges(text);
+  // B-16：行内 HTML 标签原样透传，不转义也不参与上色；普通行内语法仍走原有转义逻辑。
+  const htmlRanges = inlineHtmlRanges(text);
+  const syntaxRanges = inlineSyntaxRanges(text);
+  const ranges: any[] = [];
+  for (const h of htmlRanges) ranges.push({ ...h, raw: true });
+  for (const s of syntaxRanges) {
+    if (!htmlRanges.some((h: any) => s.from < h.to && h.from < s.to)) ranges.push({ ...s, raw: false });
+  }
+  ranges.sort((a: any, b: any) => a.from - b.from);
   const parts: any[] = [];
   let cursor = 0;
   for (const r of ranges) {
+    if (r.from < cursor) continue;
     parts.push(...colorizeToHtml(text.slice(cursor, r.from), palette, state, base));
-    parts.push(escapeHtml(text.slice(r.from, r.to)));
+    parts.push(r.raw ? text.slice(r.from, r.to) : escapeHtml(text.slice(r.from, r.to)));
     cursor = r.to;
   }
   parts.push(...colorizeToHtml(text.slice(cursor), palette, state, base));
   return parts.join("");
 }
 
-export { OPTIONAL_KEYS, PALETTE_META, DEFAULT_PALETTE, RED, ORANGE, GREEN, BLUE, PURPLE, YELLOW, COLORTXT_LIGHT_PRESETS, COLORTXT_DARK_PRESETS, colorTxtPresetsOf, MD_HIGHLIGHT_COLORS, highlightColorOf, highlightColorByEmoji, builtinId, HEX_RE, isHexColor, NO_COLOR, resolveEffectivePalette, pickPalette, snapToHighlightColor, hexToRgb, pickSwitches, DEFAULT_PRESET_NAME, sanitizePresetName, pickPresets, OWN_OPEN_RE, CLOSE_SPAN_RE, LINE_MARK, BG_OPEN_MARK, BG_CLOSE_MARK, HL_OPEN, HL_CLOSE, FRONTMATTER_RE, HEADING_RE, headingTextOf, splitLines2, HAN_DIGITS, toChineseNumber, CN_NUM, CN_HAN, RE_EXISTING_NUM, stripHeadingNumber, newHeadingCounter, headingPrefix, HTML_LINE_RE, HTML_COMMENT_RE, PREFIX_RE, TABLE_LINE_RE, stripOwnSpans, stripHighlights, stripWrapping, FENCE_OPEN_RE, feedFence, scanProtectedLines, headingLevelRange, shiftHeadingLevels, resetHeadingLevels, RE_CHAPTER, RE_CHAPTER_WORD, RE_SECTION, RE_CN_ORDINAL, RE_CN_PAREN, hasChapterFamily, HEADING_RANK_RULES, looksLikeHeading, splitChapterTitleDialogue, splitChapterTitleAtEnd, headingEditsToChanges, annotateHeadingLines, applyPaletteToMarkdown, trimBlankEdges, wrapHighlight, mergeAdjacentHighlights, RESTORE_ENTITY, unescapeHtml, escapeHtml, INLINE_SYNTAX, inlineSyntaxRanges, colorizeToHtml, wrapColoredTitle, wrapColored, colorizeWithSyntax };
+export { OPTIONAL_KEYS, PALETTE_META, DEFAULT_PALETTE, RED, ORANGE, GREEN, BLUE, PURPLE, YELLOW, COLORTXT_LIGHT_PRESETS, COLORTXT_DARK_PRESETS, colorTxtPresetsOf, MD_HIGHLIGHT_COLORS, highlightColorOf, highlightColorByEmoji, builtinId, HEX_RE, isHexColor, NO_COLOR, resolveEffectivePalette, pickPalette, snapToHighlightColor, hexToRgb, pickSwitches, DEFAULT_PRESET_NAME, sanitizePresetName, pickPresets, OWN_OPEN_RE, CLOSE_SPAN_RE, LINE_MARK, BG_OPEN_MARK, BG_CLOSE_MARK, HL_OPEN, HL_CLOSE, FRONTMATTER_RE, HEADING_RE, headingTextOf, splitLines2, HAN_DIGITS, toChineseNumber, CN_NUM, CN_HAN, RE_EXISTING_NUM, stripHeadingNumber, newHeadingCounter, headingPrefix, HTML_LINE_RE, HTML_COMMENT_RE, PREFIX_RE, TABLE_LINE_RE, stripOwnSpans, stripHighlights, stripWrapping, FENCE_OPEN_RE, feedFence, scanProtectedLines, headingLevelRange, shiftHeadingLevels, resetHeadingLevels, RE_CHAPTER, RE_CHAPTER_WORD, RE_SECTION, RE_CN_ORDINAL, RE_CN_PAREN, hasChapterFamily, HEADING_RANK_RULES, looksLikeHeading, splitChapterTitleDialogue, splitChapterTitleAtEnd, headingEditsToChanges, annotateHeadingLines, applyPaletteToMarkdown, trimBlankEdges, wrapHighlight, mergeAdjacentHighlights, RESTORE_ENTITY, unescapeHtml, escapeHtml, INLINE_SYNTAX, INLINE_HTML_TAG_RE, inlineHtmlRanges, inlineSyntaxRanges, colorizeToHtml, wrapColoredTitle, wrapColored, colorizeWithSyntax };

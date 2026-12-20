@@ -54,17 +54,17 @@ function paintTextNode(node: any) {
   if (hits.length === 0) return;
   const doc = node.ownerDocument;
   const frag = doc.createDocumentFragment();
-  const chars = Array.from(text);
   let cursor = 0;
   for (const hit of hits) {
-    if (hit.openStart > cursor) frag.append(chars.slice(cursor, hit.openStart).join(""));
+    // B-17：scanHighlights 的 openStart/closeStart 是 UTF-16 偏移，必须用 text.slice 而非码点数组切片。
+    if (hit.openStart > cursor) frag.append(text.slice(cursor, hit.openStart));
     const span = doc.createElement("span");
     span.className = `cf-hl cf-hl-${hit.colorId}`;
     span.textContent = hit.body;
     frag.append(span);
     cursor = hit.closeStart + 2;
   }
-  if (cursor < chars.length) frag.append(chars.slice(cursor).join(""));
+  if (cursor < text.length) frag.append(text.slice(cursor));
   node.replaceWith(frag);
 }
 var SKIP_PARENT = /* @__PURE__ */ new Set([

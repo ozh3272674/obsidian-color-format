@@ -246,3 +246,14 @@ test("writeback: buildBlockChanges 只输出有变化的正文块", () => {
   assert.equal(changes[0].text, "正文一改");
   assert.equal(source.slice(b.from, b.to), "正文一");
 });
+
+test("B-13: 未闭合 frontmatter 不把全文吞进保护区", () => {
+  const prepared = cf.prepare("---\n正文一\n正文二\n", {});
+  assert.ok(prepared.jobs.length > 0);
+  assert.ok(prepared.jobs.some((j) => j.raw.includes("正文二")));
+});
+
+test("B-14: HTML void 元素（img/br/hr 等）不吞后续正文", () => {
+  const prepared = cf.prepare('正文一\n<img src="a.png">\n正文二\n', {});
+  assert.ok(prepared.jobs.some((j) => j.raw.includes("正文二")));
+});

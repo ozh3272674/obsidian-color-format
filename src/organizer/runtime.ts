@@ -203,11 +203,8 @@ function createVaultOrganizerIO(plugin: any) {
         await app.fileManager.trashFile(hit);
         return;
       }
-      if (app.vault.delete) {
-        await app.vault.delete(hit);
-        return;
-      }
-      throw new Error(`无法移入回收站：${p}`);
+      // B-06/B-39：旧版 Obsidian 无 trashFile 时禁止回退 vault.delete（会不可恢复硬删除）。
+      throw new Error(`无法移入回收站：${p}（当前环境不支持 FileManager.trashFile）`);
     },
     async backupFiles(entries: any[]) {
       if (!fs || !path) throw new Error("桌面文件系统模块不可用");

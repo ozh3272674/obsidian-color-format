@@ -4133,7 +4133,7 @@ function availableCommands(maxStage = 0, isEnabled) {
 }
 
 // src/settings/layout.ts
-var DEFAULT_TAB = "ai";
+var DEFAULT_TAB = "overview";
 var RISK_DETAIL = {
   dialogue: "\u6A21\u578B\u4F1A\u628A\u5BF9\u767D\u91CD\u65B0\u5F52\u4E00\u5230\u4E00\u79CD\u5F15\u53F7\u4F53\u7CFB\u3002\u591A\u5957\u5F15\u53F7\u6DF7\u7528\u7684\u7A3F\u5B50\u4F1A\u88AB\u7EDF\u4E00\uFF0C\u4F60\u539F\u6765\u7684\u5199\u6CD5\u4E0D\u4F1A\u4FDD\u7559\u3002",
   garble: "\u6A21\u578B\u6309\u4E0A\u4E0B\u6587\u731C\u539F\u672C\u7684\u5B57\u3002\u731C\u9519\u65F6\u5F97\u5230\u7684\u662F\u4E00\u53E5\u901A\u987A\u4F46\u610F\u601D\u4E0D\u5BF9\u7684\u8BDD\uFF0C\u4E14\u65E0\u6CD5\u4ECE\u7ED3\u679C\u53CD\u63A8\u539F\u5B57\u3002",
@@ -4145,16 +4145,39 @@ function riskOf(f) {
   if (!f.risky) return void 0;
   return { label: "\u4F1A\u6539\u539F\u6587", detail: RISK_DETAIL[f.key] ?? "\u8FD9\u4E00\u6B65\u7684\u6539\u52A8\u65E0\u6CD5\u4ECE\u7ED3\u679C\u53CD\u63A8\u539F\u6587\u3002" };
 }
+var FEATURE_STATES = [
+  { value: "off", label: "\u5173\u95ED" },
+  { value: "on", label: "\u542F\u7528\uFF08\u4E0D\u7EB3\u5165\u4E00\u952E\u7F8E\u5316\uFF09" },
+  { value: "included", label: "\u542F\u7528\u5E76\u7EB3\u5165\u4E00\u952E\u7F8E\u5316" }
+];
+function featureStateOf(settings, key) {
+  const on = settings?.features?.[key] === true;
+  if (!on) return "off";
+  const picks = Array.isArray(settings?.oneClickPicks) ? settings.oneClickPicks : [];
+  if (picks.length === 0) return "included";
+  return picks.includes(key) ? "included" : "on";
+}
+function applyFeatureState(settings, key, next) {
+  const features = { ...settings?.features ?? {} };
+  const curPicks = Array.isArray(settings?.oneClickPicks) ? [...settings.oneClickPicks] : [];
+  let picks = curPicks;
+  if (next === "off") {
+    features[key] = false;
+    if (curPicks.length > 0) picks = curPicks.filter((k) => k !== key);
+  } else {
+    features[key] = true;
+    const base = curPicks.length === 0 ? FEATURE_META.filter((f) => features[f.key] === true).map((f) => f.key) : curPicks;
+    picks = next === "included" ? [...base.filter((k) => k !== key), key] : base.filter((k) => k !== key);
+  }
+  return { features, oneClickPicks: picks };
+}
 function featureControl(f) {
-  const suffix = f.risky ? "\uFF08\u9ED8\u8BA4\u5173\u95ED\uFF09" : "";
   return {
-    kind: "toggle",
+    kind: "state",
+    featureKey: f.key,
     path: `features.${f.key}`,
-    // 名称不带编号：表格只有「功能名 / 功能介绍 / 功能开关」三列，
-    // 编号既不属于任何一列，又会把功能名挤成"H03 补标点"这种非名称形态。
-    // H 编号仍保留在 FeatureMeta.code 里，供开发与文档对账，只是不显示。
     name: f.name,
-    desc: `${f.desc}${suffix}`,
+    desc: f.desc,
     risk: riskOf(f),
     after: "save"
   };
@@ -4165,7 +4188,7 @@ function featurePromptControl(f) {
     path: `taskPrompts.${f.key}`,
     promptKey: f.key,
     name: `${f.name} \xB7 \u63D0\u793A\u8BCD`,
-    desc: `\u6A21\u578B\u6267\u884C\u300C${f.name}\u300D\u65F6\u4F1A\u770B\u5230\u8FD9\u6BB5\u4EFB\u52A1\u63CF\u8FF0\u3002\u9ED8\u8BA4\u53EA\u8BFB\uFF0C\u70B9\u53F3\u4FA7\u300C\u7F16\u8F91\u300D\u53EF\u6539\u5199\u3002`,
+    desc: `\u6A21\u578B\u6267\u884C\u300C${f.name}\u300D\u65F6\u4F1A\u770B\u5230\u8FD9\u6BB5\u4EFB\u52A1\u63CF\u8FF0\u3002\u9ED8\u8BA4\u53EA\u8BFB\uFF0C\u70B9\u53F3\u4FA7\u300C\u63D0\u793A\u8BCD\u300D\u53EF\u6539\u5199\u3002`,
     rows: 5,
     after: "save"
   };
@@ -4175,15 +4198,6 @@ function featureWithPrompt(f) {
   if (f.engine !== "ai") return [head];
   return [head, featurePromptControl(f)];
 }
-function featurePickControl(f) {
-  return {
-    kind: "pick",
-    path: "oneClickPicks",
-    pickKey: f.key,
-    name: f.name,
-    desc: `\u52FE\u9009\u540E\u300C\u4E00\u952E\u7F8E\u5316\u300D\uFF08\u9009\u533A/\u6574\u7BC7\uFF09\u53EA\u6267\u884C\u52FE\u9009\u4E14\u5DF2\u542F\u7528\u7684\u5B50\u9879\uFF08${f.code}\uFF09\uFF1B\u5168\u90E8\u4E0D\u52FE\u9009 = \u4F7F\u7528\u5168\u90E8\u5DF2\u542F\u7528\u529F\u80FD\u3002`
-  };
-}
 var RULE_FEATURES = FEATURE_META.filter((f) => f.engine === "rule");
 var AI_FEATURES = FEATURE_META.filter((f) => f.engine === "ai");
 var PALETTE_RULE_CONTROLS = [
@@ -4191,21 +4205,280 @@ var PALETTE_RULE_CONTROLS = [
     kind: "toggle",
     path: "readerPalette.crossLine",
     name: "\u5F15\u53F7\u4E0E\u62EC\u53F7\u8DE8\u884C\u5339\u914D",
-    desc: "\u5F00\u542F\uFF1A\u4E00\u5BF9\u5F15\u53F7/\u62EC\u53F7\u5206\u5904\u4E24\u884C\u65F6\u4ECD\u7B97\u4E00\u5BF9\uFF0C\u7B2C\u4E8C\u884C\u63A5\u7740\u4E0A\u8272\u3002\u5173\u95ED\uFF1A\u6BCF\u884C\u5355\u72EC\u7B97\uFF0C\u884C\u5C3E\u6CA1\u95ED\u5408\u7684\u5F15\u53F7/\u62EC\u53F7\u53EA\u5F71\u54CD\u672C\u884C\u3002",
+    desc: "\u5F00\u542F\u540E\uFF0C\u4E00\u5BF9\u5F15\u53F7\u6216\u62EC\u53F7\u5206\u5904\u4E24\u884C\u65F6\u4ECD\u6309\u4E00\u7EC4\u4E0A\u8272\u3002",
     after: "save"
   }
 ];
+function autoNumberHeadingsControl() {
+  return {
+    kind: "toggle",
+    path: "autoNumberHeadings",
+    name: "\u81EA\u52A8\u6807\u6CE8\u6807\u9898",
+    desc: "\u4E00\u952E\u7F8E\u5316\u65F6\u628A\u5E26\u7F16\u53F7\u7684\u884C\u8865\u6210\u6807\u9898\uFF1B\u4E0D\u8054\u7F51\u3001\u4E0D\u8017 token\u3002",
+    risk: {
+      label: "\u4F1A\u6539\u539F\u6587",
+      detail: "\u7ED9\u5E26\u7F16\u53F7\u7684\u884C\u8865 `#`\uFF0C\u6807\u9898\u5C42\u7EA7\u4F1A\u53D8\uFF1B\u53EF\u7528 Ctrl+Z \u64A4\u9500\uFF0C\u6216\u7528\u53F3\u4FA7\u6807\u9898\u7B49\u7EA7\u6309\u94AE\u91CD\u7F6E\u3002"
+    },
+    after: "save"
+  };
+}
 function buildLayout() {
   return [
+    // ============================================================
+    // 1. 概览（默认页，只读聚合 + 引导；不新增业务功能）
+    // ============================================================
+    {
+      id: "overview",
+      title: "\u6982\u89C8",
+      icon: "gauge",
+      lead: "\u5148\u770B\u8FD9\u91CC\uFF1A\u80FD\u4E0D\u80FD\u7528\u3001\u82B1\u4E86\u591A\u5C11\u3001\u4ECE\u54EA\u91CC\u5F00\u59CB\u3002",
+      sections: [
+        {
+          id: "overview-guide",
+          title: "\u4E09\u6B65\u5F00\u59CB\u7528",
+          icon: "info",
+          custom: "overview-guide",
+          controls: [],
+          info: []
+        },
+        {
+          id: "overview-status",
+          title: "\u5F53\u524D\u72B6\u6001",
+          icon: "check",
+          custom: "overview-status",
+          controls: [],
+          info: []
+        },
+        {
+          id: "overview-cost",
+          title: "\u82B1\u8D39\u4E0E\u4F59\u989D",
+          icon: "wallet",
+          custom: "overview-cost",
+          controls: [],
+          info: []
+        },
+        {
+          id: "overview-shortcuts",
+          title: "\u5FEB\u6377\u5165\u53E3",
+          icon: "compass",
+          custom: "overview-shortcuts",
+          controls: [],
+          info: []
+        },
+        {
+          id: "overview-about",
+          title: "\u5173\u4E8E\u4E0E\u81F4\u8C22",
+          icon: "info",
+          collapsible: true,
+          defaultCollapsed: true,
+          summary: "\u81F4\u8C22 \xB7 \u4F5C\u8005 \xB7 \u53CD\u9988",
+          desc: "\u8FD9\u4E2A\u63D2\u4EF6\u505A\u4E86\u4EC0\u4E48\u3001\u53C2\u8003\u4E86\u8C01\u3001\u53BB\u54EA\u53CD\u9988\u3002",
+          controls: [],
+          info: [
+            { name: "\u7248\u672C", desc: "color-format {version}" },
+            {
+              name: "ColorTxt\uFF08\u5F69\u8BFB\uFF09",
+              desc: "\u53C2\u8003\u5176 AI \u667A\u80FD\u6392\u7248\u7684\u63D0\u793A\u8BCD\u7EC4\u7EC7\u3001\u5206\u6BB5\u9884\u7B97\u516C\u5F0F\u4E0E\u4FDD\u771F\u6821\u9A8C",
+              link: { label: "GitHub", url: "https://github.com/ssnangua/ColorTxt" }
+            },
+            {
+              name: "obsidian-editing-toolbar",
+              desc: "\u4EC5\u53C2\u8003\u8BBE\u8BA1\u8303\u5F0F\uFF08\u547D\u4EE4\u5373\u539F\u5B50\u64CD\u4F5C\u3001\u63CF\u8FF0\u5373\u6570\u636E\u3001\u6E32\u67D3\u6309 id \u5206\u53D1\uFF09",
+              link: { label: "GitHub", url: "https://github.com/PKM-er/obsidian-editing-toolbar" }
+            },
+            {
+              name: "easy-typing-obsidian",
+              desc: "\u53C2\u8003\u5176\u8BBE\u7F6E\u9875\u7684\u7248\u5F0F\u7EC4\u7EC7\uFF1Ahero \u533A \u2192 tab \u6761 \u2192 \u5361\u7247\u5F0F\u5206\u8282",
+              link: { label: "GitHub", url: "https://github.com/obsidian-community/easy-typing-obsidian" }
+            },
+            {
+              name: "find-replace-regex",
+              desc: "\u67E5\u627E\u66FF\u6362\u529F\u80FD\u7684\u5339\u914D\u5668 API \u5F62\u6001\u66FE\u53C2\u8003\u6B64\u9879\u76EE\uFF08\u529F\u80FD\u5DF2\u79FB\u9664\uFF09",
+              link: { label: "GitHub", url: "https://github.com/thejusticeman/obsidian-find-replace-regex" }
+            },
+            {
+              name: "OpenCC\uFF08opencc-js\uFF09",
+              desc: "\u7B80\u7E41\u8F6C\u6362\u7684\u8BCD\u8868\u4E0E\u987A\u5E8F\u66FE\u53C2\u8003 OpenCC\uFF08\u529F\u80FD\u5DF2\u79FB\u9664\uFF09",
+              link: { label: "GitHub", url: "https://github.com/BYVoid/OpenCC" }
+            },
+            {
+              name: "\u4F5C\u8005",
+              desc: "GitHub\uFF1A@ozh3272674",
+              link: { label: "GitHub", url: "https://github.com/ozh3272674" }
+            },
+            {
+              name: "\u95EE\u9898\u53CD\u9988",
+              desc: "\u4ED3\u5E93\u516C\u5F00\u540E\u5728\u8FD9\u91CC\u63D0\u4F9B Issues \u94FE\u63A5"
+            }
+          ]
+        }
+      ]
+    },
+    // ============================================================
+    // 2. 排版（原「脏文本处理小助手」）
+    // ============================================================
+    {
+      id: "typeset",
+      title: "\u6392\u7248",
+      icon: "align-left",
+      lead: "\u4F1A\u6539\u5199\u539F\u6587\u5E76\u5199\u56DE .md\uFF1B\u53EA\u7ED9\u6587\u5B57\u52A0\u989C\u8272\u8BF7\u5230\u300C\u4E0A\u8272\u300D\u3002",
+      sections: [
+        {
+          id: "typeset-rules",
+          title: "\u89C4\u5219 \xB7 \u4E0D\u8017 token",
+          icon: "check",
+          desc: "\u56FA\u5B9A\u89C4\u5219\u5904\u7406\uFF0C\u4E0D\u8054\u7F51\u3001\u4E0D\u6D88\u8017 token\uFF0C\u540C\u4E00\u6BB5\u6587\u5B57\u591A\u6B21\u5904\u7406\u7ED3\u679C\u4E00\u81F4\u3002",
+          controls: [...RULE_FEATURES.map(featureControl), autoNumberHeadingsControl()]
+        },
+        {
+          id: "typeset-ai",
+          title: "AI \u53C2\u4E0E \xB7 \u8017 token",
+          icon: "zap",
+          desc: "\u9700\u8981\u6A21\u578B\u7406\u89E3\u4E0A\u4E0B\u6587\uFF1B\u7ED3\u679C\u53D7\u6A21\u578B\u72B6\u6001\u5F71\u54CD\uFF0C\u53EF\u80FD\u8BEF\u5224\u3002\u5EFA\u8BAE\u4FDD\u6301\u300C\u5199\u56DE\u524D\u5BA1\u9605\u300D\u5F00\u542F\u3002",
+          controls: AI_FEATURES.flatMap(featureWithPrompt)
+        },
+        {
+          id: "typeset-review",
+          title: "\u5199\u56DE\u524D\u5BA1\u9605",
+          icon: "send",
+          controls: [
+            {
+              kind: "toggle",
+              path: "requireReview",
+              name: "\u5199\u56DE\u524D\u5148\u5BA1\u9605",
+              desc: "\u9ED8\u8BA4\u5F00\u542F\uFF1AAI \u5B8C\u6210\u540E\u5148\u6253\u5F00\u5BA1\u9605\u7A97\uFF0C\u786E\u8BA4\u540E\u624D\u5199\u56DE\u3002",
+              after: "save"
+            }
+          ]
+        },
+        {
+          id: "typeset-advanced-prompts",
+          title: "\u9AD8\u7EA7 \xB7 \u63D0\u793A\u8BCD",
+          icon: "pencil",
+          collapsible: true,
+          defaultCollapsed: true,
+          summary: "\u6574\u7BC7\u6280\u80FD\u63D0\u793A\u8BCD",
+          desc: "\u6574\u7BC7\u66FF\u6362\u6A21\u578B\u7684\u884C\u4E3A\u51C6\u5219\uFF08\u4E0A\u9650 32000 \u5B57\uFF09\uFF1B\u7559\u7A7A\u5373\u7528\u5185\u7F6E\u3002",
+          controls: [
+            {
+              kind: "textarea",
+              path: "skillSmartFormat",
+              name: "\u81EA\u5B9A\u4E49\u6280\u80FD\u63D0\u793A\u8BCD",
+              desc: "\u7559\u7A7A = \u4F7F\u7528\u5185\u7F6E\u6280\u80FD\u63D0\u793A\u8BCD\uFF1B\u586B\u5199\u540E\u6574\u7BC7\u66FF\u6362\u3002",
+              placeholder: "\u7559\u7A7A\u4F7F\u7528\u5185\u7F6E\u63D0\u793A\u8BCD",
+              rows: 8,
+              after: "save"
+            }
+          ]
+        }
+      ]
+    },
+    // ============================================================
+    // 3. 上色（原「深度美化小助手」）
+    // ============================================================
+    {
+      id: "palette",
+      title: "\u4E0A\u8272",
+      icon: "palette",
+      lead: "\u53EA\u7ED9\u6587\u5B57\u52A0\u6807\u8BB0\u3001\u4E0D\u6539\u6587\u5B57\uFF1B\u5177\u4F53\u914D\u8272\u5728\u53F3\u680F\u9762\u677F\u91CC\u8C03\u3002",
+      sections: [
+        {
+          id: "palette-rule",
+          title: "\u4E0A\u8272\u89C4\u5219",
+          icon: "palette",
+          controls: [PALETTE_RULE_CONTROLS[0]]
+        },
+        {
+          id: "palette-brief",
+          title: "\u8BF4\u660E",
+          icon: "info",
+          collapsible: true,
+          defaultCollapsed: true,
+          summary: "A \u65CF / B \u65CF",
+          controls: [],
+          info: [
+            { name: "A \u65CF \xB7 \u914D\u8272\u677F", desc: "\u6807\u9898 / \u6B63\u6587 / \u80CC\u666F\u7684\u914D\u8272\uFF0C\u5728\u53F3\u680F\u9762\u677F\u91CC\u8C03\u6574" },
+            { name: "B \u65CF \xB7 \u5B57\u7B26\u4E0A\u8272", desc: "\u6309\u5B57\u7B26\u7ED9\u5F15\u53F7\u3001\u62EC\u53F7\u3001\u6570\u5B57\u7B49\u4E0A\u8272\uFF0C\u53EA\u5F71\u54CD\u663E\u793A" }
+          ]
+        }
+      ]
+    },
+    // ============================================================
+    // 4. 文档整理（原「文档整理小助手」）
+    // ============================================================
+    {
+      id: "organizer",
+      title: "\u6587\u6863\u6574\u7406",
+      icon: "folder-tree",
+      lead: "\u5728\u6587\u4EF6\u680F\u53F3\u952E .md \u6587\u4EF6\u6216\u6587\u4EF6\u5939 \u2192 \u4E00\u952E\u6574\u7406\uFF08\u4EC5\u684C\u9762\u7AEF\uFF09\u3002",
+      sections: [
+        {
+          id: "organizer-options",
+          title: "\u6267\u884C\u9009\u9879",
+          icon: "folder-tree",
+          controls: [
+            {
+              kind: "toggle",
+              path: "docOrganizer.previewBeforeApply",
+              name: "\u6267\u884C\u524D\u5148\u9884\u89C8",
+              desc: "\u9ED8\u8BA4\u5F00\u542F\uFF1A\u5148\u5217\u51FA\u5C06\u62C6\u5206 / \u91CD\u547D\u540D\u7684\u6587\u6863\uFF0C\u786E\u8BA4\u540E\u624D\u5199\u5165\u3002",
+              after: "save"
+            },
+            {
+              kind: "toggle",
+              path: "docOrganizer.recursive",
+              name: "\u6587\u4EF6\u5939\u9012\u5F52\u5B50\u76EE\u5F55",
+              desc: "\u53F3\u952E\u6587\u4EF6\u5939\u65F6\u9012\u5F52\u5904\u7406\u5176\u4E0B\u6240\u6709 Markdown\uFF1B\u5173\u95ED\u53EA\u5904\u7406\u7B2C\u4E00\u5C42\u3002",
+              after: "save"
+            },
+            {
+              kind: "text",
+              path: "docOrganizer.backupDir",
+              name: "\u5907\u4EFD\u76EE\u5F55",
+              desc: "\u5220\u9664\u6216\u8986\u76D6\u524D\u628A\u6E90\u6587\u4EF6\u5907\u4EFD\u5230\u8BE5\u76EE\u5F55\uFF08\u76F8\u5BF9\u5E93\u6839\u6216\u7EDD\u5BF9\u8DEF\u5F84\uFF09\u3002",
+              placeholder: "_backups/doc-organizer",
+              after: "save"
+            }
+          ]
+        },
+        {
+          id: "organizer-rules",
+          title: "\u6574\u7406\u89C4\u5219",
+          icon: "info",
+          collapsible: true,
+          defaultCollapsed: true,
+          summary: "3 \u6761\u53EA\u8BFB\u8BF4\u660E",
+          controls: [],
+          info: [
+            {
+              name: "\u9002\u7528\u8303\u56F4\u4E0E\u62C6\u5206",
+              desc: "\u4EC5\u5904\u7406 .md \u4E0E\u6587\u4EF6\u5939\u3002\u591A\u7AE0\u5408\u96C6\u6309\u300C\u7B2CN\u7AE0 / Chapter N / \u5E8F\u7AE0\u300D\u7B49\u6807\u9898\u6807\u8BB0\u62C6\u5206\uFF1B\u5355\u7AE0\u6309\u6807\u9898\u89C4\u8303\u5316\u6587\u4EF6\u540D\u5E76\u540C\u6B65 H1\u3002"
+            },
+            {
+              name: "\u547D\u540D\u4E0E\u4FDD\u62A4",
+              desc: "\u6807\u9898\u89C4\u8303\u4E3A\u300C\u7B2CN\u7AE0 \u6807\u9898\u300D\u6216\u300C\u7B2C0\u7AE0 \u5E8F\u7AE0 XX\u300D\uFF1B\u6B63\u6587\u539F\u6837\u4FDD\u7559\uFF0C\u5220\u9664 / \u8986\u76D6\u524D\u5907\u4EFD\u5E76\u79FB\u5165\u56DE\u6536\u7AD9\uFF0C\u6821\u9A8C\u5931\u8D25\u6574\u4F53\u56DE\u6EDA\u3002"
+            },
+            {
+              name: "AI \u8F85\u52A9\uFF08\u624B\u52A8\uFF09",
+              desc: "\u9ED8\u8BA4\u5B8C\u5168\u672C\u5730\u6267\u884C\uFF1B\u4EC5\u5728\u9884\u89C8\u5F39\u7A97\u624B\u52A8\u52FE\u9009\u300CAI \u8F85\u52A9\u5224\u65AD\u300D\u65F6\uFF0C\u624D\u5BF9\u5C11\u91CF\u65E0\u6CD5\u786E\u5B9A\u7684\u7247\u6BB5\u8C03\u7528\u5DF2\u914D\u7F6E\u6A21\u578B\u3002"
+            }
+          ]
+        }
+      ]
+    },
+    // ============================================================
+    // 5. 模型与费用（原「AI」；id 仍保留 "ai" 以兼容既有入口）
+    // ============================================================
     {
       id: "ai",
-      title: "AI",
-      lead: "\u6392\u7248\u529F\u80FD\u5168\u90E8\u7ECF\u8FC7\u6A21\u578B\u5904\u7406\u3002\u8FD9\u4E00\u9875\u586B\u4E0D\u901A\uFF0C\u540E\u9762\u6240\u6709\u547D\u4EE4\u90FD\u8DD1\u4E0D\u8D77\u6765\u3002",
+      title: "\u6A21\u578B\u4E0E\u8D39\u7528",
+      icon: "key-round",
+      lead: "\u8FDE\u63A5 AI \u4E0E\u67E5\u770B\u82B1\u8D39\uFF1B\u7B2C\u4E00\u6B21\u7528\u6309 \u2460 \u2192 \u2461 \u586B\u5B8C\u5373\u53EF\u3002",
       sections: [
         {
           id: "ai-model",
-          title: "\u63A5\u53E3\u4E0E\u6A21\u578B",
-          desc: "\u53EA\u652F\u6301\u517C\u5BB9 OpenAI \u5BF9\u8BDD\u63A5\u53E3\u7684\u670D\u52A1\u3002\u5730\u5740\u586B\u5230\u57DF\u540D\u6216 /v1 \u90FD\u884C\uFF0C\u63D2\u4EF6\u4F1A\u81EA\u5DF1\u62FC /chat/completions\u3002",
+          title: "\u2460 \u8FDE\u63A5",
+          icon: "key-round",
           controls: [
             {
               kind: "text",
@@ -4219,7 +4492,7 @@ function buildLayout() {
               kind: "password",
               path: "model.apiKey",
               name: "API Key",
-              desc: "\u4FDD\u5B58\u5728 Obsidian \u7684\u7CFB\u7EDF\u5BC6\u94A5\u5E93\uFF08secretStorage\uFF09\u4E2D\uFF0C\u4E0D\u4F1A\u5199\u8FDB data.json\uFF0C\u91CD\u5F00 Obsidian \u81EA\u52A8\u6062\u590D\uFF0C\u4E5F\u4E0D\u968F\u5E93\u7684\u4E91\u540C\u6B65\u5916\u6CC4\u3002\u586B\u5B8C\u70B9\u300C\u68C0\u6D4B\u300D\u9A8C\u8BC1\u662F\u5426\u53EF\u7528\uFF1B\u901A\u8FC7\u540E\u672C\u6846\u8F6C\u4E3A\u53EA\u8BFB\uFF0C\u60F3\u6362\u4E00\u4E2A\u70B9\u300C\u5220\u9664\u300D\u5373\u53EF\u91CD\u65B0\u586B\u5199\u3002",
+              desc: "\u4FDD\u5B58\u5728 Obsidian \u7CFB\u7EDF\u5BC6\u94A5\u5E93\uFF0C\u4E0D\u5199\u8FDB data.json\uFF1B\u586B\u5B8C\u70B9\u300C\u68C0\u6D4B\u300D\u3002",
               placeholder: "sk-...",
               readOnlyWhenVerified: true,
               actions: [
@@ -4231,7 +4504,7 @@ function buildLayout() {
               kind: "dropdown",
               path: "model.model",
               name: "\u6A21\u578B\u540D",
-              desc: "\u5148\u586B\u597D Key\uFF0C\u70B9\u300C\u62C9\u53D6\u6A21\u578B\u300D\u4ECE\u670D\u52A1\u7AEF\u53D6\u5019\u9009\u6E05\u5355\uFF1B\u4E5F\u53EF\u4EE5\u5148\u9009\u9ED8\u8BA4\u7684 deepseek-chat\u3002",
+              desc: "\u5148\u586B\u597D Key\uFF0C\u70B9\u300C\u62C9\u53D6\u6A21\u578B\u300D\u83B7\u53D6\u5019\u9009\uFF1B\u4E5F\u53EF\u76F4\u63A5\u9009\u9ED8\u8BA4\u6A21\u578B\u3002",
               optionsFrom: "modelList",
               actions: [
                 { id: "fetch-models", label: "\u62C9\u53D6\u6A21\u578B", tooltip: "\u4ECE\u63A5\u53E3\u5730\u5740\u53D6\u6A21\u578B\u6E05\u5355\uFF08GET /models\uFF09" }
@@ -4241,35 +4514,40 @@ function buildLayout() {
           ]
         },
         {
-          id: "ai-budget",
-          title: "\u8BF7\u6C42\u89C4\u6A21",
-          desc: "\u6B63\u6587\u4F1A\u88AB\u5207\u6210\u591A\u6BB5\u5206\u591A\u6B21\u53D1\u9001\uFF0C\u8FD9\u91CC\u7684\u4E0A\u9650\u662F**\u6BCF\u4E00\u6BB5**\u7684\uFF0C\u4E0D\u662F\u6574\u7BC7\u7684\u3002",
+          id: "ai-consent",
+          title: "\u2461 \u53D1\u9001\u786E\u8BA4",
+          icon: "send",
+          desc: "\u52FE\u9009\u540E\u624D\u4F1A\u771F\u6B63\u53D1\u8BF7\u6C42\uFF1A\u5168\u6587\u5904\u7406\u4F1A\u628A\u6B63\u6587\u5206\u6210 N \u6BB5\u3001\u53D1 N \u6B21\u3002",
           controls: [
             {
-              kind: "number",
-              path: "maxTokens",
-              name: "\u5355\u6BB5\u8F93\u51FA\u4E0A\u9650",
-              desc: "\u5355\u4F4D tokens\u3002\u8C03\u5C0F\u66F4\u5B89\u5168\uFF0C\u8C03\u5927\u66F4\u5FEB\u4F46\u66F4\u5BB9\u6613\u88AB\u6A21\u578B\u622A\u65AD",
-              min: 512,
-              max: 32768,
-              step: 256,
+              kind: "toggle",
+              path: "consentAccepted",
+              name: "\u5DF2\u9605\u8BFB\u53D1\u9001\u8303\u56F4\u8BF4\u660E",
+              desc: "\u786E\u8BA4\u77E5\u6089\u5168\u6587\u5904\u7406\u4F1A\u5207\u6BB5\u53D1\u9001\u3002",
               after: "save"
             }
           ]
         },
         {
           id: "ai-price",
-          title: "Token \u82B1\u8D39\u4E0E\u8D26\u6237\u4F59\u989D",
-          // 只读面板：花费三格 + 中英价格档位 + 官方余额，渲染在单价控件之上
+          title: "\u82B1\u8D39\u4E0E\u4F59\u989D",
+          icon: "wallet",
           panels: ["cost-balance"],
-          desc: "\u82B1\u8D39\u7531\u672C\u63D2\u4EF6\u6309\u6BCF\u6B21\u8BF7\u6C42\u7684 usage \u8BB0\u8D26\uFF08\u8BB0\u4E0B\u65F6\u523B\uFF09\uFF0C\u5355\u4EF7\u4E0E\u5CF0\u8C37\u6863\u4F4D**\u81EA\u52A8\u83B7\u53D6**\uFF1B\u4F59\u989D\u6765\u81EA\u5B98\u65B9\u63A5\u53E3\uFF0C\u53EF\u624B\u52A8\u5237\u65B0\uFF0C\u4E5F\u53EF\u6309\u95F4\u9694\u81EA\u52A8\u5237\u65B0\u3002",
-          // 单价三项：仅是**手工覆盖**，默认全 0 即走自动价
+          controls: []
+        },
+        {
+          id: "ai-price-advanced",
+          title: "\u9AD8\u7EA7 \xB7 \u5355\u4EF7\u4E0E\u5237\u65B0",
+          icon: "settings",
+          collapsible: true,
+          defaultCollapsed: true,
+          summary: "\u624B\u5DE5\u5355\u4EF7 \xB7 \u5237\u65B0\u95F4\u9694",
           controls: [
             {
               kind: "number",
               path: "tokenPrice.output",
               name: "\u8F93\u51FA\u4EF7\uFF08\u624B\u5DE5\u8986\u76D6\uFF09",
-              desc: "\u7559 0 \u5373\u6309\u6A21\u578B\u81EA\u52A8\u5339\u914D\u5B98\u65B9\u4EF7\u683C\u8868\u3002\u5355\u4F4D\uFF1A\u5143 / \u767E\u4E07 Token",
+              desc: "\u7559 0 \u5373\u6309\u6A21\u578B\u81EA\u52A8\u5339\u914D\uFF1B\u5355\u4F4D\uFF1A\u5143 / \u767E\u4E07 Token\u3002",
               min: 0,
               max: 1e5,
               step: 0.01,
@@ -4279,7 +4557,7 @@ function buildLayout() {
               kind: "number",
               path: "tokenPrice.inputMiss",
               name: "\u8F93\u5165\u4EF7\uFF08\u672A\u547D\u4E2D\u7F13\u5B58\uFF0C\u624B\u5DE5\u8986\u76D6\uFF09",
-              desc: "\u7559 0 \u5373\u81EA\u52A8\u3002\u624B\u586B\u540E**\u4E0D\u533A\u5206**\u9AD8\u5CF0 / \u7A7A\u95F2\u65F6\u6BB5",
+              desc: "\u7559 0 \u5373\u81EA\u52A8\uFF1B\u624B\u586B\u540E\u4E0D\u533A\u5206\u9AD8\u5CF0 / \u7A7A\u95F2\u65F6\u6BB5\u3002",
               min: 0,
               max: 1e5,
               step: 0.01,
@@ -4288,8 +4566,8 @@ function buildLayout() {
             {
               kind: "number",
               path: "tokenPrice.inputHit",
-              name: "\u8F93\u5165\u4EF7\uFF08\u7F13\u5B58\u547D\u4E2D\uFF0C\u624B\u5DE5\u8986\u76D6\uFF09",
-              desc: "\u7559 0 \u5373\u81EA\u52A8\uFF1B\u53EA\u586B\u672A\u547D\u4E2D\u4EF7\u65F6\uFF0C\u547D\u4E2D\u90E8\u5206\u4E5F\u6309\u8BE5\u4EF7\u8BA1",
+              name: "\u8F93\u5165\u4EF7\uFF08\u547D\u4E2D\u7F13\u5B58\uFF0C\u624B\u5DE5\u8986\u76D6\uFF09",
+              desc: "\u7559 0 \u5373\u81EA\u52A8\u3002",
               min: 0,
               max: 1e5,
               step: 0.01,
@@ -4299,7 +4577,7 @@ function buildLayout() {
               kind: "number",
               path: "balanceRefreshMinutes",
               name: "\u4F59\u989D\u81EA\u52A8\u5237\u65B0\u95F4\u9694",
-              desc: "\u5355\u4F4D\u5206\u949F\uFF0C0 \u8868\u793A\u4E0D\u81EA\u52A8\u5237\u65B0\uFF08\u4ECD\u53EF\u70B9\u6309\u94AE\u624B\u52A8\u5237\u65B0\uFF09\uFF1B\u9ED8\u8BA4 30",
+              desc: "\u5355\u4F4D\u5206\u949F\uFF0C0 \u8868\u793A\u4E0D\u81EA\u52A8\u5237\u65B0\uFF1B\u9ED8\u8BA4 30\u3002",
               min: 0,
               max: 1440,
               step: 5,
@@ -4309,268 +4587,34 @@ function buildLayout() {
               kind: "toggle",
               path: "balanceRefreshOnStart",
               name: "\u542F\u52A8\u65F6\u67E5\u4E00\u6B21\u4F59\u989D",
-              desc: "Obsidian \u542F\u52A8\u540E\u81EA\u52A8\u5411\u5B98\u65B9\u63A5\u53E3\u8981\u4E00\u6B21\u4F59\u989D",
+              desc: "Obsidian \u542F\u52A8\u540E\u5411\u5B98\u65B9\u63A5\u53E3\u8981\u4E00\u6B21\u4F59\u989D\u3002",
               after: "save"
             }
           ]
         },
         {
-          id: "ai-consent",
-          title: "\u53D1\u9001\u8303\u56F4\u786E\u8BA4",
-          desc: "\u52FE\u4E0A\u4E4B\u540E\u624D\u4F1A\u771F\u6B63\u53D1\u8BF7\u6C42\uFF1A\u5168\u6587\u5904\u7406\u4F1A\u628A\u6B63\u6587\u5206 N \u6BB5\u53D1 N \u6B21\uFF0C\u8FD9\u4EF6\u4E8B\u5FC5\u987B\u4F60\u81EA\u5DF1\u70B9\u8FC7\u5934\u3002",
-          controls: [
-            {
-              kind: "toggle",
-              path: "consentAccepted",
-              name: "\u5DF2\u9605\u8BFB\u53D1\u9001\u8303\u56F4\u8BF4\u660E",
-              desc: "\u786E\u8BA4\u77E5\u6089\u5168\u6587\u5904\u7406\u4F1A\u628A\u6B63\u6587\u5207\u6210\u591A\u6BB5\u53D1\u9001",
-              after: "save"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      id: "organizer",
-      title: "\u6587\u6863\u6574\u7406\u5C0F\u52A9\u624B",
-      lead: "\u5728\u5DE6\u4FA7\u6587\u4EF6\u680F\u53F3\u952E **.md \u6587\u4EF6\u6216\u6587\u4EF6\u5939** \u9009\u62E9\u300C\u4E00\u952E\u6574\u7406\u300D\uFF0C\u6309\u300A\u6587\u6863\u5904\u7406\u8981\u6C42\u300B\u62C6\u5206\u591A\u7AE0\u5408\u96C6 / \u89C4\u8303\u5316\u5355\u7AE0\u6587\u4EF6\u540D\uFF1B\u4EC5\u684C\u9762\u7AEF\u53EF\u7528\u3002",
-      sections: [
-        {
-          id: "organizer-options",
-          title: "\u6267\u884C\u9009\u9879",
-          controls: [
-            {
-              kind: "toggle",
-              path: "docOrganizer.previewBeforeApply",
-              name: "\u6267\u884C\u524D\u5148\u9884\u89C8",
-              desc: "\u9ED8\u8BA4\u5F00\u542F\uFF1A\u5148\u5217\u51FA\u5C06\u62C6\u5206/\u91CD\u547D\u540D\u7684\u6587\u6863\u3001\u6807\u9898\u3001\u8986\u76D6\u9879\u3001\u5F02\u5E38\u4E0E\u5907\u4EFD\u4F4D\u7F6E\uFF0C\u786E\u8BA4\u540E\u624D\u5199\u5165\u3002\u5173\u95ED\u540E\u70B9\u51FB\u300C\u4E00\u952E\u6574\u7406\u300D\u5C06\u76F4\u63A5\u6267\u884C\u5E76\u5F39\u51FA\u62A5\u544A\u3002",
-              after: "save"
-            },
-            {
-              kind: "toggle",
-              path: "docOrganizer.recursive",
-              name: "\u6587\u4EF6\u5939\u9012\u5F52\u5B50\u76EE\u5F55",
-              desc: "\u53F3\u952E\u6587\u4EF6\u5939\u65F6\u9012\u5F52\u5904\u7406\u5176\u4E0B\u6240\u6709\u5B50\u76EE\u5F55\u7684 Markdown \u6587\u6863\uFF1B\u5173\u95ED\u5219\u53EA\u5904\u7406\u5F53\u524D\u6587\u4EF6\u5939\u7B2C\u4E00\u5C42\u3002",
-              after: "save"
-            },
-            {
-              kind: "text",
-              path: "docOrganizer.backupDir",
-              name: "\u5907\u4EFD\u76EE\u5F55",
-              desc: "\u5220\u9664\u6216\u8986\u76D6\u524D\u5148\u628A\u6E90\u6587\u4EF6\u4E0E\u5C06\u88AB\u8986\u76D6\u7684\u76EE\u6807\u5907\u4EFD\u5230\u8BE5\u76EE\u5F55\uFF08\u76F8\u5BF9\u5E93\u6839\u8DEF\u5F84\uFF0C\u6216\u7EDD\u5BF9\u8DEF\u5F84\uFF09\uFF1B\u9ED8\u8BA4\u5728\u5E93\u6839 _backups/doc-organizer\uFF08\u4E0D\u5728\u63D2\u4EF6\u76EE\u5F55\u5185\uFF09\u3002",
-              placeholder: "_backups/doc-organizer",
-              after: "save"
-            }
-          ]
-        },
-        {
-          id: "organizer-rules",
-          title: "\u6574\u7406\u89C4\u5219\uFF08\u53EA\u8BFB\u8BF4\u660E\uFF09",
-          controls: [],
-          info: [
-            {
-              name: "\u9002\u7528\u8303\u56F4\u4E0E\u62C6\u5206",
-              desc: "\u4EC5\u5904\u7406 .md \u4E0E\u6587\u4EF6\u5939\uFF08\u5F53\u524D\u4E0D\u5904\u7406 .txt\uFF09\u3002\u591A\u7AE0\u5408\u96C6\u6309\u300C\u7B2CN\u7AE0 / 12 \u7AE0 / Chapter N / \u5E8F\u7AE0\xB7\u524D\u8A00\xB7\u5F15\u5B50\xB7\u6954\u5B50\u300D\u6807\u9898\u6807\u8BB0\u62C6\u5206\uFF1B\u5355\u7AE0\u6587\u4EF6\u6309\u6807\u9898\u89C4\u8303\u5316\u6587\u4EF6\u540D\u5E76\u540C\u6B65 H1\u3002"
-            },
-            {
-              name: "\u547D\u540D\u4E0E\u4FDD\u62A4",
-              desc: "\u6807\u9898\u89C4\u8303\u4E3A\u300C\u7B2CN\u7AE0 \u6807\u9898\u300D\u6216\u300C\u7B2C0\u7AE0 \u5E8F\u7AE0 XX / \u7B2C0\u7AE0 \u524D\u8A00 XX\u300D\uFF1B\u82F1\u6587 Chapter N \u4FDD\u7559\u539F\u6807\u8BB0\u3002\u6B63\u6587\u539F\u6837\u4FDD\u7559\uFF0C\u6A21\u677F\u6B8B\u7559\u9ED8\u8BA4\u6E05\u7406\u3001\u5220\u9664/\u8986\u76D6\u524D\u5907\u4EFD\u5E76\u79FB\u5165 Obsidian \u56DE\u6536\u7AD9\uFF0C\u6821\u9A8C\u5931\u8D25\u6574\u4F53\u56DE\u6EDA\u3002"
-            },
-            {
-              name: "AI \u8F85\u52A9\uFF08\u624B\u52A8\uFF09",
-              desc: "\u9ED8\u8BA4\u5B8C\u5168\u672C\u5730\u6267\u884C\uFF1B\u4EC5\u5728\u9884\u89C8\u5F39\u7A97\u4E2D\u624B\u52A8\u52FE\u9009\u300CAI \u8F85\u52A9\u5224\u65AD\u300D\u65F6\uFF0C\u624D\u4F1A\u5BF9\u672C\u5730\u65E0\u6CD5\u786E\u5B9A\u7684\u7F3A\u5931\u6807\u9898\u7B49\u5C11\u91CF\u7247\u6BB5\u8C03\u7528\u5DF2\u914D\u7F6E\u6A21\u578B\uFF08\u9700 API Key \u4E0E\u53D1\u9001\u786E\u8BA4\uFF09\u3002"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      // 产品名：外部的两个「小助手」——脏文本处理（会写文件）与上色（只改显示）。
-      // 设置页 tab 条上必须一眼能认出来点哪个，不能只写「排版 / 配色」这类内部术语。
-      id: "typeset",
-      title: "\u810F\u6587\u672C\u5904\u7406\u5C0F\u52A9\u624B",
-      lead: "\u8FD9\u4E00\u7C7B**\u4F1A\u6539\u5199\u539F\u6587**\uFF1A\u6267\u884C\u540E\u7ED3\u679C\u5199\u8FDB .md \u6587\u4EF6\uFF0C\u5173\u6389\u63D2\u4EF6\u4E5F\u4ECD\u5728\u3002\u914D\u8272\u5199\u5165\u7684\u662F\u5185\u8054 HTML\uFF0C\u4E5F\u5728\u6587\u4EF6\u91CC\uFF0C\u4F46\u6587\u5B57\u5185\u5BB9\u4E0D\u53D8\u3002",
-      sections: [
-        {
-          id: "typeset-rule",
-          title: "\u7EAF\u89C4\u5219\u5B9E\u73B0",
-          collapsible: true,
-          summary: `${RULE_FEATURES.length} \u9879 \xB7 \u4E0D\u6D88\u8017 token`,
-          desc: "\u8FD9\u4E9B\u529F\u80FD\u7531\u56FA\u5B9A\u89C4\u5219\u5B8C\u6210\uFF1A\u4E0D\u8054\u7F51\u3001\u4E0D\u6D88\u8017 token\u3001\u7ED3\u679C\u53EF\u590D\u73B0\uFF0C\u540C\u4E00\u6BB5\u6587\u5B57\u5904\u7406\u591A\u5C11\u6B21\u7ED3\u679C\u90FD\u4E00\u6837\u3002",
-          controls: [
-            ...RULE_FEATURES.map(featureControl),
-            // 2026-12-11（用户 m10886 第 3 项）：从右栏「从h1开始」按钮整条迁来的
-            // 「自动标注标题」。它也是纯规则（只补 `#`、不发请求），所以排在规则分节最后。
-            {
-              kind: "toggle",
-              path: "autoNumberHeadings",
-              name: "\u81EA\u52A8\u6807\u6CE8\u6807\u9898",
-              desc: "\u4E00\u952E\u7F8E\u5316\u65F6\uFF0C\u628A\u6B63\u6587\u91CC\u5E26\u7F16\u53F7\u7684\u884C\uFF08\u7B2CX\u7AE0 / \u4E00\u3001 / 1.1 / \uFF081\uFF09 / \u2460\uFF09\u81EA\u52A8\u8865\u6210\u6807\u9898\uFF0C\u6309\u5C42\u7EA7\u987A\u5E8F\u7ED9 h1\u3001h2\u2026\uFF1B\u4E0D\u8054\u7F51\u3001\u4E0D\u6D88\u8017 token\u3002\u6CE8\u610F\u4E0E\u5185\u90E8\u56FA\u5B9A\u7684\u300C\u7AE0\u8282\u6807\u9898\u4FDD\u62A4\u300D\u4E0D\u540C\uFF1A\u90A3\u4E00\u4E2A\u628A\u7AE0\u8282\u540D**\u4E0D\u53D1\u7ED9\u6A21\u578B**\uFF08\u4E0D\u63D0\u4F9B\u5F00\u5173\uFF09\uFF0C\u8FD9\u4E00\u4E2A\u628A\u5B83**\u5199\u6210\u6807\u9898**\u3002",
-              risk: {
-                label: "\u4F1A\u6539\u539F\u6587",
-                detail: "\u7ED9\u5E26\u7F16\u53F7\u7684\u884C\u8865 `#`\uFF0C\u6807\u9898\u5C42\u7EA7\u4F1A\u53D8\uFF1B\u53EF\u5728\u300C\u4ECEh1\u5F00\u59CB\u300D\u65C1\u7684\u300C\u91CD\u7F6E\u300D\u91CC\u6539\u56DE\uFF0C\u6216 Ctrl+Z \u64A4\u9500\u3002"
-              },
-              after: "save"
-            }
-          ]
-        },
-        {
-          id: "typeset-review",
-          title: "\u5199\u56DE\u524D\u5BA1\u9605",
-          controls: [
-            {
-              kind: "toggle",
-              path: "requireReview",
-              name: "\u5199\u56DE\u524D\u5148\u5BA1\u9605",
-              desc: "\u9ED8\u8BA4\u5F00\u542F\uFF1AAI \u4E00\u952E\u7F8E\u5316\u5B8C\u6210\u540E\u5148\u6253\u5F00\u5BA1\u9605\u7A97\uFF0C\u7531\u4F60\u786E\u8BA4\u540E\u624D\u5199\u56DE\uFF1B\u5173\u95ED\u540E\u76F4\u63A5\u5199\u56DE\uFF08\u4ECD\u53EF\u6309 Ctrl+Z \u6574\u4F53\u64A4\u9500\uFF09\u3002",
-              after: "save"
-            }
-          ]
-        },
-        {
-          id: "typeset-oneclick",
-          title: "\u4E00\u952E\u7F8E\u5316\u5305\u542B\u9879",
+          id: "ai-budget",
+          title: "\u9AD8\u7EA7 \xB7 \u8BF7\u6C42\u89C4\u6A21",
+          icon: "settings",
           collapsible: true,
           defaultCollapsed: true,
-          summary: `${FEATURE_META.length} \u9879 \xB7 \u7A7A\u9009=\u5168\u90E8\u542F\u7528\u9879`,
-          desc: "\u63A7\u5236\u300C\u4E00\u952E\u7F8E\u5316\u300D/\u9009\u533A\u7F8E\u5316 / \u6574\u7BC7\u7F8E\u5316\u6267\u884C\u54EA\u4E9B\u5B50\u4EFB\u52A1\uFF1B\u8FD9\u91CC\u53EA\u51B3\u5B9A\u5305\u542B\u9879\uFF0C\u529F\u80FD\u672C\u8EAB\u4ECD\u9700\u5728\u4E0B\u9762\u300C\u7EAF\u89C4\u5219\u5B9E\u73B0\u300D\u300C\u4F9D\u8D56 AI \u53C2\u4E0E\u300D\u4E2D\u542F\u7528\u3002",
-          controls: FEATURE_META.map(featurePickControl)
-        },
-        {
-          id: "typeset-ai",
-          title: "\u4F9D\u8D56 AI \u53C2\u4E0E",
-          collapsible: true,
-          // 首次进入收起：9 行功能 + 9 个提示词按钮，是整页最重的一块。
-          // 大多数人只想决定「开不开」，不想先翻一屏配置细节。
-          defaultCollapsed: true,
-          summary: `${AI_FEATURES.length} \u9879 \xB7 \u6D88\u8017 token \xB7 ${AI_FEATURES.filter((f) => f.risky).length} \u9879\u4F1A\u6539\u539F\u6587`,
-          desc: "\u8FD9\u4E9B\u529F\u80FD\u9700\u8981\u6A21\u578B\u7406\u89E3\u4E0A\u4E0B\u6587\u624D\u80FD\u505A\u5BF9\u3002\u89C4\u5219\u505A\u4E0D\u5230\u2014\u2014\u6BD4\u5982\u300C\u54EA\u4E00\u53E5\u662F\u88AB\u786C\u65AD\u5F00\u7684\u300D\u8FD9\u7C7B\u8BED\u4E49\u5224\u65AD\u8D85\u51FA\u6B63\u5219\u7684\u80FD\u529B\u3002\u4EE3\u4EF7\u662F\u4F1A\u6D88\u8017 token\uFF0C\u4E14\u7ED3\u679C\u53D7\u6A21\u578B\u72B6\u6001\u5F71\u54CD\uFF0C\u53EF\u80FD\u8BEF\u5224\u3002\u5EFA\u8BAE\u9996\u6B21\u4F7F\u7528\u65F6\u4FDD\u6301\u5BA1\u9605\u3002",
-          controls: AI_FEATURES.flatMap(featureWithPrompt)
-        },
-        {
-          id: "typeset-skill",
-          title: "\u667A\u80FD\u6392\u7248\u63D0\u793A\u8BCD\uFF08\u6574\u7BC7\uFF09",
-          desc: "\u4E0A\u9762\u6BCF\u4E2A AI \u529F\u80FD\u5404\u81EA\u6709\u4E00\u6BB5\u4EFB\u52A1\u63CF\u8FF0\uFF0C\u6539\u7684\u662F\u300C\u8FD9\u4E00\u6B21\u505A\u4EC0\u4E48\u300D\uFF1B\u8FD9\u4E00\u9879\u6574\u4F53\u66FF\u6362\u6A21\u578B\u7684**\u6280\u80FD\u603B\u5219**\uFF08\u884C\u4E3A\u51C6\u5219\u3001\u786C\u6027\u7EA6\u675F\u3001\u6B63\u53CD\u4F8B\uFF09\uFF0C\u7559\u7A7A\u5373\u7528\u5185\u7F6E\u3002\u4E0A\u9650 32000 \u5B57\u3002\u6539\u8FD9\u91CC\u7B49\u4E8E\u6539\u6A21\u578B\u7684\u884C\u4E3A\u51C6\u5219\uFF0C\u5EFA\u8BAE\u5148\u5C0F\u6BB5\u8BD5\u9A8C\u3002",
+          summary: "\u5355\u6BB5\u8F93\u51FA\u4E0A\u9650",
           controls: [
             {
-              kind: "textarea",
-              path: "skillSmartFormat",
-              name: "\u81EA\u5B9A\u4E49\u6280\u80FD\u63D0\u793A\u8BCD",
-              desc: "\u7559\u7A7A = \u4F7F\u7528\u5185\u7F6E\u6280\u80FD\u63D0\u793A\u8BCD\uFF1B\u586B\u5199\u540E\u6574\u7BC7\u66FF\u6362",
-              placeholder: "\u7559\u7A7A\u4F7F\u7528\u5185\u7F6E\u63D0\u793A\u8BCD",
-              rows: 10,
+              kind: "number",
+              path: "maxTokens",
+              name: "\u5355\u6BB5\u8F93\u51FA\u4E0A\u9650",
+              desc: "\u5355\u6BB5\u6700\u5927\u8F93\u51FA token \u6570\uFF08512\u201332768\uFF09\uFF1B\u8C03\u5C0F\u66F4\u5B89\u5168\uFF0C\u8C03\u5927\u66F4\u5FEB\u4F46\u6613\u88AB\u622A\u65AD\u3002",
+              min: 512,
+              max: 32768,
+              step: 256,
               after: "save"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      id: "palette",
-      title: "\u6DF1\u5EA6\u7F8E\u5316\u5C0F\u52A9\u624B",
-      lead: "\u8FD9\u4E00\u7C7B**\u53EA\u7ED9\u6587\u5B57\u52A0\u6807\u8BB0\u3001\u4E0D\u6539\u5B57**\uFF1A\u914D\u8272\u5199\u6210 Markdown \u539F\u751F\u7684 `==\u516D\u8272\u9AD8\u4EAE==`\uFF0C\u6587\u5B57\u4E00\u4E2A\u5B57\u90FD\u4E0D\u52A8\uFF0C\u6CA1\u6709\u5185\u8054 HTML\u3002\u5165\u53E3\u662F\u5DE6\u4FA7 ribbon \u4E0E\u53F3\u680F\u9762\u677F\u3002",
-      sections: [
-        {
-          // 上色规则：B 族「按字符上色」的判定行为。
-          // 排版照「脏文本处理小助手」：名称 + 一句话介绍 + 右侧开关，一律走 toggle 控件。
-          // 2026-12-10 从右栏面板挪来（原「匹配方式」分节）——它管的是上色规则本身，
-          // 不是配色，放在右栏会让「右栏只管颜色」这条判据破例。
-          id: "palette-rule",
-          title: "\u4E0A\u8272\u89C4\u5219",
-          collapsible: true,
-          summary: "1 \u9879 \xB7 \u53EA\u5F71\u54CD\u663E\u793A",
-          desc: "B \u65CF\u6309\u5B57\u7B26\u5224\u5B9A\u5F15\u53F7\u3001\u62EC\u53F7\u3001\u6570\u5B57\u7B49\u5E76\u4E0A\u8272\u3002\u8FD9\u91CC\u8C03\u7684\u662F**\u600E\u4E48\u5224\u5B9A**\uFF0C\u4E0D\u6539\u53D8\u4EFB\u4F55\u989C\u8272\u53D6\u503C\uFF0C\u4E5F\u4E0D\u5199\u8FDB .md \u6B63\u6587\u3002",
-          controls: [PALETTE_RULE_CONTROLS[0]]
-        },
-        {
-          id: "palette-brief",
-          title: "\u8FD9\u4E00\u9875\u7BA1\u4EC0\u4E48",
-          desc: "A \u65CF\u914D\u8272\u677F\u51B3\u5B9A\u6807\u9898/\u6B63\u6587/\u80CC\u666F\u7684\u989C\u8272\uFF0CB \u65CF\u4E0A\u8272\u6309\u5B57\u7B26\u7ED9\u5F15\u53F7\u3001\u6570\u5B57\u3001\u6807\u70B9\u7B49\u4E0A\u8272\u3002\u4E24\u8005\u7684\u7EC6\u8282\u5728\u53F3\u680F\u9762\u677F\u91CC\u76F4\u63A5\u8C03\uFF0C\u6539\u5B8C\u7ACB\u523B\u53EF\u89C1\uFF0C\u4E0D\u9700\u8981\u56DE\u8BBE\u7F6E\u9875\u3002",
-          controls: [],
-          info: [
-            {
-              name: "A \u65CF \xB7 \u914D\u8272\u677F",
-              desc: "\u4E5D\u4E2A\u8272\u4F4D\uFF08\u6807\u9898/\u6B63\u6587/\u80CC\u666F \xD7 \u4E3B/\u6B21/\u8F85\uFF09\uFF0C\u53F3\u680F\u53D6\u8272\u540E\u70B9\u300C\u5E94\u7528\u300D\u5199\u8FDB .md \u7684\u5185\u8054 HTML"
-            },
-            {
-              name: "B \u65CF \xB7 \u5B57\u7B26\u4E0A\u8272",
-              desc: "\u5F15\u53F7 / \u62EC\u53F7 / \u6807\u70B9 / \u6570\u5B57 / \u5B57\u6BCD / \u7279\u6B8A\u8BB0\u53F7\u6309\u5B57\u7B26\u4E0A\u8272\uFF0C\u53EA\u5F71\u54CD\u663E\u793A"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      id: "about",
-      title: "\u5173\u4E8E",
-      lead: "\u8FD9\u4E2A\u63D2\u4EF6\u505A\u4E86\u4EC0\u4E48\u3001\u53C2\u8003\u4E86\u8C01\u3001\u53BB\u54EA\u53CD\u9988\u3002",
-      sections: [
-        {
-          id: "about-credits",
-          title: "\u81F4\u8C22",
-          desc: "\u6392\u7248\u5185\u6838\u79FB\u690D\u81EA\u4E0B\u9762\u8FD9\u4E9B\u9879\u76EE\uFF0C\u6309\u5404\u81EA\u8BB8\u53EF\u8BC1\u4F7F\u7528\u3002",
-          controls: [],
-          info: [
-            {
-              name: "ColorTxt\uFF08\u5F69\u8BFB\uFF09",
-              desc: "\u53C2\u8003\u5176 AI \u667A\u80FD\u6392\u7248\u7684\u63D0\u793A\u8BCD\u7EC4\u7EC7\u3001\u5206\u6BB5\u9884\u7B97\u516C\u5F0F\u3001\u4FDD\u771F\u6821\u9A8C\u4E0E\u300C\u7684/\u5730/\u5F97\u300D\u52A9\u8BCD\u8FD8\u539F\u601D\u8DEF\uFF1B\u7ED3\u6784\u5C42\u4E3A\u539F\u521B\u5B9E\u73B0",
-              link: { label: "GitHub", url: "https://github.com/ssnangua/ColorTxt" }
-            },
-            {
-              name: "obsidian-editing-toolbar",
-              desc: "\u4EC5\u53C2\u8003\u56DB\u4E2A\u8BBE\u8BA1\u8303\u5F0F\uFF08\u547D\u4EE4\u5373\u539F\u5B50\u64CD\u4F5C\u3001\u63CF\u8FF0\u5373\u6570\u636E\u3001\u6E32\u67D3\u6309 id \u5206\u53D1\u3001\u53C2\u6570\u7528 Modal \u627F\u8F7D\uFF09\uFF0C\u672A\u590D\u5236\u4EFB\u4F55\u4EE3\u7801",
-              link: { label: "GitHub", url: "https://github.com/PKM-er/obsidian-editing-toolbar" }
-            },
-            {
-              name: "easy-typing-obsidian",
-              desc: "\u53C2\u8003\u5176\u8BBE\u7F6E\u9875\u7684\u7248\u5F0F\u7EC4\u7EC7\u65B9\u5F0F\uFF1Ahero \u533A \u2192 tab \u6761 \u2192 \u5361\u7247\u5F0F\u5206\u8282",
-              link: { label: "GitHub", url: "https://github.com/obsidian-community/easy-typing-obsidian" }
-            },
-            {
-              name: "find-replace-regex",
-              desc: "\u67E5\u627E\u66FF\u6362\u529F\u80FD\u7684\u5339\u914D\u5668 API \u5F62\u6001\u66FE\u53C2\u8003\u6B64\u9879\u76EE\uFF1B\u8BE5\u529F\u80FD\u5DF2\u968F\u8303\u56F4\u6536\u7F29\u79FB\u9664\uFF0C\u4FDD\u7559\u81F4\u8C22\u4EE5\u8BB0\u6765\u6E90",
-              link: { label: "GitHub", url: "https://github.com/thejusticeman/obsidian-find-replace-regex" }
-            },
-            {
-              name: "OpenCC\uFF08opencc-js\uFF09",
-              desc: "\u7B80\u7E41\u8F6C\u6362\u4F7F\u7528\u7684\u8BCD\u8868\u4E0E\u8F6C\u6362\u987A\u5E8F\u66FE\u53C2\u8003 OpenCC\uFF1B\u8BE5\u529F\u80FD\u5DF2\u968F\u8303\u56F4\u6536\u7F29\u79FB\u9664",
-              link: { label: "GitHub", url: "https://github.com/BYVoid/OpenCC" }
-            }
-          ]
-        },
-        {
-          id: "about-author",
-          title: "\u4F5C\u8005",
-          desc: "\u672C\u63D2\u4EF6\u7531\u9879\u76EE\u6240\u6709\u8005\u81EA\u7528\u5F00\u53D1\uFF0C\u6682\u672A\u516C\u5F00\u4ED3\u5E93\u3002",
-          controls: [],
-          info: [
-            {
-              name: "\u4F5C\u8005",
-              desc: "GitHub\uFF1A@ozh3272674",
-              link: { label: "GitHub", url: "https://github.com/ozh3272674" }
-            }
-          ]
-        },
-        {
-          id: "about-feedback",
-          title: "\u53CD\u9988",
-          desc: "\u4ED3\u5E93\u5C1A\u672A\u516C\u5F00\uFF0C\u53CD\u9988\u5165\u53E3\u5148\u7559\u7A7A\u5360\u4F4D\uFF1A\u6309\u94AE\u6837\u5F0F\u5B8C\u6574\u4F46\u70B9\u4E0D\u52A8\uFF0C\u7B49\u4ED3\u5E93\u516C\u5F00\u540E\u586B\u5165\u94FE\u63A5\u5373\u53EF\u751F\u6548\u3002",
-          controls: [],
-          info: [
-            {
-              name: "\u95EE\u9898\u53CD\u9988",
-              desc: "\u4ED3\u5E93\u516C\u5F00\u540E\u6B64\u5904\u6253\u5F00 Issues \u9875\u9762",
-              // 用户明确要求：链接可以先留空占位，样式要完整
-              link: { label: "\u6253\u5F00 Issues", url: "" }
             }
           ]
         }
       ]
     }
   ];
-}
-function allControls(tabs = buildLayout()) {
-  return tabs.flatMap((t) => t.sections.flatMap((s) => s.controls));
 }
 function getByPath(obj, path) {
   return path.split(".").reduce((acc, k) => {
@@ -5316,6 +5360,9 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
   sectionExplicit = /* @__PURE__ */ new Set();
   /** B-36：文本/密码/文本域输入防抖（避免逐字符整份写盘）。 */
   commitTimers = /* @__PURE__ */ new Map();
+  /** 本次 display() 画出的 tab 按钮与面板；「切换到某 tab」时直接复用（不重绘） */
+  navEls = [];
+  panelEls = [];
   constructor(app, plugin) {
     super(app, plugin);
     this.plugin = plugin;
@@ -5376,11 +5423,6 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
     containerEl.addClass("cf-settings");
     this.stats = { controls: 0, failures: 0 };
     const tabs = SETTINGS_TABS;
-    const version = this.plugin.manifest?.version ?? "";
-    containerEl.createEl("h2", {
-      cls: "cf-settings__title",
-      text: version ? `AI \u4E00\u952E\u7F8E\u5316 v${version}` : "AI \u4E00\u952E\u7F8E\u5316"
-    });
     let nav = [];
     let panels = [];
     this.safe(containerEl, "\u5206\u7C7B\u9009\u9879\u5361", () => {
@@ -5388,6 +5430,8 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
       nav = built.nav;
       panels = built.panels;
     });
+    this.navEls = nav;
+    this.panelEls = panels;
     for (let i = 0; i < panels.length; i++) {
       const panel = panels[i];
       const tab = tabs[i];
@@ -5452,12 +5496,14 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
     const nav = [];
     const panels = [];
     for (const tab of tabs) {
-      const btn = bar.createEl("button", { cls: "cf-settings__tab", text: tab.title });
+      const btn = bar.createEl("button", { cls: "cf-settings__tab" });
       btn.setAttribute("role", "tab");
       btn.setAttribute("id", `cf-tab-${tab.id}`);
       btn.setAttribute("data-tab", tab.id);
       btn.setAttribute("aria-controls", `cf-panel-${tab.id}`);
       btn.setAttribute("tabindex", "-1");
+      if (tab.icon) this.iconInto(btn, tab.icon, "cf-icon cf-settings__tab-icon");
+      btn.createSpan({ cls: "cf-settings__tab-label", text: tab.title });
       btn.addEventListener("click", () => this.activate(nav, panels, tab.id));
       btn.addEventListener("keydown", (ev) => {
         let next = nav.indexOf(btn);
@@ -5494,60 +5540,113 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
       else panel.setAttribute("hidden", "");
     });
   }
+  // ---------------- 图标 / 状态小工具 ----------------
+  /** 统一图标入口：只用 Obsidian 导出的 setIcon() + 内置 Lucide 图标；不内联 SVG、不调 addIcon */
+  iconInto(parent, icon, cls) {
+    let el = parent;
+    try {
+      el = parent.createSpan({ cls: cls ?? "cf-icon", attr: { "aria-hidden": "true" } });
+    } catch {
+      el = parent;
+    }
+    try {
+      obsidian2.setIcon(el, icon);
+    } catch {
+    }
+    return el;
+  }
+  /** 模型连接已就绪：Key 已验证 且 已同意发送范围 */
+  isReady() {
+    let verified = false;
+    try {
+      verified = typeof this.plugin.isKeyVerified === "function" ? this.plugin.isKeyVerified() === true : false;
+    } catch {
+      verified = false;
+    }
+    return Boolean(verified && this.plugin.settings?.consentAccepted);
+  }
+  /** 在已画出的 tab 之间切换（不重绘，保留输入焦点与抽屉状态） */
+  switchTab(id) {
+    if (!id) return;
+    if (!this.navEls.some((b) => b.getAttribute("data-tab") === id)) return;
+    this.activate(this.navEls, this.panelEls, id);
+  }
   // ---------------- 内容 ----------------
   // 原名 renderTab，与基类 1.13+ 的渲染入口同名会互相遮蔽，改名 renderPanel
   renderPanel(panel, tab) {
-    panel.createEl("p", { cls: "cf-settings__lead", text: tab.lead });
+    if (tab.lead) panel.createEl("p", { cls: "cf-settings__lead", text: tab.lead });
     for (const section of tab.sections) {
-      const collapsed = section.collapsible === true && this.isCollapsed(section);
-      const card = panel.createDiv({
-        cls: collapsed ? "cf-section cf-section--collapsed" : "cf-section",
-        attr: { "data-section": section.id }
+      if (section.id === "overview-guide" && this.isReady()) continue;
+      this.safe(panel, `\u5206\u8282\u300C${section.title}\u300D`, () => this.renderSection(panel, section));
+    }
+  }
+  renderSection(parent, section) {
+    const collapsed = section.collapsible === true && this.isCollapsed(section);
+    const classes = ["cf-group"];
+    if (collapsed) classes.push("cf-group--collapsed");
+    if (section.id === "overview-status" && this.isReady()) classes.push("cf-group--ok");
+    const card = parent.createDiv({ cls: classes.join(" "), attr: { "data-section": section.id } });
+    if (section.collapsible) this.renderSectionHead(card, section);
+    else this.renderHeading(card, section);
+    if (collapsed) return;
+    const bodyEl = card.createDiv({ cls: "cf-group__body" });
+    if (section.desc) bodyEl.createEl("p", { cls: "cf-group__desc", text: section.desc });
+    if (section.custom) {
+      this.safe(bodyEl, `\u533A\u5757\u300C${section.title}\u300D`, () => this.renderCustom(bodyEl, section.custom));
+      return;
+    }
+    for (const panel2 of section.panels ?? []) {
+      this.safe(bodyEl, `\u9762\u677F\u300C${panel2}\u300D`, () => {
+        if (panel2 === "cost-balance") this.renderCostPanel(bodyEl);
       });
-      if (section.collapsible) this.renderSectionHead(card, section);
-      else card.createEl("h3", { cls: "cf-section__title", text: section.title });
-      if (collapsed) continue;
-      const bodyEl = section.collapsible ? card.createDiv({ cls: "cf-section__body" }) : card;
-      if (section.desc) bodyEl.createEl("p", { cls: "cf-section__desc", text: section.desc });
-      for (const panel2 of section.panels ?? []) {
-        this.safe(bodyEl, `\u9762\u677F\u300C${panel2}\u300D`, () => {
-          if (panel2 === "cost-balance") this.renderCostPanel(bodyEl);
-        });
-      }
-      const list = bodyEl.createDiv({ cls: "cf-section__controls" });
-      for (let i = 0; i < section.controls.length; i++) {
-        const control = section.controls[i];
-        if (control.kind === "prompt") continue;
-        this.safe(list, `\u8BBE\u7F6E\u9879\u300C${control.name}\u300D`, () => this.renderControl(list, control, section.controls[i + 1]));
-      }
-      for (const row of section.info ?? []) {
-        this.safe(list, `\u5C55\u793A\u9879\u300C${row.name}\u300D`, () => this.renderInfoRow(list, row));
-      }
-      if (section.pending && section.pending.length > 0) {
-        card.createEl("p", {
-          cls: "cf-section__pending",
-          text: `\u5DF2\u5F52\u5165\u672C\u7C7B\u3001\u5C1A\u672A\u63A5\u7EBF\uFF1A${section.pending.join("\u3001")}\u3002\u5B83\u4EEC\u4E0D\u4F1A\u51FA\u73B0\u5728\u5DE5\u5177\u6761\u4E0A\uFF0C\u7B49\u63A5\u7EBF\u540E\u81EA\u52A8\u51FA\u73B0\u3002`
-        });
+    }
+    const controls = section.controls ?? [];
+    const hasInfo = (section.info ?? []).length > 0 || Boolean(section.pending && section.pending.length > 0);
+    if (controls.length === 0 && (section.panels ?? []).length > 0 && !hasInfo) return;
+    const list = bodyEl.createDiv({ cls: "cf-group__controls" });
+    for (let i = 0; i < controls.length; i++) {
+      const control = controls[i];
+      if (control.kind === "prompt") continue;
+      this.safe(list, `\u8BBE\u7F6E\u9879\u300C${control.name}\u300D`, () => this.renderControl(list, control, controls[i + 1]));
+    }
+    for (const row of section.info ?? []) {
+      this.safe(list, `\u5C55\u793A\u9879\u300C${row.name}\u300D`, () => this.renderInfoRow(list, row));
+    }
+    if (section.pending && section.pending.length > 0) {
+      bodyEl.createEl("p", {
+        cls: "cf-group__pending",
+        text: `\u5DF2\u5F52\u5165\u672C\u7C7B\u3001\u5C1A\u672A\u63A5\u7EBF\uFF1A${section.pending.join("\u3001")}\u3002\u5B83\u4EEC\u4E0D\u4F1A\u51FA\u73B0\u5728\u5DE5\u5177\u6761\u4E0A\uFF0C\u7B49\u63A5\u7EBF\u540E\u81EA\u52A8\u51FA\u73B0\u3002`
+      });
+    }
+  }
+  /** 非折叠分节标题：用 Obsidian 原生 Setting.setHeading()（官方 Settings 文档写法） */
+  renderHeading(card, section) {
+    const heading = new obsidian2.Setting(card).setName(section.title).setHeading();
+    heading?.settingEl?.addClass?.("cf-group__heading");
+    const host = heading?.nameEl ?? heading?.settingEl;
+    if (section.icon && host) {
+      const ic = this.iconInto(host, section.icon, "cf-icon cf-group__icon");
+      try {
+        if (ic && typeof host.prepend === "function") host.prepend(ic);
+      } catch {
       }
     }
   }
   /**
-   * 可折叠分节的标题行：整行是一个按钮。
-   *
-   * 点击区做成整行而不是只有左边的小三角：这一行的目的就是让人快点收起/展开，
-   * 让用户瞄准一个 16px 的三角没有道理。`aria-expanded` 同步写在按钮上，
-   * 键盘与读屏才知道当前是开是合。
+   * 可折叠分节的标题行：整行是一个按钮；chevron 用 setIcon() 注入 Obsidian 内置 Lucide 图标。
+   * aria-expanded 同步写在按钮上，键盘与读屏才知道当前是开是合。
    */
   renderSectionHead(card, section) {
     const collapsed = this.isCollapsed(section);
-    const head = card.createEl("button", { cls: "cf-section__head" });
+    const head = card.createEl("button", { cls: "cf-group__head" });
     head.setAttribute("type", "button");
     head.setAttribute("aria-expanded", collapsed ? "false" : "true");
-    head.createSpan({ cls: "cf-section__chevron", attr: { "aria-hidden": "true" } });
-    const title = head.createSpan({ cls: "cf-section__title" });
+    this.iconInto(head, collapsed ? "chevron-right" : "chevron-down", "cf-icon cf-group__chevron");
+    if (section.icon) this.iconInto(head, section.icon, "cf-icon");
+    const title = head.createSpan({ cls: "cf-group__title" });
     title.setText(section.title);
     if (collapsed && section.summary) {
-      head.createSpan({ cls: "cf-section__summary", text: section.summary });
+      head.createSpan({ cls: "cf-group__summary", text: section.summary });
     }
     head.addEventListener("click", () => this.toggleSection(section, this.isCollapsed(section)));
   }
@@ -5589,8 +5688,115 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
       diag(`\u8BB0\u4F4F\u5206\u7EC4\u300C${section.id}\u300D\u6298\u53E0\u72B6\u6001\u5931\u8D25\uFF1A${errText(e)}`);
     });
   }
+  // ---------------- 概览页区块 ----------------
+  renderCustom(parent, name) {
+    switch (name) {
+      case "overview-guide":
+        this.renderOverviewGuide(parent);
+        return;
+      case "overview-status":
+        this.renderOverviewStatus(parent);
+        return;
+      case "overview-cost":
+        this.renderOverviewCost(parent);
+        return;
+      case "overview-shortcuts":
+        this.renderOverviewShortcuts(parent);
+        return;
+      default:
+        return;
+    }
+  }
+  renderOverviewGuide(parent) {
+    const wrap = parent.createDiv({ cls: "cf-guide" });
+    const steps = [
+      { icon: "key-round", text: "\u586B\u5199\u63A5\u53E3\u5730\u5740\u3001API Key \u4E0E\u6A21\u578B\u540D", btn: "\u53BB\u586B\u5199", tab: "ai" },
+      { icon: "send", text: "\u52FE\u9009\u300C\u2461 \u53D1\u9001\u786E\u8BA4\u300D", btn: "\u53BB\u786E\u8BA4", tab: "ai" },
+      { icon: "align-left", text: "\u53BB\u300C\u6392\u7248\u300D\u6216\u300C\u4E0A\u8272\u300D\u4F7F\u7528", btn: "\u53BB\u6392\u7248", tab: "typeset" }
+    ];
+    steps.forEach((s, i) => {
+      const row = wrap.createDiv({ cls: "cf-guide__row" });
+      row.createSpan({ cls: "cf-guide__num", text: String(i + 1) });
+      this.iconInto(row, s.icon, "cf-icon");
+      row.createSpan({ cls: "cf-guide__text", text: s.text });
+      const btn = row.createEl("button", { cls: "cf-guide__btn", attr: { type: "button" } });
+      btn.setText ? btn.setText(s.btn) : btn.textContent = s.btn;
+      btn.addEventListener("click", () => this.switchTab(s.tab));
+    });
+  }
+  renderOverviewStatus(parent) {
+    const verified = typeof this.plugin.isKeyVerified === "function" && this.plugin.isKeyVerified() === true;
+    const consent = this.plugin.settings?.consentAccepted === true;
+    const modelName = String(this.plugin.settings?.model?.model ?? "");
+    const wrap = parent.createDiv({ cls: "cf-status" });
+    const items = [
+      { ok: verified, label: "\u6A21\u578B\u8FDE\u63A5", value: verified ? `\u5DF2\u8FDE\u63A5 \xB7 ${modelName}` : "\u672A\u914D\u7F6E" },
+      { ok: verified, label: "API Key", value: verified ? "\u5DF2\u4FDD\u5B58" : "\u672A\u4FDD\u5B58" },
+      { ok: consent, label: "\u53D1\u9001\u786E\u8BA4", value: consent ? "\u5DF2\u540C\u610F" : "\u672A\u786E\u8BA4" }
+    ];
+    for (const it of items) {
+      const box = wrap.createDiv({ cls: "cf-status__item" + (it.ok ? " is-ok" : "") });
+      this.iconInto(box, it.ok ? "check" : "info", "cf-icon");
+      box.createSpan({ cls: "cf-status__label", text: it.label });
+      box.createSpan({ cls: "cf-status__value", text: it.value });
+    }
+  }
+  renderOverviewCost(parent) {
+    const settings = this.plugin.settings;
+    const price = resolvePrice({ model: settings.model.model, manual: settings.tokenPrice });
+    const summary = summarizeCost(this.plugin.usageLedger ?? {}, price);
+    const wrap = parent.createDiv({ cls: "cf-cost cf-cost--summary" });
+    const row = wrap.createDiv({ cls: "cf-cost__row" });
+    const cells = [
+      { label: "\u4ECA\u65E5\u82B1\u8D39", cost: summary.today },
+      { label: "\u672C\u6708\u82B1\u8D39", cost: summary.month }
+    ];
+    for (const cell of cells) {
+      const box = row.createDiv({ cls: "cf-cost__cell" });
+      box.createDiv({ cls: "cf-cost__label", text: cell.label });
+      box.createDiv({
+        cls: "cf-cost__value",
+        text: cell.cost === null ? summary.tokens.input + summary.tokens.cachedInput + summary.tokens.output > 0 ? "\u7B97\u4E0D\u51FA" : "\xA50" : formatCost(cell.cost)
+      });
+    }
+    const snap = this.plugin.lastBalance;
+    const bal = wrap.createDiv({ cls: "cf-cost__summary-balance" });
+    const head = bal.createDiv({ cls: "cf-cost__balance-head" });
+    head.createSpan({ text: "\u5B98\u65B9\u8D26\u6237\u4F59\u989D" });
+    head.createSpan({ cls: "cf-cost__updated", text: `\u66F4\u65B0\u65F6\u95F4\uFF1A${formatUpdatedAt(snap?.updatedAt ?? "")}` });
+    const valText = snap && snap.infos && snap.infos.length > 0 ? snap.infos.map((info) => formatBalance(info.total, info.currency)).join(" \xB7 ") : "\u672A\u67E5\u8BE2";
+    bal.createDiv({ cls: "cf-cost__value", text: valText });
+    const refresh = bal.createEl("button", { cls: "cf-cost__refresh", attr: { type: "button" } });
+    this.iconInto(refresh, "refresh-cw", "cf-icon");
+    refresh.createSpan({ text: this.balanceBusy ? "\u5237\u65B0\u4E2D\u2026" : "\u5237\u65B0\u4F59\u989D" });
+    refresh.setAttribute("aria-label", "\u5411\u5B98\u65B9\u63A5\u53E3\u67E5\u8BE2\u4E00\u6B21\u8D26\u6237\u4F59\u989D");
+    refresh.title = "\u5411\u5B98\u65B9\u63A5\u53E3\u67E5\u8BE2\u4E00\u6B21\u8D26\u6237\u4F59\u989D";
+    if (this.balanceBusy) refresh.disabled = true;
+    else refresh.addEventListener("click", () => void this.onRefreshBalance());
+  }
+  renderOverviewShortcuts(parent) {
+    const row = parent.createDiv({ cls: "cf-shortcuts" });
+    const add = (label, icon, fn) => {
+      const b = row.createEl("button", { cls: "cf-shortcut", attr: { type: "button" } });
+      this.iconInto(b, icon, "cf-icon");
+      b.createSpan({ text: label });
+      b.addEventListener("click", fn);
+    };
+    add("\u7F16\u8F91\u6392\u7248\u8BBE\u7F6E", "align-left", () => this.switchTab("typeset"));
+    add("\u6253\u5F00\u4E0A\u8272\u9762\u677F", "palette", () => {
+      try {
+        this.app?.setting?.close?.();
+      } catch {
+      }
+      try {
+        void this.plugin.openPreview?.();
+      } catch {
+      }
+    });
+    add("\u6A21\u578B\u4E0E\u8D39\u7528", "key-round", () => this.switchTab("ai"));
+  }
   /**
-   * 花费与余额面板（AI 页「Token 花费与账户余额」）。
+   * 花费与余额面板（模型与费用页）。
    *
    * 数据三来源，各自的「可信度」不同，界面上必须分开说：
    *   1. 今日 / 本月 / 累计花费 —— 本地账本按天累加，**按单价估算**，
@@ -5674,11 +5880,9 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
       cls: "cf-cost__updated",
       text: `\u66F4\u65B0\u65F6\u95F4\uFF1A${formatUpdatedAt(this.plugin.lastBalance?.updatedAt ?? "")}`
     });
-    const refresh = bal.createEl("button", {
-      cls: "cf-cost__refresh",
-      text: this.balanceBusy ? "\u5237\u65B0\u4E2D\u2026" : "\u5237\u65B0\u4F59\u989D"
-    });
-    refresh.setAttribute("type", "button");
+    const refresh = bal.createEl("button", { cls: "cf-cost__refresh", attr: { type: "button" } });
+    this.iconInto(refresh, "refresh-cw", "cf-icon");
+    refresh.createSpan({ text: this.balanceBusy ? "\u5237\u65B0\u4E2D\u2026" : "\u5237\u65B0\u4F59\u989D" });
     refresh.setAttribute("aria-label", "\u5411\u5B98\u65B9\u63A5\u53E3\u67E5\u8BE2\u4E00\u6B21\u8D26\u6237\u4F59\u989D");
     refresh.title = "\u5411\u5B98\u65B9\u63A5\u53E3\u67E5\u8BE2\u4E00\u6B21\u8D26\u6237\u4F59\u989D";
     if (this.balanceBusy) {
@@ -5741,18 +5945,15 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
    */
   renderInfoRow(parent, row) {
     const setting = new obsidian2.Setting(parent).setName(row.name);
-    if (row.desc) setting.setDesc(row.desc);
+    if (row.desc) setting.setDesc(String(row.desc).replace("{version}", readVersion(this.plugin)));
     if (!row.link) return;
     const { label, url } = row.link;
+    if (!url) return;
     setting.addButton((b) => {
       b.setButtonText(label);
-      if (!url) {
-        b.setDisabled(true);
-        b.setTooltip("\u94FE\u63A5\u5F85\u8865\u5145");
-        return;
-      }
-      b.onClick(() => window.open(url, "_blank", "noopener,noreferrer"));
+      if (typeof b.setIcon === "function") b.setIcon("external-link");
       b.setTooltip(url);
+      b.onClick(() => window.open(url, "_blank", "noopener,noreferrer"));
     });
   }
   renderControl(parent, spec, prompt) {
@@ -5784,19 +5985,22 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
           })
         );
         break;
-      case "pick":
-        row.addToggle((t) => {
-          const picks = this.plugin.settings.oneClickPicks ?? [];
-          const key = spec.pickKey ?? "";
-          t.setValue(picks.length === 0 ? true : picks.includes(key));
-          t.onChange(async (v) => {
-            const cur = this.plugin.settings.oneClickPicks ?? [];
-            const base = cur.length === 0 ? FEATURE_META.filter((f) => this.plugin.settings.features[f.key] === true).map((f) => f.key) : cur;
-            const next = v ? [...base.filter((k) => k !== key), key] : base.filter((k) => k !== key);
-            await this.commit(spec, next);
+      case "state": {
+        const featureKey = spec.featureKey;
+        const curState = featureStateOf(this.plugin.settings, featureKey);
+        row.addDropdown((d) => {
+          d.addOptions(Object.fromEntries(FEATURE_STATES.map((o) => [o.value, o.label])));
+          d.setValue(curState);
+          d.onChange(async (v) => {
+            const next = applyFeatureState(this.plugin.settings, featureKey, String(v));
+            this.plugin.settings.features = next.features;
+            this.plugin.settings.oneClickPicks = next.oneClickPicks;
+            await this.plugin.saveSettings();
+            this.applyAfter(spec);
           });
         });
         break;
+      }
       case "number":
         row.addText((t) => {
           t.inputEl.type = "number";
@@ -5855,10 +6059,10 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
   renderRiskBadge(parent, risk) {
     const badge = parent.createSpan({
       cls: "cf-risk-badge",
-      text: risk.label,
-      attr: { title: risk.detail, "aria-label": `${risk.label}\uFF1A${risk.detail}` }
+      attr: { title: risk.detail, "aria-label": `${risk.label}\uFF1A${risk.detail}`, tabindex: "0" }
     });
-    badge.setAttribute("tabindex", "0");
+    this.iconInto(badge, "alert-triangle", "cf-icon cf-risk-badge__icon");
+    badge.createSpan({ cls: "cf-risk-badge__label", text: risk.label });
   }
   /**
    * 提示词抽屉：行尾按钮开关，展开后在开关行下方画只读框与编辑按钮。
@@ -5874,12 +6078,13 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
     const settings = this.plugin.settings;
     const edited = Boolean((settings.taskPrompts ?? {})[key]);
     const editing = this.editingPrompt === key;
-    const groupOpen = !block.closest(".cf-section--collapsed");
+    const groupOpen = !block.closest(".cf-group--collapsed");
     const open = editing || groupOpen && this.openPrompts.has(key);
     row.addButton((cb) => {
       cb.buttonEl.addClass("cf-prompt-toggle");
       if (edited) cb.buttonEl.addClass("cf-prompt-toggle--edited");
       cb.buttonEl.setAttribute("aria-expanded", open ? "true" : "false");
+      if (typeof cb.setIcon === "function") cb.setIcon("file-text");
       cb.setButtonText(open ? "\u6536\u8D77\u63D0\u793A\u8BCD" : "\u63D0\u793A\u8BCD").setTooltip(edited ? "\u67E5\u770B\u6216\u4FEE\u6539\u8FD9\u6BB5\u63D0\u793A\u8BCD\uFF08\u5DF2\u81EA\u5B9A\u4E49\uFF09" : "\u67E5\u770B\u6216\u4FEE\u6539\u8FD9\u6BB5\u63D0\u793A\u8BCD").onClick(() => {
         if (open) this.openPrompts.delete(key);
         else this.openPrompts.add(key);
@@ -5940,21 +6145,25 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
       this.renderPromptEditActions(wrap, key);
       return;
     }
-    setting.addButton(
-      (b) => (b.buttonEl.addClass("cf-prompt-edit"), b).setButtonText("\u7F16\u8F91").setTooltip("\u89E3\u9501\u8FD9\u6BB5\u63D0\u793A\u8BCD\u4EE5\u4FBF\u4FEE\u6539").onClick(() => {
+    setting.addButton((b) => {
+      b.buttonEl.addClass("cf-prompt-edit");
+      if (typeof b.setIcon === "function") b.setIcon("pencil");
+      return b.setButtonText("\u7F16\u8F91").setTooltip("\u89E3\u9501\u8FD9\u6BB5\u63D0\u793A\u8BCD\u4EE5\u4FBF\u4FEE\u6539").onClick(() => {
         this.editingPrompt = key;
         this.editingPromptDraft = edited ? settings.taskPrompts[key] : TASK_SECTIONS[key];
         this.display();
-      })
-    );
+      });
+    });
     if (edited) {
-      setting.addButton(
-        (b) => (b.buttonEl.addClass("cf-prompt-restore"), b).setButtonText("\u6062\u590D\u9ED8\u8BA4").setTooltip("\u5220\u9664\u81EA\u5B9A\u4E49\u5185\u5BB9\uFF0C\u6539\u56DE\u5185\u7F6E\u63D0\u793A\u8BCD").onClick(async () => {
+      setting.addButton((b) => {
+        b.buttonEl.addClass("cf-prompt-restore");
+        if (typeof b.setIcon === "function") b.setIcon("rotate-ccw");
+        return b.setButtonText("\u6062\u590D\u9ED8\u8BA4").setTooltip("\u5220\u9664\u81EA\u5B9A\u4E49\u5185\u5BB9\uFF0C\u6539\u56DE\u5185\u7F6E\u63D0\u793A\u8BCD").onClick(async () => {
           delete settings.taskPrompts[key];
           await this.plugin.saveSettings();
           this.display();
-        })
-      );
+        });
+      });
     }
   }
   /**
@@ -5998,6 +6207,8 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
       const shown = action.id === "test-key" && verified ? { id: "clear-key", label: "\u5220\u9664", tooltip: "\u6E05\u9664\u5DF2\u68C0\u6D4B\u901A\u8FC7\u7684 Key\uFF0C\u6E05\u7A7A\u540E\u53EF\u4EE5\u91CD\u65B0\u586B\u5199" } : action;
       setting.addButton((b) => {
         b.setButtonText(shown.label);
+        const icon = shown.id === "clear-key" ? "rotate-ccw" : shown.id === "fetch-models" ? "download" : shown.id === "test-key" ? "check" : null;
+        if (icon && typeof b.setIcon === "function") b.setIcon(icon);
         if (shown.tooltip) b.setTooltip(shown.tooltip);
         b.onClick(async () => {
           await this.runAction(shown.id);
@@ -6107,15 +6318,22 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
    */
   renderFoot(parent) {
     const version = readVersion(this.plugin);
-    const total = allControls(SETTINGS_TABS).length;
     const foot = parent.createDiv({ cls: "cf-settings__foot" });
-    foot.createEl("span", {
-      text: `color-format ${version} \xB7 ${SETTINGS_TABS.length} \u4E2A\u5206\u7C7B / ${total} \u884C\u8BBE\u7F6E`
-    });
-    foot.createEl("span", {
-      cls: "cf-settings__foot-sep",
-      text: this.stats.failures === 0 ? "\xB7 \u5168\u90E8\u6E32\u67D3\u6210\u529F" : `\xB7 ${this.stats.failures} \u5757\u6E32\u67D3\u5931\u8D25`
-    });
+    foot.createSpan({ cls: "cf-settings__version", text: `v${version}` });
+    if (this.stats.failures > 0) {
+      foot.createSpan({ cls: "cf-settings__foot-error", text: `\u6709 ${this.stats.failures} \u5757\u672A\u6E32\u67D3\uFF0C\u8BE6\u89C1\u8BCA\u65AD\u65E5\u5FD7` });
+      const btn = foot.createEl("button", { cls: "cf-settings__copy", attr: { type: "button" } });
+      btn.setText ? btn.setText("\u590D\u5236\u8BCA\u65AD\u4FE1\u606F") : btn.textContent = "\u590D\u5236\u8BCA\u65AD\u4FE1\u606F";
+      btn.addEventListener("click", () => {
+        const payload = JSON.stringify({ version, failures: this.stats.failures, controls: this.stats.controls, tabs: SETTINGS_TABS.length });
+        try {
+          void navigator.clipboard?.writeText?.(payload);
+          new obsidian2.Notice("\u5DF2\u590D\u5236\u8BCA\u65AD\u4FE1\u606F");
+        } catch {
+          new obsidian2.Notice("\u65E0\u6CD5\u8BBF\u95EE\u526A\u8D34\u677F");
+        }
+      });
+    }
   }
 };
 function describe(e) {

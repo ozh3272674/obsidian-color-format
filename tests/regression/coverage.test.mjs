@@ -35,19 +35,19 @@ test("prompt assemble: 技能提示词截断到 32000 字、仅补标点约束�
   assert.match(none, /全文分段处理/);
 });
 
-test("S36 / R8: 设置页四个 tab，自动标注标题在规则分节且单独挂风险角标", () => {
+test("S36 / R8: 设置页五个 tab，自动标注标题在规则分节且单独挂风险角标", () => {
   const tabs = cf.SETTINGS_TABS;
-  assert.deepEqual(tabs.map((t) => t.id), ["ai", "organizer", "typeset", "palette", "about"]);
+  assert.deepEqual(tabs.map((t) => t.id), ["overview", "typeset", "palette", "organizer", "ai"]);
   const typeset = tabs.find((t) => t.id === "typeset");
-  const ruleSection = typeset.sections.find((s) => s.id === "typeset-rule");
+  const ruleSection = typeset.sections.find((s) => s.id === "typeset-rules");
   const auto = ruleSection.controls.find((c) => c.path === "autoNumberHeadings");
   assert.ok(auto, "自动标注标题控件必须存在");
   assert.equal(auto.risk?.label, "会改原文");
-  assert.match(auto.desc, /章节标题保护/);
+  assert.ok(typeof auto.risk?.detail === "string" && auto.risk.detail.length > 0);
   assert.equal(auto.desc.includes("不会出现在工具条上"), false);
 
   const aiSection = typeset.sections.find((s) => s.id === "typeset-ai");
-  const riskyControls = aiSection.controls.filter((c) => c.risk);
+  const riskyControls = aiSection.controls.filter((c) => c.kind === "state" && c.risk);
   assert.equal(riskyControls.length, cf.AI_FEATURES.filter((f) => f.risky).length);
   assert.ok(riskyControls.length > 0);
 });
@@ -217,7 +217,8 @@ test("B-23（裁决11）: requireReview/oneClickPicks 补 UI，detectChapterTitl
   const typeset = cf.SETTINGS_TABS.find((t) => t.id === "typeset");
   const controls = typeset.sections.flatMap((s) => s.controls || []);
   assert.ok(controls.some((c) => c.path === "requireReview" && c.kind === "toggle"));
-  assert.ok(controls.some((c) => c.kind === "pick" && c.path === "oneClickPicks" && c.pickKey));
+  assert.ok(controls.some((c) => c.kind === "state" && c.path.startsWith("features.") && c.featureKey));
+  assert.equal(controls.some((c) => c.kind === "pick"), false);
   assert.equal(controls.some((c) => c.kind === "slider"), false);
   const merged = cf.mergeSettings({ detectChapterTitles: false, scope: "selection" });
   assert.equal(merged.detectChapterTitles, true);

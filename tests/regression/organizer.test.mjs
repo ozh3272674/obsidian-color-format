@@ -675,9 +675,9 @@ test("organizer: 设置默认值、旧配置兼容与设置页新 tab", () => {
   assert.equal(custom.docOrganizer.previewBeforeApply, false);
   assert.equal(custom.docOrganizer.recursive, false);
   assert.equal(custom.docOrganizer.backupDir, "我的备份");
-  assert.deepEqual(cf.SETTINGS_TABS.map((t) => t.id), ["ai", "organizer", "typeset", "palette", "about"]);
+  assert.deepEqual(cf.SETTINGS_TABS.map((t) => t.id), ["overview", "typeset", "palette", "organizer", "ai"]);
   const tab = cf.SETTINGS_TABS.find((t) => t.id === "organizer");
-  assert.equal(tab.title, "文档整理小助手");
+  assert.equal(tab.title, "文档整理");
   const paths = tab.sections.flatMap((s) => s.controls).map((c) => c.path);
   assert.ok(paths.includes("docOrganizer.previewBeforeApply"));
   assert.ok(paths.includes("docOrganizer.recursive"));

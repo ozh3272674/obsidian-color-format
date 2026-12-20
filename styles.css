@@ -179,22 +179,15 @@
 
 /* ==================== 设置页 ====================
  *
- * 2026-12-03 整体重做，参照 obsidian-wechat-converter 的设置界面
- * （分析见 docs/对参考插件的设计分析.md）。四层结构：
- *   页标题 h2 → tab 条（下划线）→ tab 说明句 → 折叠卡 → 卡内小节 → 控件行
- * 与旧版最大的不同：可折叠组从「一节一张卡」改成「一组一张卡，组内小节无框」，
- * 多出一层，用来同时表达「这几节属于同一件事」和「这一节里是哪几行」。
+ * 2026-12-20 重构（v0.2.0 方案 S3），依据 Obsidian 官方文档：
+ *   - Plugins › User interface › Settings（No top-level heading / One control per setting row / desc 保持一句话）
+ *   - Plugins › User interface › Icons（setIcon + 内置 Lucide 图标；--icon-size 控制大小）
+ *   - Reference › CSS variables（只用 var(--...) 变量；不写死颜色）
  *
- * 间距与字号走 --cf-* 刻度（4/8/12/16/24 · 11/12/13/14/18），但**颜色仍全用
- * Obsidian 变量**：参考插件硬编码了一套 --apple-* 色值，换主题后不会跟着变，
- * 在我这套需要兼容明暗主题的插件里是负担。
- *
- * 参考插件还有两处**刻意没跟**：
- *   1) 吸顶 tab 条 —— 要加负边距抵消外壳 padding，而 Obsidian 1.4/1.13 的
- *      内边距不同（32px / 48px），得运行时读 computed 再写内联样式，等于
- *      新开一条会坏的路，收益只是「少滚一下」。
- *   2) 卡内输入框 112px —— 那是给颜色值/尺寸这类短值准备的；本插件的文本框
- *      装的是路径、Key、技能目录，压到 112px 会变成横向滚动的一条缝。
+ * 视觉语言：宿主背景色 + 强调色 1px 细边框 + 图标。
+ *   - 分组卡：--background-secondary 底 + 1px --background-modifier-border；聚焦 / 就绪时换 1px --interactive-accent
+ *   - 激活 tab：--background-secondary 底 + 1px --interactive-accent 边框 + accent 图标
+ *   - 不做大色块填充、渐变、投影；不使用 !important
  */
 
 .cf-settings {
@@ -202,162 +195,146 @@
   --cf-space-2: 8px;
   --cf-space-3: 12px;
   --cf-space-4: 16px;
-  --cf-space-6: 24px;
-
-  --cf-radius-sm: 4px;
-  --cf-radius-md: 8px;
-  --cf-radius-lg: 12px;
 
   --cf-font-xs: 11px;
   --cf-font-sm: 12px;
   --cf-font-md: 13px;
   --cf-font-lg: 14px;
-  --cf-font-xl: 18px;
-
-  /* 卡片与内部细线共用一个「更淡一点的边框色」，
-     全站只用这一个表达式，改深改浅只改一处 */
-  --cf-hairline: color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
 }
 
-/* 页标题：只写插件名（外壳已经说明了这是「设置」） */
-.cf-settings__title {
-  margin: 0 0 var(--cf-space-1);
-  padding: 0;
-  font-size: var(--cf-font-xl);
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--text-normal);
+/* 统一图标容器：尺寸走宿主 --icon-size，颜色继承 currentColor 或显式变量 */
+.cf-settings .cf-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  --icon-size: var(--icon-size-m);
+  color: currentColor;
+  line-height: 1;
 }
 
-/* tab 条：下划线式，与参考插件同款；不做吸顶（理由见段首） */
+.cf-settings .cf-icon svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+/* ---------- 顶部 tab 条 ---------- */
 .cf-settings__tabs {
   display: flex;
-  gap: 0;
-  margin: var(--cf-space-4) 0;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 var(--cf-space-4);
+  padding-bottom: var(--cf-space-2);
   border-bottom: 1px solid var(--background-modifier-border);
-  overflow-x: auto;
-  white-space: nowrap;
 }
 
 .cf-settings__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   flex-shrink: 0;
-  padding: 8px 20px;
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
+  height: auto;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-m);
   background: transparent;
   box-shadow: none;
   color: var(--text-muted);
   font-size: var(--cf-font-lg);
   font-weight: 500;
+  line-height: 1.4;
   cursor: pointer;
   user-select: none;
-  transition: color 0.15s, border-color 0.15s;
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+}
+
+.cf-settings__tab .cf-settings__tab-icon {
+  --icon-size: var(--icon-size-s);
+  color: var(--text-muted);
 }
 
 .cf-settings__tab:hover {
   color: var(--text-normal);
-  background: transparent;
+  background: var(--background-modifier-hover);
+  border-color: transparent;
 }
 
 .cf-settings__tab.is-active {
-  color: var(--text-accent);
-  border-bottom-color: var(--text-accent);
+  color: var(--text-normal);
+  background: var(--background-secondary);
+  border-color: var(--interactive-accent);
+}
+
+.cf-settings__tab.is-active .cf-settings__tab-icon {
+  color: var(--interactive-accent);
 }
 
 .cf-settings__tab:focus-visible {
   outline: 2px solid var(--interactive-accent);
-  outline-offset: -2px;
-  border-radius: var(--cf-radius-sm) var(--cf-radius-sm) 0 0;
+  outline-offset: 2px;
 }
 
 .cf-settings__panel[hidden] {
   display: none;
 }
 
-/* 每个 tab 顶部那句判据：压在 tab 条下面，比正文弱一级 */
 .cf-settings__lead {
-  margin: -2px 0 var(--cf-space-4);
+  margin: 0 0 var(--cf-space-4);
   font-size: var(--cf-font-sm);
   line-height: 1.55;
   color: var(--text-muted);
 }
 
-/* ------------------------------------------------------------
-   卡片：可折叠组 = 一张带边框的卡；普通页 = 每节一张卡
-   ------------------------------------------------------------ */
-.cf-section {
-  margin: 0 0 var(--cf-space-4);
-  border: 1px solid var(--cf-hairline);
-  border-radius: var(--cf-radius-md);
-  background: var(--background-primary);
+/* ---------- 分组卡 ---------- */
+.cf-group {
+  margin: 0 0 var(--cf-space-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
   overflow: hidden;
+  transition: border-color 0.15s ease;
 }
 
-/* 普通页的卡：没有标题行，标题与内容一起缩进 */
-.cf-section > .cf-section__title {
-  margin: var(--cf-space-4) var(--cf-space-4) var(--cf-space-1);
-  font-size: var(--cf-font-lg);
+.cf-group:focus-within {
+  border-color: var(--interactive-accent);
+}
+
+.cf-group--ok {
+  border-color: var(--interactive-accent);
+}
+
+/* 非折叠分组的标题：Setting.setHeading() 生成的行 */
+.cf-group > .setting-item-heading {
+  padding: 10px 16px 4px;
+  border-top: none;
+  background: transparent;
+}
+
+.cf-group > .setting-item-heading .setting-item-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--cf-font-md);
   font-weight: 600;
-  line-height: 1.35;
-}
-
-.cf-section > .cf-section__desc {
-  margin: 0 var(--cf-space-4) var(--cf-space-1);
-}
-
-.cf-section > .cf-section__controls {
-  padding: 0 var(--cf-space-4) var(--cf-space-1);
-}
-
-.cf-section > .cf-section__pending {
-  margin: var(--cf-space-2) var(--cf-space-4) var(--cf-space-3);
-}
-
-/* 卡内小节（可折叠组里的一节）：用一条上细线分开，自己不再画框 */
-.cf-section__body {
-  padding: 0 var(--cf-space-4) var(--cf-space-1);
-}
-
-.cf-section__body + .cf-section__body {
-  border-top: 1px solid var(--cf-hairline);
-  padding-top: var(--cf-space-2);
-}
-
-/* 小节标题：比控件名还小一级、加重，起「标签」作用而不是「标题」作用 */
-.cf-section__body > .cf-section__title {
-  margin: var(--cf-space-3) 0 0;
-  font-size: var(--cf-font-sm);
-  font-weight: 600;
-  letter-spacing: 0.1px;
   color: var(--text-normal);
 }
 
-.cf-section__body > .cf-section__title:first-child {
-  margin-top: var(--cf-space-3);
-}
-
-.cf-section__desc {
-  font-size: var(--cf-font-sm);
+.cf-group__icon {
+  --icon-size: var(--icon-size-s);
   color: var(--text-muted);
-  margin: 2px 0 0;
-  line-height: 1.55;
 }
 
-/* ============ 可折叠分节的标题行 ============
-   整行是一个按钮，底色比卡身浅一档，收起时右侧回显一句统计。
-   箭头用 CSS 画的折角（参考插件同款），不引图标——图标在不同主题/图标包里
-   粗细不一，会和原生设置页的线性图标打架。 */
-.cf-section__head {
+/* 折叠头：整行按钮 + setIcon 注入的 chevron */
+.cf-group__head {
   display: flex;
   align-items: center;
-  gap: var(--cf-space-2);
+  gap: 6px;
   width: 100%;
   margin: 0;
-  padding: var(--cf-space-3) var(--cf-space-4);
+  padding: 10px 16px;
   border: none;
   border-radius: 0;
-  background: color-mix(in srgb, var(--background-secondary) 72%, transparent);
+  background: transparent;
   box-shadow: none;
   text-align: left;
   cursor: pointer;
@@ -366,44 +343,28 @@
   font-size: var(--cf-font-md);
   font-weight: 600;
   line-height: 1.4;
-  transition: background-color 0.2s ease;
+  transition: background-color 0.15s ease;
 }
 
-.cf-section__head:hover {
-  background: color-mix(in srgb, var(--background-modifier-hover) 70%, transparent);
-  color: var(--text-normal);
+.cf-group__head:hover {
+  background: var(--background-modifier-hover);
 }
 
-.cf-section__head:focus-visible {
+.cf-group__head:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: -2px;
 }
 
-/* 展开时朝上，收起时朝下——与参考插件的 details 箭头方向一致 */
-.cf-section__chevron {
-  flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
-  border-right: 2px solid var(--text-muted);
-  border-bottom: 2px solid var(--text-muted);
-  transform: rotate(-135deg) translate(-1px, -1px);
-  transition: transform 0.2s ease;
+.cf-group__head .cf-icon {
+  --icon-size: var(--icon-size-s);
+  color: var(--text-muted);
 }
 
-.cf-section--collapsed .cf-section__chevron {
-  transform: rotate(45deg) translate(-1px, -1px);
-}
-
-.cf-section__head .cf-section__title {
-  margin: 0;
-  font-size: inherit;
-  font-weight: inherit;
-  line-height: inherit;
+.cf-group__title {
   min-width: 0;
 }
 
-/* 收起后出现的统计：始终贴右，标题再长也不会把它挤到换行 */
-.cf-section__summary {
+.cf-group__summary {
   margin-left: auto;
   padding-left: var(--cf-space-2);
   font-size: var(--cf-font-xs);
@@ -414,35 +375,146 @@
   text-overflow: ellipsis;
 }
 
-/* 收起态：DOM 里只剩折叠卡本身与标题行（tab.ts 收起时不再建 body，
-   这组是为了「万一将来改成只藏不删」时仍能正确收起） */
-.cf-section--collapsed > .cf-section__body,
-.cf-section--collapsed > .cf-section__controls {
-  display: none;
+.cf-group__body {
+  padding: 0 16px 6px;
 }
 
-/* 收起时标题不再被 summary 挤，允许单行省略（R4 的截断已由窄屏 wrap 兜住） */
-.cf-section--collapsed .cf-section__head {
-  border-radius: var(--cf-radius-md);
+.cf-group__desc {
+  margin: 0 0 var(--cf-space-1);
+  font-size: var(--cf-font-sm);
+  line-height: 1.55;
+  color: var(--text-muted);
 }
 
-/* ============ 风险角标：「会改原文」 ============ */
-/* 名称是 14px/600 的正文，角标只能是比它更安静的一颗浅底药丸：
-   描边小框压在粗体旁边会被读成「误贴的标签」。 */
+.cf-group__pending {
+  margin: var(--cf-space-2) 0;
+  font-size: var(--cf-font-sm);
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+/* ---------- 控件行 ---------- */
+.cf-group__controls .setting-item,
+.cf-group > .setting-item {
+  padding: 12px 0;
+  border-top: 1px solid var(--background-modifier-border);
+  align-items: center;
+  gap: var(--cf-space-4);
+}
+
+.cf-group__controls > .setting-item:first-child,
+.cf-group__controls > .cf-prompt-block:first-child .setting-item {
+  border-top: none;
+  padding-top: var(--cf-space-2);
+}
+
+.cf-group__controls .setting-item-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-right: 0;
+}
+
+.cf-group__controls .setting-item-control {
+  flex: 0 0 auto;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--cf-space-2);
+  min-width: 0;
+}
+
+.cf-group__controls .setting-item-name {
+  font-size: var(--cf-font-lg);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-normal);
+}
+
+.cf-group__controls .setting-item-description {
+  margin-top: var(--cf-space-1);
+  font-size: var(--cf-font-sm);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* 右侧控件尺寸：短值成一条线，长文本另给宽度 */
+.cf-group__controls .setting-item-control > select,
+.cf-group__controls .setting-item-control > input[type='number'] {
+  width: 180px;
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+.cf-group__controls .setting-item-control > input[type='text'],
+.cf-group__controls .setting-item-control > input[type='password'] {
+  width: 280px;
+  flex: 0 1 280px;
+  min-width: 140px;
+  max-width: 100%;
+}
+
+.cf-group__controls .setting-item-control > input[type='range'] {
+  width: 160px;
+}
+
+.cf-group__controls .setting-item-control > .cf-prompt {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.cf-group__controls .setting-item-control textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* 带 textarea 的行：标签在上、整块控件在下 */
+.cf-group__controls .setting-item:has(> .setting-item-control textarea),
+.cf-group__controls .setting-item:has(> .setting-item-control > .cf-prompt__area) {
+  display: block;
+}
+
+.cf-group__controls .setting-item:has(> .setting-item-control textarea) > .setting-item-control,
+.cf-group__controls .setting-item:has(> .setting-item-control > .cf-prompt__area) > .setting-item-control {
+  margin-left: 0;
+  margin-top: var(--cf-space-2);
+  justify-content: flex-start;
+}
+
+.cf-group__controls .setting-item:has(> .setting-item-control textarea) > .setting-item-control > .cf-prompt {
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+/* 按钮里的图标不占额外高度（ButtonComponent.setIcon 生成的 svg 随文字） */
+.cf-settings button .cf-icon,
+.cf-settings button .svg-icon {
+  --icon-size: var(--icon-size-s);
+}
+
+/* ---------- 风险 / 属性徽标 ---------- */
 .cf-risk-badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   margin-left: 6px;
   padding: 0 6px;
-  border: none;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text-warning, #d08b28) 14%, transparent);
-  color: var(--text-warning, #d08b28);
+  border: 1px solid var(--text-warning);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-warning);
   font-size: var(--cf-font-xs);
   font-weight: 500;
-  line-height: 18px;
+  line-height: 17px;
   vertical-align: 1px;
   white-space: nowrap;
   cursor: help;
+}
+
+.cf-risk-badge__icon {
+  --icon-size: 12px;
 }
 
 .cf-risk-badge:focus-visible {
@@ -450,11 +522,9 @@
   outline-offset: 1px;
 }
 
-/* ============ 提示词抽屉：开关行尾按钮 + 展开区 ============ */
-/* 块本身不画边框：块里的第一行就是普通 .setting-item，
-   外面再套一层框会出现「框中框」，密集列表里很吵。 */
+/* ---------- 提示词抽屉 ---------- */
 .cf-prompt-block {
-  border-top: 1px solid var(--cf-hairline);
+  border-top: 1px solid var(--background-modifier-border);
 }
 
 .cf-prompt-block .cf-prompt-block__head {
@@ -462,7 +532,6 @@
 }
 
 .cf-prompt-block__head .setting-item-control {
-  /* 提示词按钮比开关宽，右栏不再强制最小宽度 */
   min-width: 0;
 }
 
@@ -474,7 +543,7 @@
   box-shadow: none;
 }
 
-/* 已自定义：按钮右上角一个小圆点（不用颜色单独传达，仍有无障碍读屏文案） */
+/* 已自定义：按钮右上角一个小圆点（不只靠颜色传达，仍有无障碍读屏文案） */
 .cf-prompt-toggle--edited::after {
   content: '';
   display: inline-block;
@@ -486,16 +555,13 @@
   vertical-align: 1px;
 }
 
-/* 抽屉：左侧竖线表示「这段属于上面那一行」 */
 .cf-prompt-drawer {
   margin: 0 0 var(--cf-space-1);
   padding-left: var(--cf-space-3);
-  border-left: 2px solid var(--cf-hairline);
+  border-left: 1px solid var(--interactive-accent);
 }
 
-/* 抽屉里的行不是列表项：它属于上面那一行，去掉自己的上边线，
-   竖线只画在抽屉容器上。选择器要带上层前缀才压得过两栏规则。 */
-.cf-section__controls .cf-prompt-drawer .setting-item,
+.cf-group__controls .cf-prompt-drawer .setting-item,
 .cf-prompt-drawer .setting-item:first-child {
   border-top: none;
   padding-top: 2px;
@@ -508,201 +574,426 @@
   color: var(--text-muted);
 }
 
-/* ------------------------------------------------------------
-   控件行（两栏）
-   ------------------------------------------------------------ */
-.cf-section__controls .setting-item {
-  padding: 14px 0;
-  border-top: 1px solid var(--cf-hairline);
-  /* 名称与控件严格两栏，右侧控件纵向对齐成一条线 */
-  align-items: center;
-  gap: var(--cf-space-4);
-}
-
-/* 首行特例：列表的第一行不画上边线，压在与标题/说明之间。
-   AI 功能的第一行现在包在 .cf-prompt-block 里，所以两个选择器都要写。 */
-.cf-section__controls > .setting-item:first-child,
-.cf-section__controls > .cf-prompt-block:first-child .setting-item {
-  border-top: none;
-  padding-top: var(--cf-space-2);
-}
-
-/* 名称列：允许收缩换行，但不被右侧控件挤压成逐字竖排 */
-.cf-section__controls .setting-item-info {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding-right: 0;
-}
-
-/* 控件列：靠右对齐，同类控件长度统一 */
-.cf-section__controls .setting-item-control {
-  flex: 0 0 auto;
-  margin-left: auto;
+/* 只读 / 编辑中的提示词文本框 */
+.cf-prompt {
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--cf-space-2);
-  min-width: 0;
-}
-
-/* 短值控件给一个固定宽度，让右侧成一条线；长文本控件单独放开（见下） */
-.cf-section__controls .setting-item-control > select,
-.cf-section__controls .setting-item-control > input[type='number'] {
-  width: 180px;
-  flex: 0 0 auto;
-  max-width: 100%;
-}
-
-/* 文本 / 密码框装的是路径、Key、模型名，长短差很多：
-   给一个「够读两段路径」的宽度并允许收缩，不按参考插件的 112px 定死 */
-.cf-section__controls .setting-item-control > input[type='text'],
-.cf-section__controls .setting-item-control > input[type='password'] {
-  width: 280px;
-  flex: 0 1 280px;
-  min-width: 140px;
-  max-width: 100%;
-}
-
-/* 带提示词/多行的行：控件列本身要让出宽度给 textarea（.cf-prompt 自己有 flex 基准） */
-.cf-section__controls .setting-item-control > .cf-prompt {
+  flex-direction: column;
+  gap: 6px;
   flex: 1 1 320px;
   min-width: 0;
-}
-
-/* 多行 textarea（技能目录说明等）：占满控件列，不按单行宽度定死。
-   min-width 必须为 0——240px 的硬下限会把左栏文字挤成一个字宽，
-   参考插件的做法是让 textarea 独占下一行（见下一条） */
-.cf-section__controls .setting-item-control textarea {
-  width: 100%;
-  min-width: 0;
   max-width: 100%;
 }
 
-/* 有 textarea 的行改上下两栏：参考插件里同样的行也是「标签在上、整块控件在下」，
-   挤在右侧会只剩一条缝，长段落根本读不了 */
-.cf-section__controls .setting-item:has(> .setting-item-control textarea),
-.cf-section__controls .setting-item:has(> .setting-item-control > .cf-prompt__area) {
-  display: block;
-}
-
-.cf-section__controls
-  .setting-item:has(> .setting-item-control textarea)
-  > .setting-item-control,
-.cf-section__controls
-  .setting-item:has(> .setting-item-control > .cf-prompt__area)
-  > .setting-item-control {
-  margin-left: 0;
-  margin-top: var(--cf-space-2);
-  justify-content: flex-start;
-}
-
-/* 上下两栏时，提示词块要占满整行：它的 320px flex 基准在块布局里不再生效，
-   不写这条 .cf-prompt 会缩到内容宽度，右边留一大块空白 */
-.cf-section__controls
-  .setting-item:has(> .setting-item-control textarea)
-  > .setting-item-control
-  > .cf-prompt {
-  flex: 1 1 auto;
+.cf-prompt__box {
   width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font-family: var(--font-monospace);
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 8px 10px;
+  border-radius: var(--radius-s);
+  white-space: pre-wrap;
 }
 
-/* 滑块轨道统一宽度 */
-.cf-section__controls .setting-item-control > input[type='range'] {
-  width: 160px;
+textarea.cf-prompt__box {
+  height: 96px;
+  min-height: 96px;
+  max-height: 60vh;
+  overflow: auto;
 }
 
-/* 名称：14px/600 —— 整页最重的一档正文，和参考插件一致 */
-.cf-section__controls .setting-item-name {
-  font-size: var(--cf-font-lg);
+.cf-prompt__box--readonly {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+  cursor: default;
+}
+
+.cf-prompt__box--readonly:focus {
+  outline: none;
+}
+
+.cf-prompt__box--editing {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  border: 1px solid var(--interactive-accent);
+}
+
+.cf-prompt__meta {
+  font-size: var(--cf-font-xs);
+  color: var(--text-muted);
+}
+
+.cf-prompt__actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+/* ---------- 概览页区块 ---------- */
+.cf-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cf-space-2);
+}
+
+.cf-status__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--cf-font-sm);
+}
+
+.cf-status__item .cf-icon {
+  --icon-size: var(--icon-size-s);
+  color: var(--text-muted);
+}
+
+.cf-status__item.is-ok {
+  border-color: var(--interactive-accent);
+}
+
+.cf-status__item.is-ok .cf-icon {
+  color: var(--interactive-accent);
+}
+
+.cf-status__label {
+  color: var(--text-muted);
+}
+
+.cf-status__value {
+  color: var(--text-normal);
   font-weight: 600;
-  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cf-space-2);
+}
+
+.cf-guide__row {
+  display: flex;
+  align-items: center;
+  gap: var(--cf-space-2);
+  padding: 8px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.cf-guide__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--interactive-accent);
+  border-radius: 50%;
+  color: var(--interactive-accent);
+  font-size: var(--cf-font-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-guide__row .cf-icon {
+  --icon-size: var(--icon-size-s);
+  color: var(--text-muted);
+}
+
+.cf-guide__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--cf-font-md);
   color: var(--text-normal);
 }
 
-/* 说明文案：12px，与名称同一左边界 */
-.cf-section__controls .setting-item-description {
-  margin-top: var(--cf-space-1);
+.cf-guide__btn {
+  flex: 0 0 auto;
   font-size: var(--cf-font-sm);
-  line-height: 1.5;
-  color: var(--text-muted);
+  padding: 2px 10px;
+  height: auto;
 }
 
-.cf-section__note {
+.cf-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cf-space-2);
+}
+
+.cf-shortcut {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
   font-size: var(--cf-font-sm);
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.cf-shortcut:hover {
+  border-color: var(--interactive-accent);
+  background: var(--background-modifier-hover);
+}
+
+.cf-shortcut:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.cf-shortcut .cf-icon {
+  --icon-size: var(--icon-size-s);
+  color: var(--interactive-accent);
+}
+
+/* ---------- 花费与余额面板（.cf-cost） ---------- */
+.cf-cost {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cf-space-3);
+  margin: 4px 0 14px;
+}
+
+.cf-cost__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cf-cost__cell {
+  flex: 1 1 120px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+}
+
+.cf-cost__label {
+  font-size: var(--cf-font-xs);
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.cf-cost__value {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-normal);
+}
+
+.cf-cost__hint {
+  margin-top: 4px;
+  font-size: var(--cf-font-xs);
   color: var(--text-faint);
-  margin: 6px 0 0;
-  line-height: 1.55;
+  word-break: break-word;
 }
 
-/* 「未接线」清单：把已归类但还没实现的功能明着列出来，避免用户以为藏起来了 */
-.cf-section__pending {
+.cf-cost__balance,
+.cf-cost__price,
+.cf-cost__summary-balance {
+  padding: 10px 12px;
+  border-radius: var(--radius-m);
+  background: transparent;
+  border: 1px solid var(--background-modifier-border);
+}
+
+.cf-cost__balance-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: var(--cf-font-sm);
+  font-weight: 600;
+}
+
+.cf-cost__updated {
+  font-weight: 400;
+  font-size: var(--cf-font-xs);
+  color: var(--text-faint);
+}
+
+.cf-cost__balance .cf-cost__cell {
+  background: transparent;
+}
+
+.cf-cost__empty {
   font-size: var(--cf-font-sm);
   color: var(--text-muted);
-  margin: var(--cf-space-2) 0 var(--cf-space-1);
-  padding: var(--cf-space-2) 10px;
-  border-radius: var(--cf-radius-md);
-  background: var(--background-primary-alt);
-  border-left: 3px solid var(--text-warning, #d08b28);
-  line-height: 1.6;
 }
 
-/* 窄屏：两栏改上下，控件靠左；tab 收窄，保证三个 tab 一屏放得下 */
-@media (max-width: 480px) {
-  .cf-settings__tabs {
-    margin: var(--cf-space-3) 0;
-  }
-
-  .cf-settings__tab {
-    padding: 8px 12px;
-    font-size: var(--cf-font-md);
-  }
-
-  .cf-section__controls .setting-item {
-    display: block;
-  }
-
-  /* R4：窄屏下长标题与右侧统计抢一行会被截成「依赖 AI 参…」，改成上下两行 */
-  .cf-section__head {
-    flex-wrap: wrap;
-    row-gap: var(--cf-space-1);
-  }
-
-  .cf-section__head .cf-section__summary {
-    flex-basis: 100%;
-    padding-left: 0;
-    white-space: normal;
-    overflow: visible;
-  }
-
-  .cf-section__controls .setting-item-control {
-    margin-left: 0;
-    margin-top: 10px;
-    justify-content: flex-start;
-  }
-
-  /* 窄屏按钮保持一行：折成「检 / 测」两字竖排会被读成排版坏了 */
-  .cf-section__controls .setting-item-control button {
-    flex: 0 0 auto;
-    white-space: nowrap;
-  }
-
-  .cf-section__controls .setting-item-control > input[type='text'],
-  .cf-section__controls .setting-item-control > input[type='password'] {
-    flex: 1 1 120px;
-    width: auto;
-    min-width: 0;
-  }
+.cf-cost__warn {
+  margin-top: 8px;
+  font-size: var(--cf-font-sm);
+  color: var(--text-error);
 }
 
-/* ------------------------------------------------------------
-   报错块：设置页顶部的就地报错（替代弹窗，参考插件同款做法）
-   ------------------------------------------------------------ */
+/* 单价来源 */
+.cf-cost__price-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: var(--cf-font-sm);
+  font-weight: 600;
+}
+
+.cf-cost__price-line {
+  font-size: var(--cf-font-sm);
+  color: var(--text-normal);
+  word-break: break-word;
+}
+
+.cf-cost__source {
+  font-weight: 500;
+  font-size: var(--cf-font-xs);
+  padding: 1px 7px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--background-modifier-border);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.cf-cost__source--auto {
+  color: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+}
+
+.cf-cost__source--manual {
+  color: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+}
+
+.cf-cost__source--none {
+  color: var(--text-error);
+  border-color: var(--text-error);
+}
+
+.cf-cost__tiers {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cf-cost__tier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--cf-font-xs);
+  color: var(--text-muted);
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+}
+
+.cf-cost__tier--now {
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+  font-weight: 600;
+}
+
+.cf-cost__tier-name {
+  min-width: 2.4em;
+  color: var(--text-faint);
+}
+
+.cf-cost__tier--now .cf-cost__tier-name {
+  color: var(--text-normal);
+}
+
+.cf-cost__tier-price {
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.cf-cost__tier-now {
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--interactive-accent);
+  color: var(--interactive-accent);
+  background: transparent;
+}
+
+.cf-cost__price-note {
+  margin-top: 8px;
+  font-size: var(--cf-font-xs);
+  color: var(--text-faint);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.cf-cost__refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--cf-font-sm);
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+.cf-cost__refresh .cf-icon {
+  --icon-size: var(--icon-size-s);
+}
+
+.cf-cost__refresh[disabled],
+.cf-cost__refresh:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* 概览页的紧凑版花费 + 余额 */
+.cf-cost--summary .cf-cost__row .cf-cost__cell {
+  flex: 1 1 140px;
+}
+
+.cf-cost__summary-balance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cf-space-2);
+}
+
+.cf-cost__summary-balance .cf-cost__balance-head {
+  flex: 1 1 100%;
+  margin-bottom: 0;
+}
+
+.cf-cost__summary-balance .cf-cost__value {
+  flex: 1 1 auto;
+  font-size: 16px;
+}
+
+.cf-cost__summary-balance .cf-cost__updated {
+  flex: 1 1 100%;
+  order: 3;
+}
+
+/* ---------- 报错块 ---------- */
 .cf-settings__error {
   margin: 0 0 var(--cf-space-3);
   padding: var(--cf-space-3) var(--cf-space-4);
-  border: 1px solid color-mix(in srgb, var(--text-error) 45%, transparent);
-  border-radius: var(--cf-radius-md);
-  background: color-mix(in srgb, var(--text-error) 8%, transparent);
+  border: 1px solid var(--text-error);
+  border-radius: var(--radius-m);
+  background: transparent;
 }
 
 .cf-settings__error-msg {
@@ -728,267 +1019,73 @@
   color: var(--text-faint);
 }
 
+/* ---------- 页脚（只留工具版本；调试数字进 diag 日志） ---------- */
 .cf-settings__foot {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin-top: 16px;
   padding-top: 10px;
   border-top: 1px solid var(--background-modifier-border);
   font-size: 11px;
   color: var(--text-faint);
 }
-/* ============================================================
-   设置页：提示词只读框（.cf-prompt）
-   只读与可编辑靠底色与光标区分——边框颜色在深色主题下几乎看不出来，
-   而「能不能改」是这一块唯一要传达的信息。
-   ============================================================ */
-.cf-prompt {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  flex: 1 1 320px;
-  min-width: 0;
-  max-width: 100%;
-}
-.cf-prompt__box {
-  width: 100%;
-  box-sizing: border-box;
-  resize: vertical;
-  font-family: var(--font-monospace);
-  font-size: 12px;
-  line-height: 1.45;
-  padding: 8px 10px;
-  border-radius: 6px;
-  white-space: pre-wrap;
-}
-/* 只读：灰底、无光标感；文字仍是正常前景色，因为这里就是要给人看的内容。
-   2026-12-03：换参考插件风格后 .setting-item-control 变成 flex 行，textarea 没写高度
-   会被 flex 拉成默认的 2 行，长提示词只剩一条缝——这里给一个「至少 4 行半」的高度，
-   用手动拖拽（resize: vertical）再放大。两条 --readonly / --editing 共用一个高度。 */
-textarea.cf-prompt__box {
-  height: 96px;
-  min-height: 96px;
-  max-height: 60vh;
-  overflow: auto;
+
+.cf-settings__foot-error {
+  color: var(--text-warning);
 }
 
-.cf-prompt__box--readonly {
-  background: var(--background-modifier-hover);
-  color: var(--text-normal);
-  border: 1px solid transparent;
-  cursor: default;
-}
-.cf-prompt__box--readonly:focus {
-  outline: none;
-}
-/* 编辑中：白底 + 主题色描边，明显「现在能改」 */
-.cf-prompt__box--editing {
-  background: var(--background-primary);
-  color: var(--text-normal);
-  border: 1px solid var(--interactive-accent);
-}
-.cf-prompt__meta {
+.cf-settings__copy {
   font-size: 11px;
-  color: var(--text-muted);
-}
-.cf-prompt__actions {
-  display: flex;
-  gap: 6px;
-  justify-content: flex-end;
+  height: auto;
+  padding: 2px 8px;
 }
 
-/* ============================================================
-   设置页：花费与余额面板（.cf-cost）
-   三格数字 + 一个余额块。不引图表库：这几项都是「当前值」，
-   趋势图既增加依赖又要在每帧重算，收益远小于成本。
-   ============================================================ */
-.cf-cost {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 4px 0 14px;
-}
-.cf-cost__row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 0 calc(-1 * var(--cf-space-4));
-  padding: 0 var(--cf-space-4);
-}
-.cf-cost__cell {
-  flex: 1 1 120px;
-  min-width: 0;
-  padding: 10px 12px;
-  border-radius: var(--cf-radius-md);
-  /* 无框浅底：三块并排时三条描边会把卡内切碎，和参考插件「层级靠留白」一致。
-     行容器 .cf-cost__row 向左右各探出 16px（抵掉 .cf-section__body 的内边距），
-     三块才能等分到卡的两端，而不是缩在中间留一圈白。 */
-  background: color-mix(in srgb, var(--background-secondary) 72%, transparent);
-}
-.cf-cost__label {
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-bottom: 4px;
-}
-.cf-cost__value {
-  font-size: 18px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-normal);
-}
-.cf-cost__hint {
-  margin-top: 4px;
-  font-size: 11px;
-  color: var(--text-faint);
-  word-break: break-word;
-}
-.cf-cost__balance {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-}
-.cf-cost__balance-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 6px;
-  margin-bottom: 8px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.cf-cost__updated {
-  font-weight: 400;
-  font-size: 11px;
-  color: var(--text-faint);
-}
-/* 余额块里的三格不再叠一层卡片底，否则深色主题下会「盒子套盒子」 */
-.cf-cost__balance .cf-cost__cell {
-  background: var(--background-primary);
-}
-.cf-cost__empty {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-.cf-cost__warn {
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--text-error);
-}
+/* ---------- 窄屏：两栏改上下 ---------- */
+@media (max-width: 480px) {
+  .cf-settings__tabs {
+    gap: 4px;
+  }
 
-.cf-cost__balance {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-}
-/* ---- 单价来源：三行说清「用的是谁的价、哪一档、哪天核对的」 ---- */
-.cf-cost__price {
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-}
-.cf-cost__price-head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 6px;
-  margin-bottom: 6px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.cf-cost__price-line {
-  font-size: 12px;
-  color: var(--text-normal);
-  word-break: break-word;
-}
-.cf-cost__source {
-  font-weight: 500;
-  font-size: 11px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  border: 1px solid var(--background-modifier-border);
-  background: var(--background-primary);
-  color: var(--text-muted);
-}
-/* 三种来源用颜色区分：绿=自动、蓝=覆盖、红=没有 */
-.cf-cost__source--auto {
-  color: var(--text-success);
-  border-color: var(--text-success);
-}
-.cf-cost__source--manual {
-  color: var(--text-accent);
-  border-color: var(--text-accent);
-}
-.cf-cost__source--none {
-  color: var(--text-error);
-  border-color: var(--text-error);
-}
-.cf-cost__tiers {
-  margin-top: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.cf-cost__tier {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--text-muted);
-  padding: 2px 6px;
-  border-radius: 5px;
-}
-/* 当前生效的那一档高亮，用户扫一眼就知道「现在按哪个价算」 */
-.cf-cost__tier--now {
-  background: var(--background-primary);
-  color: var(--text-normal);
-  font-weight: 600;
-}
-.cf-cost__tier-name {
-  min-width: 2.4em;
-  color: var(--text-faint);
-}
-.cf-cost__tier--now .cf-cost__tier-name {
-  color: var(--text-normal);
-}
-.cf-cost__tier-price {
-  font-variant-numeric: tabular-nums;
-  word-break: break-word;
-}
-.cf-cost__tier-now {
-  font-size: 10px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: var(--interactive-accent);
-  color: var(--text-on-accent);
-}
-.cf-cost__price-note {
-  margin-top: 8px;
-  font-size: 11px;
-  color: var(--text-faint);
-  line-height: 1.5;
-  word-break: break-word;
-}
+  .cf-settings__tab {
+    padding: 6px 10px;
+    font-size: var(--cf-font-md);
+  }
 
-/* ---- 刷新余额按钮：在余额块右上角，与「更新时间」同一行视觉层级 ---- */
-.cf-cost__refresh {
-  float: right;
-  margin-left: 8px;
-  font-size: 12px;
-  padding: 3px 10px;
-  cursor: pointer;
-}
-/* 刷新中：按钮不能再点，视觉上也该「按下去」而不是「亮着」 */
-.cf-cost__refresh[disabled],
-.cf-cost__refresh:disabled {
-  opacity: 0.6;
-  cursor: default;
+  .cf-group__controls .setting-item {
+    display: block;
+  }
+
+  .cf-group__head {
+    flex-wrap: wrap;
+    row-gap: var(--cf-space-1);
+  }
+
+  .cf-group__head .cf-group__summary {
+    flex-basis: 100%;
+    padding-left: 0;
+    white-space: normal;
+    overflow: visible;
+  }
+
+  .cf-group__controls .setting-item-control {
+    margin-left: 0;
+    margin-top: 10px;
+    justify-content: flex-start;
+  }
+
+  .cf-group__controls .setting-item-control button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .cf-group__controls .setting-item-control > input[type='text'],
+  .cf-group__controls .setting-item-control > input[type='password'] {
+    flex: 1 1 120px;
+    width: auto;
+    min-width: 0;
+  }
 }
 
 /* ============================================================
@@ -2057,15 +2154,10 @@ textarea.cf-prompt__box {
   color: var(--text-muted);
   margin: 2px 0;
 }
-/* 窄屏兜底：两字按钮折成「保 / 存」会被读成排版坏了，任何宽度下都保持一行 */
-.cf-settings__controls button,
-.cf-section__controls button {
+/* 窄屏兜底：按钮文字保持一行，避免折成两字竖排 */
+.cf-group__controls button {
   white-space: nowrap;
 }
-
-/* 提示词只读框的高度：必须放在最后——.cf-section__controls .setting-item-control textarea
-   （行内那条 width:100%）与 base 样式在同层竞争，高度只在这里声明一次，写在末尾
-   免得被后面更大的选择器覆盖回去 */
 
 /* ============================================================
    右栏预览视图（.cf-preview-*）

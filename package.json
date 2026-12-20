@@ -8,7 +8,7 @@
     "build": "node tools/build.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "pretest": "node tools/build.mjs",
-    "test": "node --test tests/smoke.test.mjs tests/behavior.test.mjs tests/regression/core.test.mjs tests/regression/cleanup-config.test.mjs tests/regression/coverage.test.mjs tests/regression/organizer.test.mjs tests/regression/palette.test.mjs tests/regression/pipeline.test.mjs",
+    "test": "node --test tests/smoke.test.mjs tests/behavior.test.mjs tests/regression/core.test.mjs tests/regression/cleanup-config.test.mjs tests/regression/coverage.test.mjs tests/regression/organizer.test.mjs tests/regression/palette.test.mjs tests/regression/pipeline.test.mjs tests/regression/settings-ui.test.mjs",
     "docmap": "node tools/docmap.mjs"
   },
   "engines": {

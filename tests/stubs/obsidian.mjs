@@ -88,7 +88,7 @@ function noopChain(extra = {}) {
 
 function elementStub() {
   return new Proxy(
-    { style: {}, classList: { add() {}, remove() {} }, children: [], empty() {}, createDiv: () => elementStub(), createEl: () => elementStub() },
+    { style: {}, classList: { add() {}, remove() {} }, children: [], empty() {}, createDiv: () => elementStub(), createEl: () => elementStub(), createSpan: () => elementStub() },
     {
       get(t, p) {
         if (p in t) return t[p];
@@ -108,8 +108,15 @@ export { elementStub };
 export class Setting {
   constructor(containerEl = elementStub()) {
     this.containerEl = containerEl;
+    this.settingEl = elementStub();
+    this.infoEl = elementStub();
+    this.nameEl = elementStub();
+    this.descEl = elementStub();
     this.controlEl = elementStub();
     this._buttons = [];
+    this._dropdowns = [];
+    this._toggles = [];
+    this._classes = [];
     Setting.instances.push(this);
   }
   setName() {
@@ -122,6 +129,7 @@ export class Setting {
     return this;
   }
   setHeading() {
+    this._heading = true;
     return this;
   }
   setDisabled() {
@@ -136,20 +144,40 @@ export class Setting {
     return this;
   }
   addToggle(cb) {
-    cb?.(noopChain({ toggleEl: elementStub(), setValue() { return this; } }));
+    const rec = { value: undefined, onChange: null };
+    const api = {
+      setValue(v) { rec.value = v; return api; },
+      onChange(fn) { rec.onChange = fn; return api; },
+      setDisabled() { return api; },
+      setTooltip() { return api; },
+    };
+    this._toggles.push(rec);
+    cb?.(api);
     return this;
   }
   addDropdown(cb) {
-    cb?.(noopChain({ selectEl: elementStub() }));
+    const rec = { options: {}, value: undefined, onChange: null };
+    const api = {
+      addOptions(map) { Object.assign(rec.options, map); return api; },
+      addOption(value, label) { rec.options[value] = label; return api; },
+      setValue(v) { rec.value = v; return api; },
+      onChange(fn) { rec.onChange = fn; return api; },
+      setDisabled() { return api; },
+      setTooltip() { return api; },
+    };
+    this._dropdowns.push(rec);
+    cb?.(api);
     return this;
   }
   addButton(cb) {
-    const rec = { buttonEl: elementStub(), text: "", disabled: false, cta: false, click: null };
+    const rec = { buttonEl: elementStub(), text: "", disabled: false, cta: false, click: null, icon: null, tooltip: null };
     const api = new Proxy(rec, {
       get(t, p) {
         if (p === "setButtonText") return (v) => { t.text = v; return api; };
         if (p === "setCta") return () => { t.cta = true; return api; };
         if (p === "setDisabled") return (v) => { t.disabled = Boolean(v); return api; };
+        if (p === "setIcon") return (v) => { t.icon = v; return api; };
+        if (p === "setTooltip") return (v) => { t.tooltip = v; return api; };
         if (p === "onClick") return (fn) => { t.click = fn; return api; };
         if (p in t) return t[p];
         if (typeof p !== "string") return undefined;
@@ -258,7 +286,23 @@ export function requestUrl() {
   return Promise.resolve({ status: 200, json: {}, text: "" });
 }
 
-export function setIcon() {}
+export const ICON_IDS = [
+  "gauge", "info", "align-left", "palette", "folder-tree", "key-round", "wallet", "compass",
+  "chevron-right", "chevron-down", "zap", "alert-triangle", "refresh-cw", "check", "download",
+  "pencil", "file-text", "rotate-ccw", "external-link", "send", "settings",
+];
+export function setIcon(el, iconId) {
+  setIcon.calls.push({ el, iconId });
+  if (!ICON_IDS.includes(iconId)) {
+    // 测试用桩：模拟 Obsidian 对未知图标名的忽略；测试会断言没有出现未登记图标
+    setIcon.unknown.push(iconId);
+  }
+}
+setIcon.calls = [];
+setIcon.unknown = [];
+export function getIconIds() {
+  return [...ICON_IDS];
+}
 export function setTooltip(el, text, options) {
   if (el && typeof el === "object") {
     try {

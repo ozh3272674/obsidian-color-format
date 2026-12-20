@@ -1,10 +1,19 @@
-import { DEFAULT_TAB, PALETTE_PATHS, SETTINGS_TABS, allControls, getByPath, optionsFor, setByPath } from "./layout";
+import {
+  DEFAULT_TAB,
+  PALETTE_PATHS,
+  SETTINGS_TABS,
+  FEATURE_STATES,
+  featureStateOf,
+  applyFeatureState,
+  getByPath,
+  optionsFor,
+  setByPath,
+} from "./layout";
 import { diag, errText } from "../debug/diag";
 import { currentBand, describePricing, resolvePrice, summarizeCost } from "../ai/cost";
 import { formatCost } from "../pipeline/segment";
 import { describeTier } from "../ai/pricingTable";
 import { formatBalance, formatUpdatedAt } from "./balance";
-import { FEATURE_META } from "./data";
 import { MAX_SKILL_CHARS } from "../prompt/assemble";
 import { TASK_SECTIONS, resolveTaskSection } from "../prompt/tasks";
 import * as obsidian from "obsidian";
@@ -27,6 +36,9 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
   sectionExplicit: any = /* @__PURE__ */ new Set();
   /** B-36：文本/密码/文本域输入防抖（避免逐字符整份写盘）。 */
   commitTimers: any = /* @__PURE__ */ new Map();
+  /** 本次 display() 画出的 tab 按钮与面板；「切换到某 tab」时直接复用（不重绘） */
+  navEls: any[] = [];
+  panelEls: any[] = [];
   constructor(app: any, plugin: any) {
     super(app, plugin);
     this.plugin = plugin;
@@ -87,18 +99,17 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     containerEl.addClass("cf-settings");
     this.stats = { controls: 0, failures: 0 };
     const tabs = SETTINGS_TABS;
-    const version = this.plugin.manifest?.version ?? "";
-    containerEl.createEl("h2", {
-      cls: "cf-settings__title",
-      text: version ? `AI \u4E00\u952E\u7F8E\u5316 v${version}` : "AI \u4E00\u952E\u7F8E\u5316"
-    });
     let nav: any[] = [];
     let panels: any[] = [];
+    // 官方 Settings 样式指南：No top-level heading —— 不再自绘「AI 一键美化 vX」大标题；
+    // 版本号只在「概览 › 关于与致谢」与页脚弱文字里出现。
     this.safe(containerEl, "\u5206\u7C7B\u9009\u9879\u5361", () => {
       const built = this.renderTabs(containerEl, tabs);
       nav = built.nav;
       panels = built.panels;
     });
+    this.navEls = nav;
+    this.panelEls = panels;
     for (let i = 0; i < panels.length; i++) {
       const panel = panels[i];
       const tab = tabs[i];
@@ -163,12 +174,14 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     const nav: any[] = [];
     const panels: any[] = [];
     for (const tab of tabs) {
-      const btn = bar.createEl("button", { cls: "cf-settings__tab", text: tab.title });
+      const btn = bar.createEl("button", { cls: "cf-settings__tab" });
       btn.setAttribute("role", "tab");
       btn.setAttribute("id", `cf-tab-${tab.id}`);
       btn.setAttribute("data-tab", tab.id);
       btn.setAttribute("aria-controls", `cf-panel-${tab.id}`);
       btn.setAttribute("tabindex", "-1");
+      if (tab.icon) this.iconInto(btn, tab.icon, "cf-icon cf-settings__tab-icon");
+      btn.createSpan({ cls: "cf-settings__tab-label", text: tab.title });
       btn.addEventListener("click", () => this.activate(nav, panels, tab.id));
       btn.addEventListener("keydown", (ev: any) => {
         let next = nav.indexOf(btn);
@@ -205,61 +218,114 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       else panel.setAttribute("hidden", "");
     });
   }
+  // ---------------- 图标 / 状态小工具 ----------------
+  /** 统一图标入口：只用 Obsidian 导出的 setIcon() + 内置 Lucide 图标；不内联 SVG、不调 addIcon */
+  iconInto(parent: any, icon: any, cls?: any) {
+    let el = parent;
+    try {
+      el = parent.createSpan({ cls: cls ?? "cf-icon", attr: { "aria-hidden": "true" } });
+    } catch {
+      el = parent;
+    }
+    try {
+      (obsidian as any).setIcon(el, icon);
+    } catch {
+    }
+    return el;
+  }
+  /** 模型连接已就绪：Key 已验证 且 已同意发送范围 */
+  isReady() {
+    let verified = false;
+    try {
+      verified = typeof this.plugin.isKeyVerified === "function" ? this.plugin.isKeyVerified() === true : false;
+    } catch {
+      verified = false;
+    }
+    return Boolean(verified && this.plugin.settings?.consentAccepted);
+  }
+  /** 在已画出的 tab 之间切换（不重绘，保留输入焦点与抽屉状态） */
+  switchTab(id: any) {
+    if (!id) return;
+    if (!this.navEls.some((b: any) => b.getAttribute("data-tab") === id)) return;
+    this.activate(this.navEls, this.panelEls, id);
+  }
   // ---------------- 内容 ----------------
   // 原名 renderTab，与基类 1.13+ 的渲染入口同名会互相遮蔽，改名 renderPanel
   renderPanel(panel: any, tab: any) {
-    panel.createEl("p", { cls: "cf-settings__lead", text: tab.lead });
+    if (tab.lead) panel.createEl("p", { cls: "cf-settings__lead", text: tab.lead });
     for (const section of tab.sections) {
-      const collapsed = section.collapsible === true && this.isCollapsed(section);
-      const card = panel.createDiv({
-        cls: collapsed ? "cf-section cf-section--collapsed" : "cf-section",
-        attr: { "data-section": section.id }
+      // 首次引导只在未就绪时显示
+      if (section.id === "overview-guide" && this.isReady()) continue;
+      this.safe(panel, `\u5206\u8282\u300C${section.title}\u300D`, () => this.renderSection(panel, section));
+    }
+  }
+  renderSection(parent: any, section: any) {
+    const collapsed = section.collapsible === true && this.isCollapsed(section);
+    const classes = ["cf-group"];
+    if (collapsed) classes.push("cf-group--collapsed");
+    if (section.id === "overview-status" && this.isReady()) classes.push("cf-group--ok");
+    const card = parent.createDiv({ cls: classes.join(" "), attr: { "data-section": section.id } });
+    if (section.collapsible) this.renderSectionHead(card, section);
+    else this.renderHeading(card, section);
+    if (collapsed) return;
+    const bodyEl = card.createDiv({ cls: "cf-group__body" });
+    if (section.desc) bodyEl.createEl("p", { cls: "cf-group__desc", text: section.desc });
+    if (section.custom) {
+      this.safe(bodyEl, `\u533A\u5757\u300C${section.title}\u300D`, () => this.renderCustom(bodyEl, section.custom));
+      return;
+    }
+    for (const panel2 of section.panels ?? []) {
+      this.safe(bodyEl, `\u9762\u677F\u300C${panel2}\u300D`, () => {
+        if (panel2 === "cost-balance") this.renderCostPanel(bodyEl);
       });
-      if (section.collapsible) this.renderSectionHead(card, section);
-      else card.createEl("h3", { cls: "cf-section__title", text: section.title });
-      if (collapsed) continue;
-      const bodyEl = section.collapsible ? card.createDiv({ cls: "cf-section__body" }) : card;
-      if (section.desc) bodyEl.createEl("p", { cls: "cf-section__desc", text: section.desc });
-      for (const panel2 of section.panels ?? []) {
-        this.safe(bodyEl, `\u9762\u677F\u300C${panel2}\u300D`, () => {
-          if (panel2 === "cost-balance") this.renderCostPanel(bodyEl);
-        });
-      }
-      const list = bodyEl.createDiv({ cls: "cf-section__controls" });
-      for (let i = 0; i < section.controls.length; i++) {
-        const control = section.controls[i];
-        if (control.kind === "prompt") continue;
-        this.safe(list, `\u8BBE\u7F6E\u9879\u300C${control.name}\u300D`, () => this.renderControl(list, control, section.controls[i + 1]));
-      }
-      for (const row of section.info ?? []) {
-        this.safe(list, `\u5C55\u793A\u9879\u300C${row.name}\u300D`, () => this.renderInfoRow(list, row));
-      }
-      // 11-7：pending 保留为内部机制并注明；当前 layout 没有 section 声明 pending 数据。
-      if (section.pending && section.pending.length > 0) {
-        card.createEl("p", {
-          cls: "cf-section__pending",
-          text: `\u5DF2\u5F52\u5165\u672C\u7C7B\u3001\u5C1A\u672A\u63A5\u7EBF\uFF1A${section.pending.join("\u3001")}\u3002\u5B83\u4EEC\u4E0D\u4F1A\u51FA\u73B0\u5728\u5DE5\u5177\u6761\u4E0A\uFF0C\u7B49\u63A5\u7EBF\u540E\u81EA\u52A8\u51FA\u73B0\u3002`
-        });
+    }
+    const controls = section.controls ?? [];
+    const hasInfo = (section.info ?? []).length > 0 || Boolean(section.pending && section.pending.length > 0);
+    if (controls.length === 0 && (section.panels ?? []).length > 0 && !hasInfo) return;
+    const list = bodyEl.createDiv({ cls: "cf-group__controls" });
+    for (let i = 0; i < controls.length; i++) {
+      const control = controls[i];
+      if (control.kind === "prompt") continue;
+      this.safe(list, `\u8BBE\u7F6E\u9879\u300C${control.name}\u300D`, () => this.renderControl(list, control, controls[i + 1]));
+    }
+    for (const row of section.info ?? []) {
+      this.safe(list, `\u5C55\u793A\u9879\u300C${row.name}\u300D`, () => this.renderInfoRow(list, row));
+    }
+    if (section.pending && section.pending.length > 0) {
+      bodyEl.createEl("p", {
+        cls: "cf-group__pending",
+        text: `\u5DF2\u5F52\u5165\u672C\u7C7B\u3001\u5C1A\u672A\u63A5\u7EBF\uFF1A${section.pending.join("\u3001")}\u3002\u5B83\u4EEC\u4E0D\u4F1A\u51FA\u73B0\u5728\u5DE5\u5177\u6761\u4E0A\uFF0C\u7B49\u63A5\u7EBF\u540E\u81EA\u52A8\u51FA\u73B0\u3002`,
+      });
+    }
+  }
+  /** 非折叠分节标题：用 Obsidian 原生 Setting.setHeading()（官方 Settings 文档写法） */
+  renderHeading(card: any, section: any) {
+    const heading = new obsidian.Setting(card).setName(section.title).setHeading();
+    (heading as any)?.settingEl?.addClass?.("cf-group__heading");
+    const host = (heading as any)?.nameEl ?? (heading as any)?.settingEl;
+    if (section.icon && host) {
+      const ic = this.iconInto(host, section.icon, "cf-icon cf-group__icon");
+      try {
+        if (ic && typeof host.prepend === "function") host.prepend(ic);
+      } catch {
       }
     }
   }
   /**
-   * 可折叠分节的标题行：整行是一个按钮。
-   *
-   * 点击区做成整行而不是只有左边的小三角：这一行的目的就是让人快点收起/展开，
-   * 让用户瞄准一个 16px 的三角没有道理。`aria-expanded` 同步写在按钮上，
-   * 键盘与读屏才知道当前是开是合。
+   * 可折叠分节的标题行：整行是一个按钮；chevron 用 setIcon() 注入 Obsidian 内置 Lucide 图标。
+   * aria-expanded 同步写在按钮上，键盘与读屏才知道当前是开是合。
    */
   renderSectionHead(card: any, section: any) {
     const collapsed = this.isCollapsed(section);
-    const head = card.createEl("button", { cls: "cf-section__head" });
+    const head = card.createEl("button", { cls: "cf-group__head" });
     head.setAttribute("type", "button");
     head.setAttribute("aria-expanded", collapsed ? "false" : "true");
-    head.createSpan({ cls: "cf-section__chevron", attr: { "aria-hidden": "true" } });
-    const title = head.createSpan({ cls: "cf-section__title" });
+    this.iconInto(head, collapsed ? "chevron-right" : "chevron-down", "cf-icon cf-group__chevron");
+    if (section.icon) this.iconInto(head, section.icon, "cf-icon");
+    const title = head.createSpan({ cls: "cf-group__title" });
     title.setText(section.title);
     if (collapsed && section.summary) {
-      head.createSpan({ cls: "cf-section__summary", text: section.summary });
+      head.createSpan({ cls: "cf-group__summary", text: section.summary });
     }
     head.addEventListener("click", () => this.toggleSection(section, this.isCollapsed(section)));
   }
@@ -301,8 +367,123 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       diag(`\u8BB0\u4F4F\u5206\u7EC4\u300C${section.id}\u300D\u6298\u53E0\u72B6\u6001\u5931\u8D25\uFF1A${errText(e)}`);
     });
   }
+  // ---------------- 概览页区块 ----------------
+  renderCustom(parent: any, name: any) {
+    switch (name) {
+      case "overview-guide":
+        this.renderOverviewGuide(parent);
+        return;
+      case "overview-status":
+        this.renderOverviewStatus(parent);
+        return;
+      case "overview-cost":
+        this.renderOverviewCost(parent);
+        return;
+      case "overview-shortcuts":
+        this.renderOverviewShortcuts(parent);
+        return;
+      default:
+        return;
+    }
+  }
+  renderOverviewGuide(parent: any) {
+    const wrap = parent.createDiv({ cls: "cf-guide" });
+    const steps = [
+      { icon: "key-round", text: "填写接口地址、API Key 与模型名", btn: "去填写", tab: "ai" },
+      { icon: "send", text: "勾选「② 发送确认」", btn: "去确认", tab: "ai" },
+      { icon: "align-left", text: "去「排版」或「上色」使用", btn: "去排版", tab: "typeset" },
+    ];
+    steps.forEach((s: any, i: number) => {
+      const row = wrap.createDiv({ cls: "cf-guide__row" });
+      row.createSpan({ cls: "cf-guide__num", text: String(i + 1) });
+      this.iconInto(row, s.icon, "cf-icon");
+      row.createSpan({ cls: "cf-guide__text", text: s.text });
+      const btn = row.createEl("button", { cls: "cf-guide__btn", attr: { type: "button" } });
+      btn.setText ? btn.setText(s.btn) : (btn.textContent = s.btn);
+      btn.addEventListener("click", () => this.switchTab(s.tab));
+    });
+  }
+  renderOverviewStatus(parent: any) {
+    const verified = typeof this.plugin.isKeyVerified === "function" && this.plugin.isKeyVerified() === true;
+    const consent = this.plugin.settings?.consentAccepted === true;
+    const modelName = String(this.plugin.settings?.model?.model ?? "");
+    const wrap = parent.createDiv({ cls: "cf-status" });
+    const items = [
+      { ok: verified, label: "模型连接", value: verified ? `已连接 · ${modelName}` : "未配置" },
+      { ok: verified, label: "API Key", value: verified ? "已保存" : "未保存" },
+      { ok: consent, label: "发送确认", value: consent ? "已同意" : "未确认" },
+    ];
+    for (const it of items) {
+      const box = wrap.createDiv({ cls: "cf-status__item" + (it.ok ? " is-ok" : "") });
+      this.iconInto(box, it.ok ? "check" : "info", "cf-icon");
+      box.createSpan({ cls: "cf-status__label", text: it.label });
+      box.createSpan({ cls: "cf-status__value", text: it.value });
+    }
+  }
+  renderOverviewCost(parent: any) {
+    const settings = this.plugin.settings;
+    const price = resolvePrice({ model: settings.model.model, manual: settings.tokenPrice });
+    const summary = summarizeCost(this.plugin.usageLedger ?? {}, price);
+    const wrap = parent.createDiv({ cls: "cf-cost cf-cost--summary" });
+    const row = wrap.createDiv({ cls: "cf-cost__row" });
+    const cells = [
+      { label: "今日花费", cost: summary.today },
+      { label: "本月花费", cost: summary.month },
+    ];
+    for (const cell of cells) {
+      const box = row.createDiv({ cls: "cf-cost__cell" });
+      box.createDiv({ cls: "cf-cost__label", text: cell.label });
+      box.createDiv({
+        cls: "cf-cost__value",
+        text:
+          cell.cost === null
+            ? summary.tokens.input + summary.tokens.cachedInput + summary.tokens.output > 0
+              ? "算不出"
+              : "¥0"
+            : formatCost(cell.cost),
+      });
+    }
+    const snap = this.plugin.lastBalance;
+    const bal = wrap.createDiv({ cls: "cf-cost__summary-balance" });
+    const head = bal.createDiv({ cls: "cf-cost__balance-head" });
+    head.createSpan({ text: "官方账户余额" });
+    head.createSpan({ cls: "cf-cost__updated", text: `更新时间：${formatUpdatedAt(snap?.updatedAt ?? "")}` });
+    const valText =
+      snap && snap.infos && snap.infos.length > 0
+        ? snap.infos.map((info: any) => formatBalance(info.total, info.currency)).join(" · ")
+        : "未查询";
+    bal.createDiv({ cls: "cf-cost__value", text: valText });
+    const refresh = bal.createEl("button", { cls: "cf-cost__refresh", attr: { type: "button" } });
+    this.iconInto(refresh, "refresh-cw", "cf-icon");
+    refresh.createSpan({ text: this.balanceBusy ? "刷新中…" : "刷新余额" });
+    refresh.setAttribute("aria-label", "向官方接口查询一次账户余额");
+    refresh.title = "向官方接口查询一次账户余额";
+    if (this.balanceBusy) refresh.disabled = true;
+    else refresh.addEventListener("click", () => void this.onRefreshBalance());
+  }
+  renderOverviewShortcuts(parent: any) {
+    const row = parent.createDiv({ cls: "cf-shortcuts" });
+    const add = (label: string, icon: string, fn: any) => {
+      const b = row.createEl("button", { cls: "cf-shortcut", attr: { type: "button" } });
+      this.iconInto(b, icon, "cf-icon");
+      b.createSpan({ text: label });
+      b.addEventListener("click", fn);
+    };
+    add("编辑排版设置", "align-left", () => this.switchTab("typeset"));
+    add("打开上色面板", "palette", () => {
+      try {
+        (this.app as any)?.setting?.close?.();
+      } catch {
+      }
+      try {
+        void this.plugin.openPreview?.();
+      } catch {
+      }
+    });
+    add("模型与费用", "key-round", () => this.switchTab("ai"));
+  }
   /**
-   * 花费与余额面板（AI 页「Token 花费与账户余额」）。
+   * 花费与余额面板（模型与费用页）。
    *
    * 数据三来源，各自的「可信度」不同，界面上必须分开说：
    *   1. 今日 / 本月 / 累计花费 —— 本地账本按天累加，**按单价估算**，
@@ -386,11 +567,9 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       cls: "cf-cost__updated",
       text: `\u66F4\u65B0\u65F6\u95F4\uFF1A${formatUpdatedAt(this.plugin.lastBalance?.updatedAt ?? "")}`
     });
-    const refresh = bal.createEl("button", {
-      cls: "cf-cost__refresh",
-      text: this.balanceBusy ? "\u5237\u65B0\u4E2D\u2026" : "\u5237\u65B0\u4F59\u989D"
-    });
-    refresh.setAttribute("type", "button");
+    const refresh = bal.createEl("button", { cls: "cf-cost__refresh", attr: { type: "button" } });
+    this.iconInto(refresh, "refresh-cw", "cf-icon");
+    refresh.createSpan({ text: this.balanceBusy ? "\u5237\u65B0\u4E2D\u2026" : "\u5237\u65B0\u4F59\u989D" });
     refresh.setAttribute("aria-label", "\u5411\u5B98\u65B9\u63A5\u53E3\u67E5\u8BE2\u4E00\u6B21\u8D26\u6237\u4F59\u989D");
     refresh.title = "\u5411\u5B98\u65B9\u63A5\u53E3\u67E5\u8BE2\u4E00\u6B21\u8D26\u6237\u4F59\u989D";
     if (this.balanceBusy) {
@@ -453,18 +632,15 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    */
   renderInfoRow(parent: any, row: any) {
     const setting = new obsidian.Setting(parent).setName(row.name);
-    if (row.desc) setting.setDesc(row.desc);
+    if (row.desc) setting.setDesc(String(row.desc).replace("{version}", readVersion(this.plugin)));
     if (!row.link) return;
     const { label, url } = row.link;
+    if (!url) return; // 无链接只留一行文字，不再画「点不动的禁用按钮」
     setting.addButton((b: any) => {
       b.setButtonText(label);
-      if (!url) {
-        b.setDisabled(true);
-        b.setTooltip("\u94FE\u63A5\u5F85\u8865\u5145");
-        return;
-      }
-      b.onClick(() => window.open(url, "_blank", "noopener,noreferrer"));
+      if (typeof b.setIcon === "function") b.setIcon("external-link");
       b.setTooltip(url);
+      b.onClick(() => window.open(url, "_blank", "noopener,noreferrer"));
     });
   }
   renderControl(parent: any, spec: any, prompt?: any) {
@@ -496,19 +672,22 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
           })
         );
         break;
-      case "pick":
-        row.addToggle((t: any) => {
-          const picks = this.plugin.settings.oneClickPicks ?? [];
-          const key = spec.pickKey ?? "";
-          t.setValue(picks.length === 0 ? true : picks.includes(key));
-          t.onChange(async (v: any) => {
-            const cur = this.plugin.settings.oneClickPicks ?? [];
-            const base = cur.length === 0 ? FEATURE_META.filter((f: any) => this.plugin.settings.features[f.key] === true).map((f: any) => f.key) : cur;
-            const next = v ? [...base.filter((k: any) => k !== key), key] : base.filter((k: any) => k !== key);
-            await this.commit(spec, next);
+      case "state": {
+        const featureKey = spec.featureKey;
+        const curState = featureStateOf(this.plugin.settings, featureKey);
+        row.addDropdown((d: any) => {
+          d.addOptions(Object.fromEntries(FEATURE_STATES.map((o: any) => [o.value, o.label])));
+          d.setValue(curState);
+          d.onChange(async (v: any) => {
+            const next = applyFeatureState(this.plugin.settings, featureKey, String(v));
+            this.plugin.settings.features = next.features;
+            this.plugin.settings.oneClickPicks = next.oneClickPicks;
+            await this.plugin.saveSettings();
+            this.applyAfter(spec);
           });
         });
         break;
+      }
       case "number":
         row.addText((t: any) => {
           t.inputEl.type = "number";
@@ -567,10 +746,10 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
   renderRiskBadge(parent: any, risk: any) {
     const badge = parent.createSpan({
       cls: "cf-risk-badge",
-      text: risk.label,
-      attr: { title: risk.detail, "aria-label": `${risk.label}\uFF1A${risk.detail}` }
+      attr: { title: risk.detail, "aria-label": `${risk.label}\uFF1A${risk.detail}`, tabindex: "0" }
     });
-    badge.setAttribute("tabindex", "0");
+    this.iconInto(badge, "alert-triangle", "cf-icon cf-risk-badge__icon");
+    badge.createSpan({ cls: "cf-risk-badge__label", text: risk.label });
   }
   /**
    * 提示词抽屉：行尾按钮开关，展开后在开关行下方画只读框与编辑按钮。
@@ -586,12 +765,13 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     const settings = this.plugin.settings;
     const edited = Boolean((settings.taskPrompts ?? {})[key]);
     const editing = this.editingPrompt === key;
-    const groupOpen = !block.closest(".cf-section--collapsed");
+    const groupOpen = !block.closest(".cf-group--collapsed");
     const open = editing || groupOpen && this.openPrompts.has(key);
     row.addButton((cb: any) => {
       cb.buttonEl.addClass("cf-prompt-toggle");
       if (edited) cb.buttonEl.addClass("cf-prompt-toggle--edited");
       cb.buttonEl.setAttribute("aria-expanded", open ? "true" : "false");
+      if (typeof cb.setIcon === "function") cb.setIcon("file-text");
       cb.setButtonText(open ? "\u6536\u8D77\u63D0\u793A\u8BCD" : "\u63D0\u793A\u8BCD").setTooltip(edited ? "\u67E5\u770B\u6216\u4FEE\u6539\u8FD9\u6BB5\u63D0\u793A\u8BCD\uFF08\u5DF2\u81EA\u5B9A\u4E49\uFF09" : "\u67E5\u770B\u6216\u4FEE\u6539\u8FD9\u6BB5\u63D0\u793A\u8BCD").onClick(() => {
         if (open) this.openPrompts.delete(key);
         else this.openPrompts.add(key);
@@ -652,21 +832,25 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       this.renderPromptEditActions(wrap, key);
       return;
     }
-    setting.addButton(
-      (b: any) => (b.buttonEl.addClass("cf-prompt-edit"), b).setButtonText("\u7F16\u8F91").setTooltip("\u89E3\u9501\u8FD9\u6BB5\u63D0\u793A\u8BCD\u4EE5\u4FBF\u4FEE\u6539").onClick(() => {
+    setting.addButton((b: any) => {
+      b.buttonEl.addClass("cf-prompt-edit");
+      if (typeof b.setIcon === "function") b.setIcon("pencil");
+      return b.setButtonText("\u7F16\u8F91").setTooltip("\u89E3\u9501\u8FD9\u6BB5\u63D0\u793A\u8BCD\u4EE5\u4FBF\u4FEE\u6539").onClick(() => {
         this.editingPrompt = key;
         this.editingPromptDraft = edited ? settings.taskPrompts[key] : TASK_SECTIONS[key];
         this.display();
-      })
-    );
+      });
+    });
     if (edited) {
-      setting.addButton(
-        (b: any) => (b.buttonEl.addClass("cf-prompt-restore"), b).setButtonText("\u6062\u590D\u9ED8\u8BA4").setTooltip("\u5220\u9664\u81EA\u5B9A\u4E49\u5185\u5BB9\uFF0C\u6539\u56DE\u5185\u7F6E\u63D0\u793A\u8BCD").onClick(async () => {
+      setting.addButton((b: any) => {
+        b.buttonEl.addClass("cf-prompt-restore");
+        if (typeof b.setIcon === "function") b.setIcon("rotate-ccw");
+        return b.setButtonText("\u6062\u590D\u9ED8\u8BA4").setTooltip("\u5220\u9664\u81EA\u5B9A\u4E49\u5185\u5BB9\uFF0C\u6539\u56DE\u5185\u7F6E\u63D0\u793A\u8BCD").onClick(async () => {
           delete settings.taskPrompts[key];
           await this.plugin.saveSettings();
           this.display();
-        })
-      );
+        });
+      });
     }
   }
   /**
@@ -710,6 +894,8 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       const shown = action.id === "test-key" && verified ? { id: "clear-key", label: "\u5220\u9664", tooltip: "\u6E05\u9664\u5DF2\u68C0\u6D4B\u901A\u8FC7\u7684 Key\uFF0C\u6E05\u7A7A\u540E\u53EF\u4EE5\u91CD\u65B0\u586B\u5199" } : action;
       setting.addButton((b: any) => {
         b.setButtonText(shown.label);
+        const icon = shown.id === "clear-key" ? "rotate-ccw" : shown.id === "fetch-models" ? "download" : shown.id === "test-key" ? "check" : null;
+        if (icon && typeof b.setIcon === "function") b.setIcon(icon);
         if (shown.tooltip) b.setTooltip(shown.tooltip);
         b.onClick(async () => {
           await this.runAction(shown.id);
@@ -819,15 +1005,22 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    */
   renderFoot(parent: any) {
     const version = readVersion(this.plugin);
-    const total = allControls(SETTINGS_TABS).length;
     const foot = parent.createDiv({ cls: "cf-settings__foot" });
-    foot.createEl("span", {
-      text: `color-format ${version} \xB7 ${SETTINGS_TABS.length} \u4E2A\u5206\u7C7B / ${total} \u884C\u8BBE\u7F6E`
-    });
-    foot.createEl("span", {
-      cls: "cf-settings__foot-sep",
-      text: this.stats.failures === 0 ? "\xB7 \u5168\u90E8\u6E32\u67D3\u6210\u529F" : `\xB7 ${this.stats.failures} \u5757\u6E32\u67D3\u5931\u8D25`
-    });
+    foot.createSpan({ cls: "cf-settings__version", text: `v${version}` });
+    if (this.stats.failures > 0) {
+      foot.createSpan({ cls: "cf-settings__foot-error", text: `有 ${this.stats.failures} 块未渲染，详见诊断日志` });
+      const btn = foot.createEl("button", { cls: "cf-settings__copy", attr: { type: "button" } });
+      btn.setText ? btn.setText("复制诊断信息") : (btn.textContent = "复制诊断信息");
+      btn.addEventListener("click", () => {
+        const payload = JSON.stringify({ version, failures: this.stats.failures, controls: this.stats.controls, tabs: SETTINGS_TABS.length });
+        try {
+          void navigator.clipboard?.writeText?.(payload);
+          new obsidian.Notice("已复制诊断信息");
+        } catch {
+          new obsidian.Notice("无法访问剪贴板");
+        }
+      });
+    }
   }
 };
 function describe(e: any) {

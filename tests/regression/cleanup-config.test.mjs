@@ -163,6 +163,49 @@ test("settings layout: allControls 生成控件且路径可解析", () => {
   const toggles = controls.filter((c) => c.kind === "toggle" && !c.path.startsWith("readerPalette."));
   assert.ok(toggles.length > 0);
   assert.ok(toggles.every((c) => typeof cf.getByPath(s, c.path) === "boolean"));
+  const states = controls.filter((c) => c.kind === "state");
+  assert.equal(states.length, 12, "12 个功能各一行三态下拉");
+  assert.ok(states.every((c) => typeof cf.getByPath(s, c.path) === "boolean" && typeof c.featureKey === "string"));
+});
+
+test("settings layout: 2026-12-20 重构后的 tab 结构、默认页与图标", () => {
+  assert.equal(cf.DEFAULT_TAB, "overview");
+  const tabs = cf.SETTINGS_TABS;
+  assert.deepEqual(tabs.map((t) => t.id), ["overview", "typeset", "palette", "organizer", "ai"]);
+  assert.deepEqual(tabs.map((t) => t.title), ["概览", "排版", "上色", "文档整理", "模型与费用"]);
+  assert.ok(tabs.every((t) => typeof t.icon === "string" && t.icon.length > 0), "每个 tab 都带图标 id");
+  assert.equal(tabs.some((t) => t.id === "about"), false, "关于不再占 tab");
+  const overview = tabs.find((t) => t.id === "overview");
+  assert.ok(overview.sections.some((s) => s.id === "overview-about" && s.collapsible === true && s.defaultCollapsed === true));
+  // 折叠区默认收起
+  const collapsed = tabs.flatMap((t) => t.sections).filter((s) => s.collapsible === true);
+  assert.ok(collapsed.length >= 5);
+  assert.ok(collapsed.every((s) => s.defaultCollapsed === true));
+});
+
+test("settings layout: 三态下拉读写保持「oneClickPicks 空选=全部已启用」语义", () => {
+  const base = cf.mergeSettings({ features: { ...cf.DEFAULT_SETTINGS.features, ads: true } });
+  assert.equal(cf.featureStateOf(base, "punctuation"), "included");
+  assert.equal(cf.featureStateOf(base, "ads"), "included");
+  assert.equal(cf.featureStateOf(base, "indent"), "off");
+
+  // 启用 → 不纳入一键美化：由空的「全部启用」物化为显式清单，并排除 ads
+  const on = cf.applyFeatureState(base, "ads", "on");
+  assert.equal(on.features.ads, true);
+  assert.ok(!on.oneClickPicks.includes("ads"));
+  assert.ok(on.oneClickPicks.includes("mergeLines"));
+  assert.equal(cf.featureStateOf({ ...base, ...on }, "ads"), "on");
+
+  // 重新纳入一键美化
+  const back = cf.applyFeatureState({ ...base, ...on }, "ads", "included");
+  assert.equal(back.features.ads, true);
+  assert.ok(back.oneClickPicks.includes("ads"));
+  assert.equal(cf.featureStateOf({ ...base, ...back }, "ads"), "included");
+
+  // 关闭功能
+  const off = cf.applyFeatureState(base, "ads", "off");
+  assert.equal(off.features.ads, false);
+  assert.equal(cf.featureStateOf({ ...base, ...off }, "ads"), "off");
 });
 
 test("presets: only 只保留指定开关，resolveOneClick 空选等于全选", () => {

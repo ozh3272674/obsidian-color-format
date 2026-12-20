@@ -49,8 +49,8 @@ test("设置页 display(): 未配置时全量渲染无失败，图标全部来�
   for (const icon of ["gauge", "align-left", "palette", "folder-tree", "key-round", "alert-triangle", "zap"]) {
     assert.ok(used.has(icon), `应通过 setIcon 注入图标 ${icon}`);
   }
-  // tab 按钮与折叠头都用 setIcon，而不是 CSS 画箭头
-  assert.ok(obs.setIcon.calls.filter((c) => c.iconId === "chevron-down" || c.iconId === "chevron-right").length >= 5);
+  // tab 按钮与折叠头都用 setIcon，而不是 CSS 画箭头（4 个可折叠分节）
+  assert.ok(obs.setIcon.calls.filter((c) => c.iconId === "chevron-down" || c.iconId === "chevron-right").length >= 4);
   // 分组标题用 Setting.setHeading()（官方 Settings 文档写法）
   assert.ok(obs.Setting.instances.some((s) => s._heading === true));
 });
@@ -83,6 +83,36 @@ test("设置页 layout: 排版 / 上色 / 文档整理首行说明为两行（�
   const m = css.match(/\.cf-settings__lead\s*\{[^}]*\}/);
   assert.ok(m, "应有 .cf-settings__lead 规则");
   assert.match(m[0], /white-space:\s*pre-line/);
+});
+
+test("设置页 layout: 「关于」独立为最后一个 tab，顶部为插件名 + 版本 + 介绍 + 4 个快捷入口", () => {
+  const tabs = cf.SETTINGS_TABS;
+  const about = tabs[tabs.length - 1];
+  assert.equal(about.id, "about");
+  assert.equal(about.title, "关于");
+  assert.equal(about.icon, "info");
+  const hero = about.sections.find((s) => s.id === "about-hero");
+  assert.ok(hero && hero.bare === true && hero.custom === "about-hero");
+  assert.deepEqual(cf.ABOUT_LINKS.map((l) => l.label), ["检查更新", "GitHub 仓库", "使用文档", "问题反馈"]);
+  assert.equal(cf.ABOUT_LINKS.some((l) => String(l.label).includes("浏览器")), false, "不要浏览器扩展入口");
+  assert.ok(cf.ABOUT_LINKS.every((l) => typeof l.icon === "string" && l.icon.length > 0));
+  assert.ok(cf.ABOUT_LINKS.every((l) => typeof l.url === "string"), "链接字段先留空占位，后续填写");
+  const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+  assert.equal(cf.ABOUT_INTRO, manifest.description, "关于页介绍与 manifest 简介保持一致");
+  const credits = about.sections.find((s) => s.id === "about-credits");
+  const colorTxt = credits.info.find((r) => r.name === "ColorTxt（彩读）");
+  assert.equal(colorTxt.link.url, "https://github.com/ssnangua/ColorTxt");
+  assert.ok(colorTxt.icon && colorTxt.badge?.label, "致谢项带图标与标签");
+  const author = about.sections.find((s) => s.id === "about-author");
+  assert.equal(author.info[0].name, "ozh3272674");
+  assert.equal(author.info[0].link.url, "https://github.com/ozh3272674");
+});
+
+test("设置页 styles: 关于页样式（版本徽标 / 快捷入口 / 提示条 / 展示行徽标）", () => {
+  const css = fs.readFileSync("styles.css", "utf8");
+  for (const sel of [".cf-about__version", ".cf-about__links", ".cf-about__link", ".cf-about__hint", ".cf-info-row__icon", ".cf-info-badge"]) {
+    assert.ok(css.includes(sel), `应有关于页样式 ${sel}`);
+  }
 });
 
 test("设置页 styles: tab 条为 sticky 吸顶（滚动内容时不动）", () => {

@@ -290,6 +290,8 @@ export const ICON_IDS = [
   "gauge", "info", "align-left", "palette", "folder-tree", "key-round", "wallet", "compass",
   "chevron-right", "chevron-down", "zap", "alert-triangle", "refresh-cw", "check", "download",
   "pencil", "file-text", "rotate-ccw", "external-link", "send", "settings", "history",
+  "heart-handshake", "book-open", "book-open-text", "circle-help", "message-circle",
+  "user-round", "circle-user-round", "badge-check", "git-branch",
 ];
 export function setIcon(el, iconId) {
   setIcon.calls.push({ el, iconId });

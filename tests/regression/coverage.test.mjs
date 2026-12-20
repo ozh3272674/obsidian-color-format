@@ -35,9 +35,9 @@ test("prompt assemble: 技能提示词截断到 32000 字、仅补标点约束�
   assert.match(none, /全文分段处理/);
 });
 
-test("S36 / R8: 设置页五个 tab，自动标注标题在规则分节且单独挂风险角标", () => {
+test("S36 / R8: 设置页六个 tab，自动标注标题在规则分节且单独挂风险角标", () => {
   const tabs = cf.SETTINGS_TABS;
-  assert.deepEqual(tabs.map((t) => t.id), ["overview", "typeset", "palette", "organizer", "ai"]);
+  assert.deepEqual(tabs.map((t) => t.id), ["overview", "typeset", "palette", "organizer", "ai", "about"]);
   const typeset = tabs.find((t) => t.id === "typeset");
   const ruleSection = typeset.sections.find((s) => s.id === "typeset-rules");
   const auto = ruleSection.controls.find((c) => c.path === "autoNumberHeadings");

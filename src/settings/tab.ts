@@ -1,4 +1,6 @@
 import {
+  ABOUT_INTRO,
+  ABOUT_LINKS,
   DEFAULT_TAB,
   PALETTE_PATHS,
   SETTINGS_TABS,
@@ -102,7 +104,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     let nav: any[] = [];
     let panels: any[] = [];
     // 官方 Settings 样式指南：No top-level heading —— 不再自绘「AI 一键美化 vX」大标题；
-    // 版本号只在「概览 › 关于与致谢」与页脚弱文字里出现。
+    // 版本号只在「关于」tab 顶部与页脚弱文字里出现。
     this.safe(containerEl, "\u5206\u7C7B\u9009\u9879\u5361", () => {
       const built = this.renderTabs(containerEl, tabs);
       nav = built.nav;
@@ -261,12 +263,16 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
   }
   renderSection(parent: any, section: any) {
     const collapsed = section.collapsible === true && this.isCollapsed(section);
+    const bare = section.bare === true;
     const classes = ["cf-group"];
+    if (bare) classes.push("cf-group--bare");
     if (collapsed) classes.push("cf-group--collapsed");
     if (section.id === "overview-status" && this.isReady()) classes.push("cf-group--ok");
     const card = parent.createDiv({ cls: classes.join(" "), attr: { "data-section": section.id } });
-    if (section.collapsible) this.renderSectionHead(card, section);
-    else this.renderHeading(card, section);
+    if (!bare) {
+      if (section.collapsible) this.renderSectionHead(card, section);
+      else this.renderHeading(card, section);
+    }
     if (collapsed) return;
     const bodyEl = card.createDiv({ cls: "cf-group__body" });
     if (section.desc) bodyEl.createEl("p", { cls: "cf-group__desc", text: section.desc });
@@ -383,8 +389,56 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       case "overview-shortcuts":
         this.renderOverviewShortcuts(parent);
         return;
+      case "about-hero":
+        this.renderAboutHero(parent);
+        return;
       default:
         return;
+    }
+  }
+  /**
+   * 「关于」页顶部（参考图片排版规律）：
+   *   第一行：插件名 + 版本号徽标；
+   *   第二行：一句插件介绍；
+   *   第三行：快捷入口（检查更新 / GitHub 仓库 / 使用文档 / 问题反馈）；
+   * 链接未填时保留元素并标注「待补充」，点击给出提示，不留死链。
+   */
+  renderAboutHero(parent: any) {
+    const version = readVersion(this.plugin);
+    const wrap = parent.createDiv({ cls: "cf-about" });
+    const head = wrap.createDiv({ cls: "cf-about__head" });
+    head.createDiv({ cls: "cf-about__name", text: "color-format" });
+    head.createSpan({ cls: "cf-about__version", text: `v${version}` });
+    const intro = String(this.plugin.manifest?.description ?? "").trim() || ABOUT_INTRO;
+    wrap.createEl("p", { cls: "cf-about__intro", text: intro });
+    const links = wrap.createDiv({ cls: "cf-about__links" });
+    const pending: string[] = [];
+    for (const item of ABOUT_LINKS) {
+      const url = String(item.url ?? "").trim();
+      const hasUrl = url !== "";
+      if (!hasUrl) pending.push(item.label);
+      const btn = links.createEl("button", {
+        cls: `cf-about__link${hasUrl ? "" : " is-pending"}`,
+        attr: { type: "button", ...(hasUrl ? {} : { "aria-disabled": "true" }) },
+      });
+      this.iconInto(btn, item.icon, "cf-icon");
+      btn.createSpan({ text: item.label });
+      btn.title = hasUrl ? url : "链接待补充";
+      btn.addEventListener("click", () => {
+        if (!hasUrl) {
+          new obsidian.Notice(`「${item.label}」链接待补充`);
+          return;
+        }
+        try {
+          window.open(url, "_blank", "noopener,noreferrer");
+        } catch {
+        }
+      });
+    }
+    if (pending.length > 0) {
+      const hint = wrap.createDiv({ cls: "cf-about__hint" });
+      this.iconInto(hint, "circle-help", "cf-icon");
+      hint.createSpan({ text: `待补充链接：${pending.join("、")}（填写后点击即可打开）。` });
     }
   }
   renderOverviewGuide(parent: any) {
@@ -684,6 +738,25 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
   renderInfoRow(parent: any, row: any) {
     const setting = new obsidian.Setting(parent).setName(row.name);
     if (row.desc) setting.setDesc(String(row.desc).replace("{version}", readVersion(this.plugin)));
+    // 关于页的展示行：标题前可带图标、标题后带小徽标（与设置项同一套浅底框）
+    if (row.icon || row.badge) {
+      (setting as any).settingEl?.addClass?.("cf-info-row");
+      const host = (setting as any).nameEl;
+      if (host) {
+        if (row.icon) {
+          const ic = this.iconInto(host, row.icon, "cf-icon cf-info-row__icon");
+          try {
+            if (ic && typeof host.prepend === "function") host.prepend(ic);
+          } catch {
+          }
+        }
+        if (row.badge) {
+          const badge = host.createSpan({ cls: "cf-info-badge" });
+          if (row.badge.icon) this.iconInto(badge, row.badge.icon, "cf-icon");
+          badge.createSpan({ text: row.badge.label });
+        }
+      }
+    }
     if (!row.link) return;
     const { label, url } = row.link;
     if (!url) return; // 无链接只留一行文字，不再画「点不动的禁用按钮」

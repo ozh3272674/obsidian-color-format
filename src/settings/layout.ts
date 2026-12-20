@@ -4,20 +4,36 @@ import { FEATURE_META } from "./data";
  * 设置页结构（纯数据）。
  *
  * 2026-12-20 重构（v0.2.0 方案 S1）：
- *   tab 顺序与命名：概览 / 排版 / 上色 / 文档整理 / 模型与费用
+ *   tab 顺序与命名：概览 / 排版 / 上色 / 文档整理 / 模型与费用 / 关于
  *   默认页：概览
- *   「关于」并入概览页底部折叠卡，不再占 tab
+ *   「关于与致谢」从概览拆出，作为最后一个独立 tab（id: about）
  *   功能开关与「一键美化包含项」合并为一个三态下拉（一行一个控件，遵循 Obsidian Settings 样式指南）
  *
- * 每个 tab：  { id, title, icon, lead, sections }
- * 每个分节：  { id, title, icon, desc?, collapsible?, defaultCollapsed?, summary?,
- *               controls?, info?, panels?, custom? }
+ * 每个 tab：  { id, title, icon, lead?, sections }
+ * 每个分节：  { id, title, icon?, desc?, collapsible?, defaultCollapsed?, summary?,
+ *               controls?, info?, panels?, custom?, bare? }
+ *   - bare=true               → 不画分节标题/横线，直接渲染 custom 区块（关于页顶部用）
  *   - collapsible=true        → 整行按钮（chevron）驱动折叠
  *   - collapsible 未设          → 标题用 Setting.setHeading() 渲染
  *   - panels: ["cost-balance"] → 只读花费/余额面板
  *   - custom: "overview-*"     → 概览页的只读聚合区块（tab.ts 里实现）
+ *   - custom: "about-hero"     → 关于页顶部：插件名 + 版本 + 介绍 + 快捷链接
  */
 var DEFAULT_TAB = "overview";
+
+/** 「关于」页顶部一句介绍（与 manifest.json 的 description 保持一致） */
+var ABOUT_INTRO = "AI 一键排版与上色：智能整理选中段落或整篇，支持配色板、正文上色、标题等级，另含文档整理小助手。";
+
+/**
+ * 「关于」页顶部的快捷入口。
+ * url 为空 = 先放元素占位（页面会标注「待补充」）；后续把链接填进来即可直接打开。
+ */
+var ABOUT_LINKS = [
+  { id: "update", label: "检查更新", icon: "refresh-cw", url: "" },
+  { id: "github", label: "GitHub 仓库", icon: "git-branch", url: "" },
+  { id: "docs", label: "使用文档", icon: "book-open", url: "" },
+  { id: "feedback", label: "问题反馈", icon: "message-circle", url: "" },
+];
 
 var RISK_DETAIL: Record<string, string> = {
   dialogue: "模型会把对白重新归一到一种引号体系。多套引号混用的稿子会被统一，你原来的写法不会保留。",
@@ -179,33 +195,6 @@ function buildLayout() {
           custom: "overview-shortcuts",
           controls: [],
           info: [],
-        },
-        {
-          id: "overview-about",
-          title: "关于与致谢",
-          icon: "info",
-          collapsible: true,
-          defaultCollapsed: true,
-          summary: "致谢 · 作者 · 反馈",
-          desc: "这个插件做了什么、参考了谁、去哪反馈。",
-          controls: [],
-          info: [
-            { name: "版本", desc: "color-format {version}" },
-            {
-              name: "ColorTxt（彩读）",
-              desc: "参考其 AI 智能排版的提示词组织、分段预算公式与保真校验",
-              link: { label: "GitHub", url: "https://github.com/ssnangua/ColorTxt" },
-            },
-            {
-              name: "作者",
-              desc: "GitHub：@ozh3272674",
-              link: { label: "GitHub", url: "https://github.com/ozh3272674" },
-            },
-            {
-              name: "问题反馈",
-              desc: "仓库公开后在这里提供 Issues 链接",
-            },
-          ],
         },
       ],
     },
@@ -478,6 +467,55 @@ function buildLayout() {
         },
       ],
     },
+
+    // ============================================================
+    // 6. 关于（插件信息 + 致谢项目 + 关于作者）
+    // ============================================================
+    {
+      id: "about",
+      title: "关于",
+      icon: "info",
+      sections: [
+        {
+          id: "about-hero",
+          title: "插件信息",
+          bare: true,
+          custom: "about-hero",
+          controls: [],
+          info: [],
+        },
+        {
+          id: "about-credits",
+          title: "致谢项目",
+          icon: "heart-handshake",
+          desc: "感谢以下开源项目的参考与启发：",
+          controls: [],
+          info: [
+            {
+              name: "ColorTxt（彩读）",
+              desc: "参考其 AI 智能排版的提示词组织、分段预算公式与保真校验。",
+              icon: "book-open-text",
+              badge: { label: "主要参考", icon: "badge-check" },
+              link: { label: "GitHub", url: "https://github.com/ssnangua/ColorTxt" },
+            },
+          ],
+        },
+        {
+          id: "about-author",
+          title: "关于作者",
+          icon: "user-round",
+          controls: [],
+          info: [
+            {
+              name: "ozh3272674",
+              desc: "GitHub：@ozh3272674",
+              icon: "circle-user-round",
+              link: { label: "GitHub", url: "https://github.com/ozh3272674" },
+            },
+          ],
+        },
+      ],
+    },
   ];
 }
 
@@ -521,6 +559,8 @@ var PALETTE_PATHS = /* @__PURE__ */ new Set(["readerPalette.crossLine"]);
 
 export {
   DEFAULT_TAB,
+  ABOUT_INTRO,
+  ABOUT_LINKS,
   RISK_DETAIL,
   riskOf,
   FEATURE_STATES,

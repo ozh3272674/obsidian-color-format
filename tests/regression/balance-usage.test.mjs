@@ -30,10 +30,13 @@ test("settings: 用量记录只保留启动/关闭两个开关，不再暴露单
   assert.match(infoText, /可能不准确/);
 });
 
-test("about: 只保留真正参考到的 ColorTxt，清除已移除功能的参考项", () => {
-  const overview = cf.SETTINGS_TABS.find((t) => t.id === "overview");
-  const about = overview.sections.find((s) => s.id === "overview-about");
-  const names = (about.info ?? []).map((r) => r.name);
+test("about: 独立为最后一个 tab，只保留真正参考到的 ColorTxt，清除已移除功能的参考项", () => {
+  const tabs = cf.SETTINGS_TABS;
+  const about = tabs.find((t) => t.id === "about");
+  assert.ok(about, "应有独立的 about tab");
+  assert.equal(tabs[tabs.length - 1].id, "about", "about tab 应在最后");
+  const credits = about.sections.find((s) => s.id === "about-credits");
+  const names = (credits?.info ?? []).map((r) => r.name);
   assert.ok(names.includes("ColorTxt（彩读）"));
   for (const removed of ["obsidian-editing-toolbar", "easy-typing-obsidian", "find-replace-regex", "OpenCC（opencc-js）"]) {
     assert.equal(names.includes(removed), false, `不应再列出 ${removed}`);

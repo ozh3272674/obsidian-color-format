@@ -4136,6 +4136,13 @@ function availableCommands(maxStage = 0, isEnabled) {
 
 // src/settings/layout.ts
 var DEFAULT_TAB = "overview";
+var ABOUT_INTRO = "AI \u4E00\u952E\u6392\u7248\u4E0E\u4E0A\u8272\uFF1A\u667A\u80FD\u6574\u7406\u9009\u4E2D\u6BB5\u843D\u6216\u6574\u7BC7\uFF0C\u652F\u6301\u914D\u8272\u677F\u3001\u6B63\u6587\u4E0A\u8272\u3001\u6807\u9898\u7B49\u7EA7\uFF0C\u53E6\u542B\u6587\u6863\u6574\u7406\u5C0F\u52A9\u624B\u3002";
+var ABOUT_LINKS = [
+  { id: "update", label: "\u68C0\u67E5\u66F4\u65B0", icon: "refresh-cw", url: "" },
+  { id: "github", label: "GitHub \u4ED3\u5E93", icon: "git-branch", url: "" },
+  { id: "docs", label: "\u4F7F\u7528\u6587\u6863", icon: "book-open", url: "" },
+  { id: "feedback", label: "\u95EE\u9898\u53CD\u9988", icon: "message-circle", url: "" }
+];
 var RISK_DETAIL = {
   dialogue: "\u6A21\u578B\u4F1A\u628A\u5BF9\u767D\u91CD\u65B0\u5F52\u4E00\u5230\u4E00\u79CD\u5F15\u53F7\u4F53\u7CFB\u3002\u591A\u5957\u5F15\u53F7\u6DF7\u7528\u7684\u7A3F\u5B50\u4F1A\u88AB\u7EDF\u4E00\uFF0C\u4F60\u539F\u6765\u7684\u5199\u6CD5\u4E0D\u4F1A\u4FDD\u7559\u3002",
   garble: "\u6A21\u578B\u6309\u4E0A\u4E0B\u6587\u731C\u539F\u672C\u7684\u5B57\u3002\u731C\u9519\u65F6\u5F97\u5230\u7684\u662F\u4E00\u53E5\u901A\u987A\u4F46\u610F\u601D\u4E0D\u5BF9\u7684\u8BDD\uFF0C\u4E14\u65E0\u6CD5\u4ECE\u7ED3\u679C\u53CD\u63A8\u539F\u5B57\u3002",
@@ -4266,33 +4273,6 @@ function buildLayout() {
           custom: "overview-shortcuts",
           controls: [],
           info: []
-        },
-        {
-          id: "overview-about",
-          title: "\u5173\u4E8E\u4E0E\u81F4\u8C22",
-          icon: "info",
-          collapsible: true,
-          defaultCollapsed: true,
-          summary: "\u81F4\u8C22 \xB7 \u4F5C\u8005 \xB7 \u53CD\u9988",
-          desc: "\u8FD9\u4E2A\u63D2\u4EF6\u505A\u4E86\u4EC0\u4E48\u3001\u53C2\u8003\u4E86\u8C01\u3001\u53BB\u54EA\u53CD\u9988\u3002",
-          controls: [],
-          info: [
-            { name: "\u7248\u672C", desc: "color-format {version}" },
-            {
-              name: "ColorTxt\uFF08\u5F69\u8BFB\uFF09",
-              desc: "\u53C2\u8003\u5176 AI \u667A\u80FD\u6392\u7248\u7684\u63D0\u793A\u8BCD\u7EC4\u7EC7\u3001\u5206\u6BB5\u9884\u7B97\u516C\u5F0F\u4E0E\u4FDD\u771F\u6821\u9A8C",
-              link: { label: "GitHub", url: "https://github.com/ssnangua/ColorTxt" }
-            },
-            {
-              name: "\u4F5C\u8005",
-              desc: "GitHub\uFF1A@ozh3272674",
-              link: { label: "GitHub", url: "https://github.com/ozh3272674" }
-            },
-            {
-              name: "\u95EE\u9898\u53CD\u9988",
-              desc: "\u4ED3\u5E93\u516C\u5F00\u540E\u5728\u8FD9\u91CC\u63D0\u4F9B Issues \u94FE\u63A5"
-            }
-          ]
         }
       ]
     },
@@ -4556,6 +4536,54 @@ function buildLayout() {
               max: 32768,
               step: 256,
               after: "save"
+            }
+          ]
+        }
+      ]
+    },
+    // ============================================================
+    // 6. 关于（插件信息 + 致谢项目 + 关于作者）
+    // ============================================================
+    {
+      id: "about",
+      title: "\u5173\u4E8E",
+      icon: "info",
+      sections: [
+        {
+          id: "about-hero",
+          title: "\u63D2\u4EF6\u4FE1\u606F",
+          bare: true,
+          custom: "about-hero",
+          controls: [],
+          info: []
+        },
+        {
+          id: "about-credits",
+          title: "\u81F4\u8C22\u9879\u76EE",
+          icon: "heart-handshake",
+          desc: "\u611F\u8C22\u4EE5\u4E0B\u5F00\u6E90\u9879\u76EE\u7684\u53C2\u8003\u4E0E\u542F\u53D1\uFF1A",
+          controls: [],
+          info: [
+            {
+              name: "ColorTxt\uFF08\u5F69\u8BFB\uFF09",
+              desc: "\u53C2\u8003\u5176 AI \u667A\u80FD\u6392\u7248\u7684\u63D0\u793A\u8BCD\u7EC4\u7EC7\u3001\u5206\u6BB5\u9884\u7B97\u516C\u5F0F\u4E0E\u4FDD\u771F\u6821\u9A8C\u3002",
+              icon: "book-open-text",
+              badge: { label: "\u4E3B\u8981\u53C2\u8003", icon: "badge-check" },
+              link: { label: "GitHub", url: "https://github.com/ssnangua/ColorTxt" }
+            }
+          ]
+        },
+        {
+          id: "about-author",
+          title: "\u5173\u4E8E\u4F5C\u8005",
+          icon: "user-round",
+          controls: [],
+          info: [
+            {
+              name: "ozh3272674",
+              desc: "GitHub\uFF1A@ozh3272674",
+              icon: "circle-user-round",
+              link: { label: "GitHub", url: "https://github.com/ozh3272674" }
             }
           ]
         }
@@ -5617,12 +5645,16 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
   }
   renderSection(parent, section) {
     const collapsed = section.collapsible === true && this.isCollapsed(section);
+    const bare = section.bare === true;
     const classes = ["cf-group"];
+    if (bare) classes.push("cf-group--bare");
     if (collapsed) classes.push("cf-group--collapsed");
     if (section.id === "overview-status" && this.isReady()) classes.push("cf-group--ok");
     const card = parent.createDiv({ cls: classes.join(" "), attr: { "data-section": section.id } });
-    if (section.collapsible) this.renderSectionHead(card, section);
-    else this.renderHeading(card, section);
+    if (!bare) {
+      if (section.collapsible) this.renderSectionHead(card, section);
+      else this.renderHeading(card, section);
+    }
     if (collapsed) return;
     const bodyEl = card.createDiv({ cls: "cf-group__body" });
     if (section.desc) bodyEl.createEl("p", { cls: "cf-group__desc", text: section.desc });
@@ -5739,8 +5771,56 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
       case "overview-shortcuts":
         this.renderOverviewShortcuts(parent);
         return;
+      case "about-hero":
+        this.renderAboutHero(parent);
+        return;
       default:
         return;
+    }
+  }
+  /**
+   * 「关于」页顶部（参考图片排版规律）：
+   *   第一行：插件名 + 版本号徽标；
+   *   第二行：一句插件介绍；
+   *   第三行：快捷入口（检查更新 / GitHub 仓库 / 使用文档 / 问题反馈）；
+   * 链接未填时保留元素并标注「待补充」，点击给出提示，不留死链。
+   */
+  renderAboutHero(parent) {
+    const version = readVersion(this.plugin);
+    const wrap = parent.createDiv({ cls: "cf-about" });
+    const head = wrap.createDiv({ cls: "cf-about__head" });
+    head.createDiv({ cls: "cf-about__name", text: "color-format" });
+    head.createSpan({ cls: "cf-about__version", text: `v${version}` });
+    const intro = String(this.plugin.manifest?.description ?? "").trim() || ABOUT_INTRO;
+    wrap.createEl("p", { cls: "cf-about__intro", text: intro });
+    const links = wrap.createDiv({ cls: "cf-about__links" });
+    const pending = [];
+    for (const item of ABOUT_LINKS) {
+      const url = String(item.url ?? "").trim();
+      const hasUrl = url !== "";
+      if (!hasUrl) pending.push(item.label);
+      const btn = links.createEl("button", {
+        cls: `cf-about__link${hasUrl ? "" : " is-pending"}`,
+        attr: { type: "button", ...hasUrl ? {} : { "aria-disabled": "true" } }
+      });
+      this.iconInto(btn, item.icon, "cf-icon");
+      btn.createSpan({ text: item.label });
+      btn.title = hasUrl ? url : "\u94FE\u63A5\u5F85\u8865\u5145";
+      btn.addEventListener("click", () => {
+        if (!hasUrl) {
+          new obsidian2.Notice(`\u300C${item.label}\u300D\u94FE\u63A5\u5F85\u8865\u5145`);
+          return;
+        }
+        try {
+          window.open(url, "_blank", "noopener,noreferrer");
+        } catch {
+        }
+      });
+    }
+    if (pending.length > 0) {
+      const hint = wrap.createDiv({ cls: "cf-about__hint" });
+      this.iconInto(hint, "circle-help", "cf-icon");
+      hint.createSpan({ text: `\u5F85\u8865\u5145\u94FE\u63A5\uFF1A${pending.join("\u3001")}\uFF08\u586B\u5199\u540E\u70B9\u51FB\u5373\u53EF\u6253\u5F00\uFF09\u3002` });
     }
   }
   renderOverviewGuide(parent) {
@@ -6029,6 +6109,24 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
   renderInfoRow(parent, row) {
     const setting = new obsidian2.Setting(parent).setName(row.name);
     if (row.desc) setting.setDesc(String(row.desc).replace("{version}", readVersion(this.plugin)));
+    if (row.icon || row.badge) {
+      setting.settingEl?.addClass?.("cf-info-row");
+      const host = setting.nameEl;
+      if (host) {
+        if (row.icon) {
+          const ic = this.iconInto(host, row.icon, "cf-icon cf-info-row__icon");
+          try {
+            if (ic && typeof host.prepend === "function") host.prepend(ic);
+          } catch {
+          }
+        }
+        if (row.badge) {
+          const badge = host.createSpan({ cls: "cf-info-badge" });
+          if (row.badge.icon) this.iconInto(badge, row.badge.icon, "cf-icon");
+          badge.createSpan({ text: row.badge.label });
+        }
+      }
+    }
     if (!row.link) return;
     const { label, url } = row.link;
     if (!url) return;

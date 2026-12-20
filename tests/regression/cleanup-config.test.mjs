@@ -171,15 +171,15 @@ test("settings layout: allControls 生成控件且路径可解析", () => {
 test("settings layout: 2026-12-20 重构后的 tab 结构、默认页与图标", () => {
   assert.equal(cf.DEFAULT_TAB, "overview");
   const tabs = cf.SETTINGS_TABS;
-  assert.deepEqual(tabs.map((t) => t.id), ["overview", "typeset", "palette", "organizer", "ai"]);
-  assert.deepEqual(tabs.map((t) => t.title), ["概览", "排版", "上色", "文档整理", "模型与费用"]);
+  assert.deepEqual(tabs.map((t) => t.id), ["overview", "typeset", "palette", "organizer", "ai", "about"]);
+  assert.deepEqual(tabs.map((t) => t.title), ["概览", "排版", "上色", "文档整理", "模型与费用", "关于"]);
   assert.ok(tabs.every((t) => typeof t.icon === "string" && t.icon.length > 0), "每个 tab 都带图标 id");
-  assert.equal(tabs.some((t) => t.id === "about"), false, "关于不再占 tab");
+  assert.equal(tabs[tabs.length - 1].id, "about", "「关于」是最后一个独立 tab");
   const overview = tabs.find((t) => t.id === "overview");
-  assert.ok(overview.sections.some((s) => s.id === "overview-about" && s.collapsible === true && s.defaultCollapsed === true));
+  assert.equal(overview.sections.some((s) => s.id === "overview-about"), false, "关于不再放在概览里");
   // 折叠区默认收起
   const collapsed = tabs.flatMap((t) => t.sections).filter((s) => s.collapsible === true);
-  assert.ok(collapsed.length >= 5);
+  assert.ok(collapsed.length >= 4);
   assert.ok(collapsed.every((s) => s.defaultCollapsed === true));
 });
 

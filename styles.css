@@ -214,14 +214,18 @@
   height: var(--icon-size);
 }
 
-/* ---------- 顶部 tab 条 ---------- */
+/* ---------- 顶部 tab 条：吸顶（下方内容滚动时保持不动） ---------- */
 .cf-settings__tabs {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   margin: 0 0 var(--cf-space-4);
-  padding-bottom: var(--cf-space-2);
+  padding: 2px 0 var(--cf-space-2);
   border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
 }
 
 .cf-settings__tab {

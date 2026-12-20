@@ -4369,19 +4369,6 @@ function buildLayout() {
           title: "\u4E0A\u8272\u89C4\u5219",
           icon: "palette",
           controls: [PALETTE_RULE_CONTROLS[0]]
-        },
-        {
-          id: "palette-brief",
-          title: "\u8BF4\u660E",
-          icon: "info",
-          collapsible: true,
-          defaultCollapsed: true,
-          summary: "A \u65CF / B \u65CF",
-          controls: [],
-          info: [
-            { name: "A \u65CF \xB7 \u914D\u8272\u677F", desc: "\u6807\u9898 / \u6B63\u6587 / \u80CC\u666F\u7684\u914D\u8272\uFF0C\u5728\u53F3\u680F\u9762\u677F\u91CC\u8C03\u6574" },
-            { name: "B \u65CF \xB7 \u5B57\u7B26\u4E0A\u8272", desc: "\u6309\u5B57\u7B26\u7ED9\u5F15\u53F7\u3001\u62EC\u53F7\u3001\u6570\u5B57\u7B49\u4E0A\u8272\uFF0C\u53EA\u5F71\u54CD\u663E\u793A" }
-          ]
         }
       ]
     },

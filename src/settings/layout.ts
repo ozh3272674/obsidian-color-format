@@ -285,19 +285,6 @@ function buildLayout() {
           icon: "palette",
           controls: [PALETTE_RULE_CONTROLS[0]],
         },
-        {
-          id: "palette-brief",
-          title: "说明",
-          icon: "info",
-          collapsible: true,
-          defaultCollapsed: true,
-          summary: "A 族 / B 族",
-          controls: [],
-          info: [
-            { name: "A 族 · 配色板", desc: "标题 / 正文 / 背景的配色，在右栏面板里调整" },
-            { name: "B 族 · 字符上色", desc: "按字符给引号、括号、数字等上色，只影响显示" },
-          ],
-        },
       ],
     },
 

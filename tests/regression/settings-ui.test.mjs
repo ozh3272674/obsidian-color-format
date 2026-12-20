@@ -1,6 +1,7 @@
 // 设置页渲染冒烟：用 obsidian 桩实际跑 display()，确认新结构（概览 / 三态下拉 / 图标 / 折叠）不抛错。
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { loadMain } from "../_harness.mjs";
 import * as obs from "../stubs/obsidian.mjs";
 
@@ -59,6 +60,22 @@ test("设置页 display(): 已就绪时状态卡切换为就绪态，引导卡�
   const tab = renderTab(plugin);
   assert.equal(tab.stats.failures, 0);
   assert.equal(tab.isReady(), true);
+});
+
+test("设置页 layout: 「上色」只保留上色规则，说明及以下内容已删除", () => {
+  const palette = cf.SETTINGS_TABS.find((t) => t.id === "palette");
+  assert.ok(palette);
+  assert.deepEqual(palette.sections.map((s) => s.id), ["palette-rule"]);
+  assert.equal(palette.sections.some((s) => s.title === "说明" || s.info?.length), false);
+});
+
+test("设置页 styles: tab 条为 sticky 吸顶（滚动内容时不动）", () => {
+  const css = fs.readFileSync("styles.css", "utf8");
+  const m = css.match(/\.cf-settings__tabs\s*\{[^}]*\}/);
+  assert.ok(m, "应有 .cf-settings__tabs 规则");
+  assert.match(m[0], /position:\s*sticky/);
+  assert.match(m[0], /top:\s*0/);
+  assert.match(m[0], /background:\s*var\(--background-primary\)/);
 });
 
 test("设置页 controls: 12 个功能渲染为三态下拉（off/on/included），不再有 pick 开关", () => {

@@ -3,7 +3,7 @@
   "name": "color-format",
   "version": "0.2.0",
   "minAppVersion": "1.11.4",
-  "description": "把 ColorTxt 的 AI 智能排版内核搬进 Obsidian：块级纯文本化 + 三道保真校验 + Diff 审阅。正文右键「一键美化」即可整理选中段落或整篇。",
+  "description": "AI 一键排版与上色：智能整理选中段落或整篇，支持配色板、正文上色、标题等级，另含文档整理小助手。",
   "author": "local",
   "isDesktopOnly": false
 }

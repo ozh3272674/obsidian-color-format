@@ -333,8 +333,6 @@ export async function runOrganizerForTarget(plugin: any, target: any) {
         if (res.errors && res.errors.length > 0) {
           new obsidian.Notice(res.errors.join("；"), 6e3);
           diag("organizer: AI 辅助有错误", { errors: res.errors });
-        }
-        if (res.errors && res.errors.length > 0) {
           res.plan.anomalies = [...(res.plan.anomalies || []), ...res.errors.map((e: string) => `AI 辅助：${e}`)];
         }
         return res.plan;

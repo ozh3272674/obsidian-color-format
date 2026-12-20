@@ -50,8 +50,7 @@ function acceptModelOutput(job: any, output: any, opts: any = {}) {
   const struct = validateStructure(
     job.raw,
     particles.text,
-    opts.ignoreStructureKeys ?? [],
-    opts.allowMergedHardBreak ?? false
+    opts.ignoreStructureKeys ?? []
   );
   if (!struct.ok) {
     return {
@@ -143,7 +142,7 @@ function attributeDocDiffs(prepared: any, accepted: any, replacements: any, diff
     const text = replacements.get(blockIndex);
     if (text === void 0) continue;
     const single = reflow(prepared.plan, /* @__PURE__ */ new Map([[blockIndex, text]]));
-    const check = validateStructure(prepared.plan.source, single.text, [], false, sourceCounts);
+    const check = validateStructure(prepared.plan.source, single.text, [], sourceCounts);
     const hit = check.diffs.filter((d: any) => keys.has(d.key)).map((d: any) => d.key);
     if (hit.length > 0) suspects.set(blockIndex, hit);
   }

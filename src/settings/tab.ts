@@ -748,13 +748,6 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     }
   }
   /**
-   * 工具条按钮清单里的一行：读写的是 toolbar.commands 数组。
-   *
-   * 不能复用 commit(spec, v)：那个函数是「把 v 整个写进 path」，
-   * 而这里改的是数组里的一项——把布尔值写进 commands 会让整个工具条空掉。
-   */
-  /** 写值 → 保存 → 触发该控件声明的副作用 */
-  /**
    * 读一条控件的当前值。
    *
    * 绝大多数控件读 `settings`；`readerPalette.*` 那一组住在 paletteState 里，
@@ -769,13 +762,15 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       void this.commit(spec, value);
     }, INPUT_DEBOUNCE_MS);
     this.commitTimers.set(key, timer);
-  }  valueOf(path: any) {
+  }
+  valueOf(path: any) {
     if (PALETTE_PATHS.has(path)) {
       if (path === "readerPalette.crossLine") return this.plugin.paletteState.crossLine !== false;
       return void 0;
     }
     return getByPath(this.plugin.settings, path);
   }
+  /** 写值 → 保存 → 触发该控件声明的副作用 */
   async commit(spec: any, value: any) {
     if (PALETTE_PATHS.has(spec.path)) {
       this.commitPalette(spec.path, value);
@@ -795,13 +790,8 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    * 新增项时这里会因穷尽检查报错，不会静默漏写。
    */
   commitPalette(path: any, value: any) {
-    switch (path) {
-      case "readerPalette.crossLine":
-        this.plugin.paletteState.crossLine = value !== false;
-        return;
-      default: {
-        const never = path;
-      }
+    if (path === "readerPalette.crossLine") {
+      this.plugin.paletteState.crossLine = value !== false;
     }
   }
   /**

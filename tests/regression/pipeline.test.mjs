@@ -59,10 +59,8 @@ test("acceptModelOutput: 占位符缺失被拒", () => {
 test("acceptModelOutput: 行尾空格/硬换行合并不在结构闸门内", () => {
   const p = cf.prepare("第一行  \n第二行\n");
   const job = p.jobs[0];
-  const merged = cf.acceptModelOutput(job, "第一行第二行\n", { allowMergedHardBreak: true });
+  const merged = cf.acceptModelOutput(job, "第一行第二行\n");
   assert.equal(merged.ok, true);
-  const plain = cf.acceptModelOutput(job, "第一行第二行\n");
-  assert.equal(plain.ok, true);
 });
 
 test("pickValidOutput: 从代码块/带前缀输出中挑出合法候选", () => {

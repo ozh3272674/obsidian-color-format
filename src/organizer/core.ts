@@ -142,34 +142,36 @@ function shouldRejectNarrative(restRaw: any, titleText: any) {
   return t.length > 12 || /[。！？；…]$/.test(t);
 }
 
+function cleanTitleText(raw: any) {
+  return stripLeadingSep(String(raw ?? ""))
+    .replace(/\s*[（(]\d+\s*[-~—–至]\s*\d+[)）]\s*$/, "")
+    .replace(/[_\s]+$/, "")
+    .trim();
+}
+function parseTitleParts(restRaw: any) {
+  const parts = splitTitleBody(stripLeadingSep(restRaw));
+  return { titleText: cleanTitleText(parts.titleText), bodyText: parts.bodyText };
+}
 function parseMarkerAtStart(content: any, isHeading: any) {
   let m: any;
-  if ((m = CN_DI_RE.exec(content))) {
+  if ((m = CN_DI_RE.exec(content)) || (m = CN_NO_DI_RE.exec(content))) {
     const n = readNumberToken(m[1]);
     if (!Number.isFinite(n)) return null;
     const restRaw = content.slice(m[0].length);
-    const parts = splitTitleBody(stripLeadingSep(restRaw));
-    if (!isHeading && shouldRejectNarrative(restRaw, parts.titleText)) return null;
-    return { kind: "cn", number: n, prefaceKind: "", titleText: parts.titleText, bodyText: parts.bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
-  }
-  if ((m = CN_NO_DI_RE.exec(content))) {
-    const n = readNumberToken(m[1]);
-    if (!Number.isFinite(n)) return null;
-    const restRaw = content.slice(m[0].length);
-    const parts = splitTitleBody(stripLeadingSep(restRaw));
+    const parts = parseTitleParts(restRaw);
     if (!isHeading && shouldRejectNarrative(restRaw, parts.titleText)) return null;
     return { kind: "cn", number: n, prefaceKind: "", titleText: parts.titleText, bodyText: parts.bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
   }
   if ((m = EN_RE.exec(content))) {
     const n = Number.parseInt(m[1], 10);
     const restRaw = content.slice(m[0].length);
-    const parts = splitTitleBody(stripLeadingSep(restRaw));
+    const parts = parseTitleParts(restRaw);
     if (!isHeading && shouldRejectNarrative(restRaw, parts.titleText)) return null;
     return { kind: "en", number: n, prefaceKind: "", titleText: parts.titleText, bodyText: parts.bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
   }
   if ((m = PREFACE_RE.exec(content))) {
     const restRaw = content.slice(m[0].length);
-    const parts = splitTitleBody(stripLeadingSep(restRaw));
+    const parts = parseTitleParts(restRaw);
     return { kind: "preface", number: 0, prefaceKind: m[1], titleText: parts.titleText, bodyText: parts.bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
   }
   return null;
@@ -263,36 +265,20 @@ function parseHeadingTitleText(text: any) {
   const t = String(text ?? "").trim();
   var m: any;
   if ((m = /第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/.exec(t))) {
-    const n = readNumberToken(m[1]);
     const rest = t.slice(m.index + m[0].length);
-    return {
-      kind: "cn",
-      number: n,
-      prefaceKind: "",
-      titleText: stripLeadingSep(rest).replace(/\s*[（(]\d+\s*[-~—–至]\s*\d+[)）]\s*$/, "").replace(/[_\s]+$/, "").trim(),
-    };
+    return { kind: "cn", number: readNumberToken(m[1]), prefaceKind: "", titleText: cleanTitleText(rest) };
   }
   if ((m = /(?:^|[^0-9０-９第\-~—–至])([0-9０-９]+)\s*章/.exec(t))) {
     const rest = t.slice(m.index + m[0].length);
-    return {
-      kind: "cn",
-      number: readNumberToken(m[1]),
-      prefaceKind: "",
-      titleText: stripLeadingSep(rest).replace(/\s*[（(]\d+\s*[-~—–至]\s*\d+[)）]\s*$/, "").replace(/[_\s]+$/, "").trim(),
-    };
+    return { kind: "cn", number: readNumberToken(m[1]), prefaceKind: "", titleText: cleanTitleText(rest) };
   }
   if ((m = /Chapter\s+0*([0-9]+)\b/i.exec(t))) {
     const rest = t.slice(m.index + m[0].length);
-    return {
-      kind: "en",
-      number: Number.parseInt(m[1], 10),
-      prefaceKind: "",
-      titleText: stripLeadingSep(rest).replace(/\s*[（(]\d+\s*[-~—–至]\s*\d+[)）]\s*$/, "").trim(),
-    };
+    return { kind: "en", number: Number.parseInt(m[1], 10), prefaceKind: "", titleText: cleanTitleText(rest) };
   }
   if ((m = /(序章|前言|引子|楔子)(?=$|[\s\u3000:：])/.exec(t))) {
     const rest = t.slice(m.index + m[0].length);
-    return { kind: "preface", number: 0, prefaceKind: m[1], titleText: stripLeadingSep(rest).replace(/[_\s]+$/, "").trim() };
+    return { kind: "preface", number: 0, prefaceKind: m[1], titleText: cleanTitleText(rest) };
   }
   return null;
 }
@@ -488,8 +474,7 @@ function specialIdentityFromText(text: any) {
     numText = nm[1];
     after = after.slice(nm[0].length);
   }
-  let key = lm.label;
-  if (key === "番外之") key = "番外之";
+  const key = lm.label;
   return { key, number: numText ? readNumberToken(numText) : null };
 }
 
@@ -822,10 +807,7 @@ function resolvePages(rawPages: any, sourcePath: any, cleanup: any, baseKey: any
       paragraphs.unshift(...pendingFrontParas);
       pendingFrontParas = [];
     }
-    let titleSource = titleText ? (paragraphs.length >= 0 ? "source" : "source") : "";
-    if (!titleText && raw.kind !== "cn" || (raw.kind === "cn" && raw.number === 0)) {
-      // 前置内容无标题合法；下面统一处理
-    }
+    let titleSource = titleText ? "source" : "";
     const isPreface = raw.kind === "preface" || (raw.kind === "cn" && raw.number === 0);
     const hasNumberedTitle = !isPreface && (raw.kind === "cn" || raw.kind === "en");
     if (hasNumberedTitle && !titleText && sourceNameInfo && sameIdentity(raw.marker, sourceNameInfo) && String(sourceNameInfo.titleText ?? "").trim()) {
@@ -1085,7 +1067,6 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
   }).length;
   if (dividerCleanupCount > 0) cleanup.separators = (cleanup.separators || 0) + dividerCleanupCount;
   const linesCopy = lines.slice();
-  const trailingNewline = normalized.endsWith("\n");
   return {
     mode: "rename",
     sourcePath: normalizePath(sourcePath),
@@ -1099,7 +1080,6 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
     authorNoteTitleIndex,
     frontmatterEnd,
     lines: linesCopy,
-    trailingNewline,
     anomalies: [],
     cleanup: { ...cleanup },
     sourceText: normalized,
@@ -1425,16 +1405,6 @@ export function applyOrganizerAiSuggestions(plan: any, suggestions: any) {
   return buildOrganizerPlan(plan.input, merged);
 }
 
-function buildOutputTree(ops: any) {
-  const paths: string[] = [];
-  for (const op of ops) {
-    if (op.kind === "split") for (const o of op.outputs) paths.push(o.path);
-    else if (op.kind === "rename" && op.targetPath) paths.push(op.targetPath);
-  }
-  paths.sort();
-  return paths.map((p: any) => `- ${p}`).join("\n");
-}
-
 export function formatOrganizerReport(report: any) {
   const lines: string[] = [];
   lines.push(`目标：${report.targetPath || ""}`);
@@ -1448,11 +1418,6 @@ export function formatOrganizerReport(report: any) {
       if (s.kind === "rename" && !(s.outputs || []).length) lines.push(`- ${s.targetPath}  ←  ${s.title}`);
     }
   }
-  if (report.outputs && report.outputs.length > 0) {
-    for (const o of report.outputs) lines.push(`- ${o.path}  ←  ${o.title}`);
-  }
-  const tree = buildOutputTree(report.operations || []);
-  if (tree) lines.push("", "【目录结构】", tree);
   if (report.skipped && report.skipped.length > 0) {
     lines.push("", "【跳过】");
     for (const s of report.skipped) lines.push(`- ${s.path}：${s.reason}`);

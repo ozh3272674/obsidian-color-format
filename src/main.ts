@@ -753,9 +753,6 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
           new ReportModal(this.app, outcome.ui.title, text).open();
           break;
         }
-        default: {
-          const never = outcome.ui;
-        }
       }
       return;
     }

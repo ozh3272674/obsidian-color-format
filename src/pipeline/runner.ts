@@ -8,7 +8,6 @@ import { diag } from "../debug/diag";
 import { finalize } from "./controller";
 function acceptOptionsFor(features: any) {
   const opts: any = {};
-  if (features.mergeLines) opts.allowMergedHardBreak = true;
   const allowDelete = features.ads || features.watermark;
   if (allowDelete) {
     opts.maxShrink = 0.5;

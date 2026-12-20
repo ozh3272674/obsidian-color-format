@@ -95,7 +95,7 @@ function highlightPostProcessor(el: any) {
   }
   for (const t of targets) paintTextNode(t);
 }
-function lineDecorations(view: any, pos: any, hits: any) {
+function lineDecorations(pos: any, hits: any) {
   const decos: any[] = [];
   for (const hit of hits) {
     decos.push(
@@ -122,7 +122,7 @@ function buildSourceDecorations(view: any) {
       const line = view.state.doc.lineAt(pos);
       if (HIGHLIGHT_LINE_RE.test(line.text)) {
         const hits = scanHighlights(line.text);
-        decos.push(...lineDecorations(view, line.from, hits));
+        decos.push(...lineDecorations(line.from, hits));
       }
       pos = line.to + 1;
     }

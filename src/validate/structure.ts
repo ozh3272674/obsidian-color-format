@@ -107,7 +107,7 @@ function countStructure(text: any) {
   }
   return counts;
 }
-function diffStructure(before: any, after: any, ignoreKeys: any = [], allowMergedHardBreak: any = false, beforeCounts: any = null) {
+function diffStructure(before: any, after: any, ignoreKeys: any = [], beforeCounts: any = null) {
   const skip = new Set(ignoreKeys);
   const a = beforeCounts ?? countStructure(before);
   const b = countStructure(after);
@@ -126,8 +126,8 @@ function diffStructure(before: any, after: any, ignoreKeys: any = [], allowMerge
   }
   return diffs;
 }
-function validateStructure(before: any, after: any, ignoreKeys: any = [], allowMergedHardBreak: any = false, beforeCounts: any = null) {
-  const diffs = diffStructure(before, after, ignoreKeys, allowMergedHardBreak, beforeCounts);
+function validateStructure(before: any, after: any, ignoreKeys: any = [], beforeCounts: any = null) {
+  const diffs = diffStructure(before, after, ignoreKeys, beforeCounts);
   return { ok: diffs.length === 0, diffs };
 }
 function describeDiffs(diffs: any) {

@@ -359,34 +359,33 @@ function shouldRejectNarrative(restRaw, titleText) {
   if (/^[，。！？、；：,.!?;:]/.test(t)) return true;
   return t.length > 12 || /[。！？；…]$/.test(t);
 }
+function cleanTitleText(raw) {
+  return stripLeadingSep(String(raw ?? "")).replace(/\s*[（(]\d+\s*[-~—–至]\s*\d+[)）]\s*$/, "").replace(/[_\s]+$/, "").trim();
+}
+function parseTitleParts(restRaw) {
+  const parts = splitTitleBody(stripLeadingSep(restRaw));
+  return { titleText: cleanTitleText(parts.titleText), bodyText: parts.bodyText };
+}
 function parseMarkerAtStart(content, isHeading) {
   let m;
-  if (m = CN_DI_RE.exec(content)) {
+  if ((m = CN_DI_RE.exec(content)) || (m = CN_NO_DI_RE.exec(content))) {
     const n = readNumberToken(m[1]);
     if (!Number.isFinite(n)) return null;
     const restRaw = content.slice(m[0].length);
-    const parts = splitTitleBody(stripLeadingSep(restRaw));
-    if (!isHeading && shouldRejectNarrative(restRaw, parts.titleText)) return null;
-    return { kind: "cn", number: n, prefaceKind: "", titleText: parts.titleText, bodyText: parts.bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
-  }
-  if (m = CN_NO_DI_RE.exec(content)) {
-    const n = readNumberToken(m[1]);
-    if (!Number.isFinite(n)) return null;
-    const restRaw = content.slice(m[0].length);
-    const parts = splitTitleBody(stripLeadingSep(restRaw));
+    const parts = parseTitleParts(restRaw);
     if (!isHeading && shouldRejectNarrative(restRaw, parts.titleText)) return null;
     return { kind: "cn", number: n, prefaceKind: "", titleText: parts.titleText, bodyText: parts.bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
   }
   if (m = EN_RE.exec(content)) {
     const n = Number.parseInt(m[1], 10);
     const restRaw = content.slice(m[0].length);
-    const parts = splitTitleBody(stripLeadingSep(restRaw));
+    const parts = parseTitleParts(restRaw);
     if (!isHeading && shouldRejectNarrative(restRaw, parts.titleText)) return null;
     return { kind: "en", number: n, prefaceKind: "", titleText: parts.titleText, bodyText: parts.bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
   }
   if (m = PREFACE_RE.exec(content)) {
     const restRaw = content.slice(m[0].length);
-    const parts = splitTitleBody(stripLeadingSep(restRaw));
+    const parts = parseTitleParts(restRaw);
     return { kind: "preface", number: 0, prefaceKind: m[1], titleText: parts.titleText, bodyText: parts.bodyText, markerStart: 0, markerEnd: m[0].length, prefix: "" };
   }
   return null;
@@ -472,36 +471,20 @@ function parseHeadingTitleText(text) {
   const t = String(text ?? "").trim();
   var m;
   if (m = /第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/.exec(t)) {
-    const n = readNumberToken(m[1]);
     const rest = t.slice(m.index + m[0].length);
-    return {
-      kind: "cn",
-      number: n,
-      prefaceKind: "",
-      titleText: stripLeadingSep(rest).replace(/\s*[（(]\d+\s*[-~—–至]\s*\d+[)）]\s*$/, "").replace(/[_\s]+$/, "").trim()
-    };
+    return { kind: "cn", number: readNumberToken(m[1]), prefaceKind: "", titleText: cleanTitleText(rest) };
   }
   if (m = /(?:^|[^0-9０-９第\-~—–至])([0-9０-９]+)\s*章/.exec(t)) {
     const rest = t.slice(m.index + m[0].length);
-    return {
-      kind: "cn",
-      number: readNumberToken(m[1]),
-      prefaceKind: "",
-      titleText: stripLeadingSep(rest).replace(/\s*[（(]\d+\s*[-~—–至]\s*\d+[)）]\s*$/, "").replace(/[_\s]+$/, "").trim()
-    };
+    return { kind: "cn", number: readNumberToken(m[1]), prefaceKind: "", titleText: cleanTitleText(rest) };
   }
   if (m = /Chapter\s+0*([0-9]+)\b/i.exec(t)) {
     const rest = t.slice(m.index + m[0].length);
-    return {
-      kind: "en",
-      number: Number.parseInt(m[1], 10),
-      prefaceKind: "",
-      titleText: stripLeadingSep(rest).replace(/\s*[（(]\d+\s*[-~—–至]\s*\d+[)）]\s*$/, "").trim()
-    };
+    return { kind: "en", number: Number.parseInt(m[1], 10), prefaceKind: "", titleText: cleanTitleText(rest) };
   }
   if (m = /(序章|前言|引子|楔子)(?=$|[\s\u3000:：])/.exec(t)) {
     const rest = t.slice(m.index + m[0].length);
-    return { kind: "preface", number: 0, prefaceKind: m[1], titleText: stripLeadingSep(rest).replace(/[_\s]+$/, "").trim() };
+    return { kind: "preface", number: 0, prefaceKind: m[1], titleText: cleanTitleText(rest) };
   }
   return null;
 }
@@ -667,8 +650,7 @@ function specialIdentityFromText(text) {
     numText = nm[1];
     after = after.slice(nm[0].length);
   }
-  let key = lm.label;
-  if (key === "\u756A\u5916\u4E4B") key = "\u756A\u5916\u4E4B";
+  const key = lm.label;
   return { key, number: numText ? readNumberToken(numText) : null };
 }
 function sameSpecialIdentity(finalTitle, rawLine) {
@@ -972,9 +954,7 @@ function resolvePages(rawPages, sourcePath, cleanup, baseKey, suggestions, noHar
       paragraphs.unshift(...pendingFrontParas);
       pendingFrontParas = [];
     }
-    let titleSource = titleText ? paragraphs.length >= 0 ? "source" : "source" : "";
-    if (!titleText && raw.kind !== "cn" || raw.kind === "cn" && raw.number === 0) {
-    }
+    let titleSource = titleText ? "source" : "";
     const isPreface = raw.kind === "preface" || raw.kind === "cn" && raw.number === 0;
     const hasNumberedTitle = !isPreface && (raw.kind === "cn" || raw.kind === "en");
     if (hasNumberedTitle && !titleText && sourceNameInfo && sameIdentity(raw.marker, sourceNameInfo) && String(sourceNameInfo.titleText ?? "").trim()) {
@@ -1219,7 +1199,6 @@ function analyzeSource(sourcePath, file, suggestions, cleanup) {
   }).length;
   if (dividerCleanupCount > 0) cleanup.separators = (cleanup.separators || 0) + dividerCleanupCount;
   const linesCopy = lines.slice();
-  const trailingNewline = normalized.endsWith("\n");
   return {
     mode: "rename",
     sourcePath: normalizePath(sourcePath),
@@ -1233,7 +1212,6 @@ function analyzeSource(sourcePath, file, suggestions, cleanup) {
     authorNoteTitleIndex,
     frontmatterEnd,
     lines: linesCopy,
-    trailingNewline,
     anomalies: [],
     cleanup: { ...cleanup },
     sourceText: normalized,
@@ -1523,15 +1501,6 @@ function applyOrganizerAiSuggestions(plan, suggestions) {
   const merged = [...plan.aiSuggestions || [], ...suggestions || []];
   return buildOrganizerPlan(plan.input, merged);
 }
-function buildOutputTree(ops) {
-  const paths = [];
-  for (const op of ops) {
-    if (op.kind === "split") for (const o of op.outputs) paths.push(o.path);
-    else if (op.kind === "rename" && op.targetPath) paths.push(op.targetPath);
-  }
-  paths.sort();
-  return paths.map((p) => `- ${p}`).join("\n");
-}
 function formatOrganizerReport(report) {
   const lines = [];
   lines.push(`\u76EE\u6807\uFF1A${report.targetPath || ""}`);
@@ -1545,11 +1514,6 @@ function formatOrganizerReport(report) {
       if (s.kind === "rename" && !(s.outputs || []).length) lines.push(`- ${s.targetPath}  \u2190  ${s.title}`);
     }
   }
-  if (report.outputs && report.outputs.length > 0) {
-    for (const o of report.outputs) lines.push(`- ${o.path}  \u2190  ${o.title}`);
-  }
-  const tree = buildOutputTree(report.operations || []);
-  if (tree) lines.push("", "\u3010\u76EE\u5F55\u7ED3\u6784\u3011", tree);
   if (report.skipped && report.skipped.length > 0) {
     lines.push("", "\u3010\u8DF3\u8FC7\u3011");
     for (const s of report.skipped) lines.push(`- ${s.path}\uFF1A${s.reason}`);
@@ -3039,7 +3003,7 @@ function highlightPostProcessor(el) {
   }
   for (const t of targets) paintTextNode(t);
 }
-function lineDecorations(view, pos, hits) {
+function lineDecorations(pos, hits) {
   const decos = [];
   for (const hit of hits) {
     decos.push(
@@ -3066,7 +3030,7 @@ function buildSourceDecorations(view) {
       const line = view.state.doc.lineAt(pos);
       if (HIGHLIGHT_LINE_RE.test(line.text)) {
         const hits = scanHighlights(line.text);
-        decos.push(...lineDecorations(view, line.from, hits));
+        decos.push(...lineDecorations(line.from, hits));
       }
       pos = line.to + 1;
     }
@@ -3240,8 +3204,6 @@ var PreviewView = class extends obsidian.ItemView {
    * 记住「上次开着」会让下次打开又盖住预览，与本次要求相反。
    */
   settingsOpen = false;
-  /** 分节标题编号方式；实际生效值以 paletteState.headingStyle 为准 */
-  headingStyle = "digit";
   theme = "light";
   /** 预览的滚动容器（手机框里的 .cf-converter-preview），不与设置层共用滚动条 */
   previewEl = null;
@@ -3305,7 +3267,6 @@ var PreviewView = class extends obsidian.ItemView {
     root.addClass("cf-converter-container");
     this.theme = document.body.classList.contains("theme-dark") ? "dark" : "light";
     this.settingsOpen = false;
-    this.headingStyle = this.plugin.paletteState.headingStyle ?? "digit";
     this.renderHeader(root);
     this.settingsEl = this.buildSettingsOverlay(root);
     const frame = this.mountPhoneFrame(root);
@@ -3709,12 +3670,11 @@ var PreviewView = class extends obsidian.ItemView {
       const grid = box.createDiv({ cls: "cf-heading-grid" });
       for (const opt of HEADING_NUMBERING) {
         const btn = grid.createEl("button", {
-          cls: `cf-heading-btn${this.headingStyle === opt.value ? " is-active" : ""}`,
+          cls: `cf-heading-btn${this.plugin.paletteState.headingStyle === opt.value ? " is-active" : ""}`,
           text: opt.label
         });
         setTopTooltip(btn, opt.title);
         btn.addEventListener("click", () => {
-          this.headingStyle = opt.value;
           this.plugin.paletteState.headingStyle = opt.value;
           this.persist();
           this.renderSettings();
@@ -4047,27 +4007,6 @@ var PreviewView = class extends obsidian.ItemView {
     const box = wrap.createDiv({ cls: "cf-setting-content" });
     build(box);
   }
-  colorRow(box, key, name, desc) {
-    const state = this.plugin.paletteState;
-    new obsidian.Setting(box).setName(name).setDesc(desc).addColorPicker((cp) => {
-      cp.setValue(state[this.theme][key]);
-      cp.onChange((v) => {
-        if (state[this.theme][key] === v) return;
-        state[this.theme][key] = v;
-        state.selectedId[this.theme] = null;
-        this.persist();
-        this.scheduleRender();
-      });
-    }).addExtraButton((b) => {
-      b.setIcon("rotate-ccw").setTooltip("\u6062\u590D\u9ED8\u8BA4").onClick(() => {
-        state[this.theme][key] = DEFAULT_PALETTE[this.theme][key];
-        state.selectedId[this.theme] = null;
-        this.persist();
-        this.renderSettings();
-        this.scheduleRender();
-      });
-    });
-  }
   // ---------------- 保存 ----------------
   persist() {
     void this.plugin.savePaletteState();
@@ -4075,11 +4014,10 @@ var PreviewView = class extends obsidian.ItemView {
   /**
    * 把配色写进当前笔记。
    *
-   * 用 `vault.process` 而不是 `vault.modify`：前者在「读到最新内容 → 写回」
-   * 之间是原子的，用户在预览期间于别处改了文件也不会被这次写入覆盖掉。
-   *
-   * 关于撤销：外部写入不进编辑器的撤销栈，所以提示语写的是
-   * 「可在文件恢复里找回」而不是「Ctrl+Z」——写一个按不动的快捷键等于误导。
+   * 有打开的编辑器时走 `writeMarkdown`：按编辑器缓冲区计算，事务前只读预检，
+   * 通过 `editor.transaction` 提交，可 Ctrl+Z 撤销；无编辑器时走 `vault.process`，
+   * 回调基于最新磁盘内容重算，外部写入不进撤销栈，故提示「可在文件恢复里找回」。
+   * 两条路径都用完整文本替换，不调用 `setValue`；没有可写入变化时只提示，不写入。
    */
   async save() {
     const file = this.file ?? this.app.workspace.getActiveFile();
@@ -6075,13 +6013,6 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
     }
   }
   /**
-   * 工具条按钮清单里的一行：读写的是 toolbar.commands 数组。
-   *
-   * 不能复用 commit(spec, v)：那个函数是「把 v 整个写进 path」，
-   * 而这里改的是数组里的一项——把布尔值写进 commands 会让整个工具条空掉。
-   */
-  /** 写值 → 保存 → 触发该控件声明的副作用 */
-  /**
    * 读一条控件的当前值。
    *
    * 绝大多数控件读 `settings`；`readerPalette.*` 那一组住在 paletteState 里，
@@ -6104,6 +6035,7 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
     }
     return getByPath(this.plugin.settings, path);
   }
+  /** 写值 → 保存 → 触发该控件声明的副作用 */
   async commit(spec, value) {
     if (PALETTE_PATHS.has(spec.path)) {
       this.commitPalette(spec.path, value);
@@ -6123,13 +6055,8 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
    * 新增项时这里会因穷尽检查报错，不会静默漏写。
    */
   commitPalette(path, value) {
-    switch (path) {
-      case "readerPalette.crossLine":
-        this.plugin.paletteState.crossLine = value !== false;
-        return;
-      default: {
-        const never = path;
-      }
+    if (path === "readerPalette.crossLine") {
+      this.plugin.paletteState.crossLine = value !== false;
     }
   }
   /**
@@ -7085,7 +7012,7 @@ function countStructure(text) {
   }
   return counts;
 }
-function diffStructure(before, after, ignoreKeys = [], allowMergedHardBreak = false, beforeCounts = null) {
+function diffStructure(before, after, ignoreKeys = [], beforeCounts = null) {
   const skip = new Set(ignoreKeys);
   const a = beforeCounts ?? countStructure(before);
   const b = countStructure(after);
@@ -7101,8 +7028,8 @@ function diffStructure(before, after, ignoreKeys = [], allowMergedHardBreak = fa
   }
   return diffs;
 }
-function validateStructure(before, after, ignoreKeys = [], allowMergedHardBreak = false, beforeCounts = null) {
-  const diffs = diffStructure(before, after, ignoreKeys, allowMergedHardBreak, beforeCounts);
+function validateStructure(before, after, ignoreKeys = [], beforeCounts = null) {
+  const diffs = diffStructure(before, after, ignoreKeys, beforeCounts);
   return { ok: diffs.length === 0, diffs };
 }
 function describeDiffs(diffs) {
@@ -7176,8 +7103,7 @@ function acceptModelOutput(job, output, opts = {}) {
   const struct = validateStructure(
     job.raw,
     particles.text,
-    opts.ignoreStructureKeys ?? [],
-    opts.allowMergedHardBreak ?? false
+    opts.ignoreStructureKeys ?? []
   );
   if (!struct.ok) {
     return {
@@ -7267,7 +7193,7 @@ function attributeDocDiffs(prepared, accepted, replacements, diffs) {
     const text = replacements.get(blockIndex);
     if (text === void 0) continue;
     const single = reflow(prepared.plan, /* @__PURE__ */ new Map([[blockIndex, text]]));
-    const check = validateStructure(prepared.plan.source, single.text, [], false, sourceCounts);
+    const check = validateStructure(prepared.plan.source, single.text, [], sourceCounts);
     const hit = check.diffs.filter((d) => keys.has(d.key)).map((d) => d.key);
     if (hit.length > 0) suspects.set(blockIndex, hit);
   }
@@ -8002,7 +7928,6 @@ function pickValidOutput(job, raw, opts = {}) {
 // src/pipeline/runner.ts
 function acceptOptionsFor(features) {
   const opts = {};
-  if (features.mergeLines) opts.allowMergedHardBreak = true;
   const allowDelete = features.ads || features.watermark;
   if (allowDelete) {
     opts.maxShrink = 0.5;
@@ -9599,8 +9524,6 @@ async function runOrganizerForTarget(plugin, target) {
         if (res.errors && res.errors.length > 0) {
           new obsidian8.Notice(res.errors.join("\uFF1B"), 6e3);
           diag("organizer: AI \u8F85\u52A9\u6709\u9519\u8BEF", { errors: res.errors });
-        }
-        if (res.errors && res.errors.length > 0) {
           res.plan.anomalies = [...res.plan.anomalies || [], ...res.errors.map((e) => `AI \u8F85\u52A9\uFF1A${e}`)];
         }
         return res.plan;
@@ -10330,9 +10253,6 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
           const text = outcome.ui.includeSkipped ? rejectSummary(finalResult.rejected, finalResult.skipped, locateBlock) : rejectSummary(finalResult.rejected, void 0, locateBlock);
           new ReportModal(this.app, outcome.ui.title, text).open();
           break;
-        }
-        default: {
-          const never = outcome.ui;
         }
       }
       return;

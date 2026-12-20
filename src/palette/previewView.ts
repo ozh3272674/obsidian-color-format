@@ -86,8 +86,6 @@ var PreviewView = class extends obsidian.ItemView {
    * 记住「上次开着」会让下次打开又盖住预览，与本次要求相反。
    */
   settingsOpen: any = false;
-  /** 分节标题编号方式；实际生效值以 paletteState.headingStyle 为准 */
-  headingStyle: any = "digit";
   theme: any = "light";
   /** 预览的滚动容器（手机框里的 .cf-converter-preview），不与设置层共用滚动条 */
   previewEl: any = null;
@@ -151,7 +149,6 @@ var PreviewView = class extends obsidian.ItemView {
     root.addClass("cf-converter-container");
     this.theme = document.body.classList.contains("theme-dark") ? "dark" : "light";
     this.settingsOpen = false;
-    this.headingStyle = this.plugin.paletteState.headingStyle ?? "digit";
     this.renderHeader(root);
     this.settingsEl = this.buildSettingsOverlay(root);
     const frame = this.mountPhoneFrame(root);
@@ -555,12 +552,11 @@ var PreviewView = class extends obsidian.ItemView {
       const grid = box.createDiv({ cls: "cf-heading-grid" });
       for (const opt of HEADING_NUMBERING) {
         const btn = grid.createEl("button", {
-          cls: `cf-heading-btn${this.headingStyle === opt.value ? " is-active" : ""}`,
+          cls: `cf-heading-btn${this.plugin.paletteState.headingStyle === opt.value ? " is-active" : ""}`,
           text: opt.label
         });
         setTopTooltip(btn, opt.title);
         btn.addEventListener("click", () => {
-          this.headingStyle = opt.value;
           this.plugin.paletteState.headingStyle = opt.value;
           this.persist();
           this.renderSettings();
@@ -901,27 +897,6 @@ var PreviewView = class extends obsidian.ItemView {
     const box = wrap.createDiv({ cls: "cf-setting-content" });
     build(box);
   }
-  colorRow(box: any, key: any, name: any, desc: any) {
-    const state = this.plugin.paletteState;
-    new obsidian.Setting(box).setName(name).setDesc(desc).addColorPicker((cp: any) => {
-      cp.setValue(state[this.theme][key]);
-      cp.onChange((v: any) => {
-        if (state[this.theme][key] === v) return;
-        state[this.theme][key] = v;
-        state.selectedId[this.theme] = null;
-        this.persist();
-        this.scheduleRender();
-      });
-    }).addExtraButton((b: any) => {
-      b.setIcon("rotate-ccw").setTooltip("\u6062\u590D\u9ED8\u8BA4").onClick(() => {
-        state[this.theme][key] = DEFAULT_PALETTE[this.theme as "light" | "dark"][key];
-        state.selectedId[this.theme] = null;
-        this.persist();
-        this.renderSettings();
-        this.scheduleRender();
-      });
-    });
-  }
   // ---------------- 保存 ----------------
   persist() {
     void this.plugin.savePaletteState();
@@ -929,11 +904,10 @@ var PreviewView = class extends obsidian.ItemView {
   /**
    * 把配色写进当前笔记。
    *
-   * 用 `vault.process` 而不是 `vault.modify`：前者在「读到最新内容 → 写回」
-   * 之间是原子的，用户在预览期间于别处改了文件也不会被这次写入覆盖掉。
-   *
-   * 关于撤销：外部写入不进编辑器的撤销栈，所以提示语写的是
-   * 「可在文件恢复里找回」而不是「Ctrl+Z」——写一个按不动的快捷键等于误导。
+   * 有打开的编辑器时走 `writeMarkdown`：按编辑器缓冲区计算，事务前只读预检，
+   * 通过 `editor.transaction` 提交，可 Ctrl+Z 撤销；无编辑器时走 `vault.process`，
+   * 回调基于最新磁盘内容重算，外部写入不进撤销栈，故提示「可在文件恢复里找回」。
+   * 两条路径都用完整文本替换，不调用 `setValue`；没有可写入变化时只提示，不写入。
    */
   async save() {
     const file = this.file ?? this.app.workspace.getActiveFile();

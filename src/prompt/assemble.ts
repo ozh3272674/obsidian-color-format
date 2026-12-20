@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { TASK_ORDER, resolveTaskSection } from "./tasks";
 import { SKILL_SMART_FORMAT } from "./skills";
-var MAX_SKILL_CHARS = 32e3;
+let MAX_SKILL_CHARS = 32e3;
 function enabledTasks(features: Loose) {
   return TASK_ORDER.filter((k: Loose) => features[k]);
 }
@@ -62,3 +63,4 @@ function rangeLabel(range2: Loose) {
 }
 
 export { MAX_SKILL_CHARS, enabledTasks, hasContext, buildUserMessage, assembleSystemPrompt, rangeLabel };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

@@ -1,19 +1,20 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { colorizeLine, newColorState } from "./tokenColor";
-var OPTIONAL_KEYS = [
+let OPTIONAL_KEYS = [
   "chapterTitle",
   "txtrQuoteInner",
   "txtrBracketInner",
   "txtrNumber",
   "txtrEnglish"
 ];
-var PALETTE_META = [
+let PALETTE_META = [
   { key: "chapterTitle", name: "\u7AE0\u8282\u6807\u9898\u8272", desc: "\u5404\u7EA7\u6807\u9898\u6574\u884C\u9AD8\u4EAE" },
   { key: "txtrQuoteInner", name: "\u5F15\u53F7\u5185\u6587\u5B57", desc: "\u6210\u5BF9\u5F15\u53F7\u5305\u88F9\u7684\u6587\u5B57" },
   { key: "txtrBracketInner", name: "\u62EC\u53F7\u5185\u6587\u5B57", desc: "\u62EC\u53F7\u3001\u4E66\u540D\u53F7\u5185\u4FA7\u7684\u6587\u5B57" },
   { key: "txtrNumber", name: "\u6570\u5B57", desc: "\u6570\u5B57\u3001\u5708\u53F7\u3001\u7F57\u9A6C\u6570\u5B57\u3001\u5206\u6570" },
   { key: "txtrEnglish", name: "\u5B57\u6BCD", desc: "\u62C9\u4E01\u8BCD\u4E0E\u53D8\u97F3\u8BCD" }
 ];
-var DEFAULT_PALETTE: Record<"light" | "dark", Record<string, string>> = {
+let DEFAULT_PALETTE: Record<"light" | "dark", Record<string, string>> = {
   light: {
     chapterTitle: "#e67e22",
     txtrQuoteInner: "#e74c3c",
@@ -29,13 +30,13 @@ var DEFAULT_PALETTE: Record<"light" | "dark", Record<string, string>> = {
     txtrEnglish: "#8e44ad"
   }
 };
-var RED = "#e74c3c";
-var ORANGE = "#e67e22";
-var GREEN = "#27ae60";
-var BLUE = "#2980b9";
-var PURPLE = "#8e44ad";
-var YELLOW = "#946800";
-var COLORTXT_LIGHT_PRESETS = [
+let RED = "#e74c3c";
+let ORANGE = "#e67e22";
+let GREEN = "#27ae60";
+let BLUE = "#2980b9";
+let PURPLE = "#8e44ad";
+let YELLOW = "#946800";
+let COLORTXT_LIGHT_PRESETS = [
   { id: "paperTexture", name: "\u7D20\u7EB8", palette: { chapterTitle: ORANGE, txtrQuoteInner: RED, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: PURPLE } },
   { id: "parchmentTexture", name: "\u7F8A\u76AE\u7EB8", palette: { chapterTitle: BLUE, txtrQuoteInner: RED, txtrBracketInner: GREEN, txtrNumber: ORANGE, txtrEnglish: PURPLE } },
   { id: "eye-green", name: "\u62A4\u773C", palette: { chapterTitle: GREEN, txtrQuoteInner: ORANGE, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: PURPLE } },
@@ -43,7 +44,7 @@ var COLORTXT_LIGHT_PRESETS = [
   { id: "bamboo", name: "\u58A8\u7AF9", palette: { chapterTitle: GREEN, txtrQuoteInner: PURPLE, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: RED } },
   { id: "plum-blossom", name: "\u96EA\u6885", palette: { chapterTitle: BLUE, txtrQuoteInner: RED, txtrBracketInner: GREEN, txtrNumber: YELLOW, txtrEnglish: PURPLE } }
 ];
-var COLORTXT_DARK_PRESETS = [
+let COLORTXT_DARK_PRESETS = [
   { id: "paperTexture-dark", name: "\u7D20\u7EB8", palette: { chapterTitle: ORANGE, txtrQuoteInner: RED, txtrBracketInner: BLUE, txtrNumber: GREEN, txtrEnglish: PURPLE } },
   { id: "parchmentTexture-dark", name: "\u7F8A\u76AE\u7EB8", palette: { chapterTitle: BLUE, txtrQuoteInner: RED, txtrBracketInner: GREEN, txtrNumber: ORANGE, txtrEnglish: PURPLE } },
   { id: "eye-green-dark", name: "\u62A4\u773C", palette: { chapterTitle: GREEN, txtrQuoteInner: ORANGE, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: PURPLE } },
@@ -55,7 +56,7 @@ var COLORTXT_DARK_PRESETS = [
 function colorTxtPresetsOf(theme: Loose) {
   return theme === "dark" ? COLORTXT_DARK_PRESETS : COLORTXT_LIGHT_PRESETS;
 }
-var MD_HIGHLIGHT_COLORS = [
+let MD_HIGHLIGHT_COLORS = [
   { id: "red", name: "\u7EA2", emoji: "\u{1F534}", cssVar: "--color-red", fallback: "#e74c3c" },
   { id: "orange", name: "\u6A59", emoji: "\u{1F7E0}", cssVar: "--color-orange", fallback: "#e67e22" },
   { id: "yellow", name: "\u9EC4", emoji: "\u{1F7E1}", cssVar: "--color-yellow", fallback: "#946800" },
@@ -73,11 +74,11 @@ function highlightColorByEmoji(emoji: Loose) {
 function builtinId(theme: Loose) {
   return theme === "dark" ? "builtin-dark" : "builtin-light";
 }
-var HEX_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+let HEX_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 function isHexColor(v: Loose) {
   return typeof v === "string" && HEX_RE.test(v);
 }
-var NO_COLOR = "";
+let NO_COLOR = "";
 function resolveEffectivePalette(palette: Loose, switches: Loose) {
   const out = { ...palette };
   for (const k of OPTIONAL_KEYS) {
@@ -133,7 +134,7 @@ function pickSwitches(raw: Loose) {
   }
   return out;
 }
-var DEFAULT_PRESET_NAME = "\u81EA\u5B9A\u4E49";
+let DEFAULT_PRESET_NAME = "\u81EA\u5B9A\u4E49";
 function sanitizePresetName(name: Loose) {
   const s = typeof name === "string" ? name.replace(/[\r\n\t]+/g, " ").trim() : "";
   if (!s) return DEFAULT_PRESET_NAME;
@@ -155,13 +156,13 @@ function pickPresets(raw: Loose) {
   }
   return out;
 }
-var OWN_OPEN_RE = /^<span data-cf="[a-zA-Z]*"[^>]*>/;
-var CLOSE_SPAN_RE = /^<\/span>/;
-var LINE_MARK = "<!--cf-->";
-var HL_OPEN = "==";
-var HL_CLOSE = "==";
-var FRONTMATTER_RE = /^---\s*$/;
-var HEADING_RE = /^\s{0,3}(#{1,6})(?:\s+(.*?))?(?:\s+#+)?\s*$/;
+let OWN_OPEN_RE = /^<span data-cf="[a-zA-Z]*"[^>]*>/;
+let CLOSE_SPAN_RE = /^<\/span>/;
+let LINE_MARK = "<!--cf-->";
+let HL_OPEN = "==";
+let HL_CLOSE = "==";
+let FRONTMATTER_RE = /^---\s*$/;
+let HEADING_RE = /^\s{0,3}(#{1,6})(?:\s+(.*?))?(?:\s+#+)?\s*$/;
 function headingTextOf(m: Loose) {
   return (m[2] ?? "").trim();
 }
@@ -169,7 +170,7 @@ function splitLines2(markdown: Loose) {
   const eol = markdown.includes("\r\n") ? "\r\n" : "\n";
   return { lines: markdown.split(/\r?\n/), eol };
 }
-var HAN_DIGITS = ["\u96F6", "\u4E00", "\u4E8C", "\u4E09", "\u56DB", "\u4E94", "\u516D", "\u4E03", "\u516B", "\u4E5D"];
+let HAN_DIGITS = ["\u96F6", "\u4E00", "\u4E8C", "\u4E09", "\u56DB", "\u4E94", "\u516D", "\u4E03", "\u516B", "\u4E5D"];
 function toChineseNumber(n: Loose) {
   if (!Number.isInteger(n) || n <= 0) return String(n);
   if (n < 10) return HAN_DIGITS[n];
@@ -182,9 +183,9 @@ function toChineseNumber(n: Loose) {
   }
   return String(n);
 }
-var CN_NUM = "\u96F6\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D\u4E03\u516B\u4E5D\u5341\u767E\u5343\u4E07\u4E24\u3007\u58F9\u8D30\u53C1\u8086\u4F0D\u9646\u67D2\u634C\u7396\u62FE\u5EFF\u5345\u534C\u4F70\u7695\u4EDF\u842C0-9\uFF10-\uFF19";
-var CN_HAN = "\u96F6\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D\u4E03\u516B\u4E5D\u5341\u767E\u5343\u4E07\u4E24\u3007\u58F9\u8D30\u53C1\u8086\u4F0D\u9646\u67D2\u634C\u7396\u62FE\u5EFF\u5345\u534C\u4F70\u7695\u4EDF\u842C";
-var RE_EXISTING_NUM = new RegExp(
+let CN_NUM = "\u96F6\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D\u4E03\u516B\u4E5D\u5341\u767E\u5343\u4E07\u4E24\u3007\u58F9\u8D30\u53C1\u8086\u4F0D\u9646\u67D2\u634C\u7396\u62FE\u5EFF\u5345\u534C\u4F70\u7695\u4EDF\u842C0-9\uFF10-\uFF19";
+let CN_HAN = "\u96F6\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D\u4E03\u516B\u4E5D\u5341\u767E\u5343\u4E07\u4E24\u3007\u58F9\u8D30\u53C1\u8086\u4F0D\u9646\u67D2\u634C\u7396\u62FE\u5EFF\u5345\u534C\u4F70\u7695\u4EDF\u842C";
+let RE_EXISTING_NUM = new RegExp(
   String.raw`^\s*(?:` + // 字符集与 `CN_NUM` 同一套：廿/卅/贰/全角数字都要认，否则「第廿三章」剥不掉，
   // 每保存一次就叠一层「第一章 第廿三章」
   `\u7B2C[${CN_NUM}]{1,12}[\u7AE0\u8282\u56DE\u5377\u96C6\u90E8\u7BC7]` + String.raw`|[0-9０-９]+(?:\.[0-9０-９]+)*` + `|[${CN_HAN}]+[\u3001.]` + String.raw`)\s*`
@@ -222,10 +223,10 @@ function headingPrefix(state: Loose, level: Loose, style: Loose) {
       return "";
   }
 }
-var HTML_LINE_RE = /^\s*<\/?[a-zA-Z][^>]*>\s*$/;
-var HTML_COMMENT_RE = /^\s*<!--(?!cf-->)[\s\S]*?-->\s*$/;
-var PREFIX_RE = /^(\s*(?:[-*+]\s+|\d+[.)]\s+|>\s*)*)([\s\S]*)$/;
-var TABLE_LINE_RE = /^\s*\|/;
+let HTML_LINE_RE = /^\s*<\/?[a-zA-Z][^>]*>\s*$/;
+let HTML_COMMENT_RE = /^\s*<!--(?!cf-->)[\s\S]*?-->\s*$/;
+let PREFIX_RE = /^(\s*(?:[-*+]\s+|\d+[.)]\s+|>\s*)*)([\s\S]*)$/;
+let TABLE_LINE_RE = /^\s*\|/;
 function stripOwnSpans(line: Loose) {
   if (!line.includes("data-cf=") && !line.includes("</span>")) return line;
   const out: Loose[] = [];
@@ -320,7 +321,7 @@ function stripWrapping(markdown: Loose) {
   }
   return out.join("\n");
 }
-var FENCE_OPEN_RE = /^\s{0,3}(`{3,}|~{3,})(.*)$/;
+let FENCE_OPEN_RE = /^\s{0,3}(`{3,}|~{3,})(.*)$/;
 function feedFence(state: Loose, line: Loose) {
   const m = FENCE_OPEN_RE.exec(line);
   if (!m) return state;
@@ -452,11 +453,11 @@ function resetHeadingLevels(markdown: Loose) {
   if (count2 === 0) return { markdown, changed: false, blocked: false, count: 0, from: range2.min };
   return { markdown: out.join(eol), changed: true, blocked: false, count: count2, from: range2.min };
 }
-var RE_CHAPTER = new RegExp(`^\u7B2C[${CN_NUM}]{1,12}[\u5377\u7BC7\u90E8\u7AE0]`);
-var RE_CHAPTER_WORD = /^(?:序章|楔子|引言|前言|附录|后记|尾声|番外)(?:$|[\s：:、.．\-—])/;
-var RE_SECTION = new RegExp(`^\u7B2C[${CN_NUM}]{1,12}[\u8282\u56DE\u96C6]`);
-var RE_CN_ORDINAL = new RegExp(`^[${CN_HAN}]+\u3001`);
-var RE_CN_PAREN = new RegExp(`^[\uFF08(][${CN_HAN}]+[\uFF09)]`);
+let RE_CHAPTER = new RegExp(`^\u7B2C[${CN_NUM}]{1,12}[\u5377\u7BC7\u90E8\u7AE0]`);
+let RE_CHAPTER_WORD = /^(?:序章|楔子|引言|前言|附录|后记|尾声|番外)(?:$|[\s：:、.．\-—])/;
+let RE_SECTION = new RegExp(`^\u7B2C[${CN_NUM}]{1,12}[\u8282\u56DE\u96C6]`);
+let RE_CN_ORDINAL = new RegExp(`^[${CN_HAN}]+\u3001`);
+let RE_CN_PAREN = new RegExp(`^[\uFF08(][${CN_HAN}]+[\uFF09)]`);
 function hasChapterFamily(lines: Loose) {
   for (const line of lines) {
     const t = line.trim();
@@ -465,7 +466,7 @@ function hasChapterFamily(lines: Loose) {
   }
   return false;
 }
-var HEADING_RANK_RULES = [
+let HEADING_RANK_RULES = [
   { rank: 1, re: RE_CHAPTER },
   { rank: 1, re: RE_CHAPTER_WORD },
   { rank: 1, re: RE_CN_ORDINAL },
@@ -712,7 +713,7 @@ function mergeAdjacentHighlights(html: Loose) {
   }
   return merged.join("");
 }
-var RESTORE_ENTITY = /&(amp|lt|gt|quot|apos|#\d{1,7}|#x[0-9a-fA-F]{1,6});/g;
+let RESTORE_ENTITY = /&(amp|lt|gt|quot|apos|#\d{1,7}|#x[0-9a-fA-F]{1,6});/g;
 function unescapeHtml(text: Loose) {
   if (!text.includes("&")) return text;
   return text.replace(RESTORE_ENTITY, (whole: Loose, body: Loose) => {
@@ -747,7 +748,7 @@ function escapeHtml(text: Loose) {
     (m: Loose) => m.length > 1 ? m : "&amp;"
   ).replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
-var INLINE_SYNTAX = [
+let INLINE_SYNTAX = [
   // 行内公式必须**排在最前**（2026-12-10 修）：排在后面的 `_斜体_` 规则会把
   // `$E = mc^2$` 与 `$a_i$` 里的下划线、星号当成强调标记，整段公式被拆进
   // `==高亮==`，Obsidian 于是渲染不出公式，预览里看到的是一串问号。
@@ -815,7 +816,7 @@ function wrapColoredTitle(text: Loose, palette: Loose) {
 function wrapColored(text: Loose, palette: Loose, state: Loose) {
   return colorizeWithSyntax(text, palette, state, "bodyText");
 }
-var INLINE_HTML_TAG_RE = /<\/?[A-Za-z][^>\n]*>/g;
+let INLINE_HTML_TAG_RE = /<\/?[A-Za-z][^>\n]*>/g;
 function inlineHtmlRanges(text: Loose) {
   const out: Loose[] = [];
   const re = new RegExp(INLINE_HTML_TAG_RE.source, "g");
@@ -848,3 +849,4 @@ function colorizeWithSyntax(text: Loose, palette: Loose, state: Loose, base: Loo
 }
 
 export { OPTIONAL_KEYS, PALETTE_META, DEFAULT_PALETTE, RED, ORANGE, GREEN, BLUE, PURPLE, YELLOW, COLORTXT_LIGHT_PRESETS, COLORTXT_DARK_PRESETS, colorTxtPresetsOf, MD_HIGHLIGHT_COLORS, highlightColorOf, highlightColorByEmoji, builtinId, HEX_RE, isHexColor, NO_COLOR, resolveEffectivePalette, pickPalette, snapToHighlightColor, hexToRgb, pickSwitches, DEFAULT_PRESET_NAME, sanitizePresetName, pickPresets, OWN_OPEN_RE, CLOSE_SPAN_RE, LINE_MARK, HL_OPEN, HL_CLOSE, FRONTMATTER_RE, HEADING_RE, headingTextOf, splitLines2, HAN_DIGITS, toChineseNumber, CN_NUM, CN_HAN, RE_EXISTING_NUM, stripHeadingNumber, newHeadingCounter, headingPrefix, HTML_LINE_RE, HTML_COMMENT_RE, PREFIX_RE, TABLE_LINE_RE, stripOwnSpans, stripHighlights, stripWrapping, FENCE_OPEN_RE, feedFence, scanProtectedLines, headingLevelRange, shiftHeadingLevels, resetHeadingLevels, RE_CHAPTER, RE_CHAPTER_WORD, RE_SECTION, RE_CN_ORDINAL, RE_CN_PAREN, hasChapterFamily, HEADING_RANK_RULES, looksLikeHeading, splitChapterTitleDialogue, splitChapterTitleAtEnd, headingEditsToChanges, annotateHeadingLines, applyPaletteToMarkdown, trimBlankEdges, wrapHighlight, mergeAdjacentHighlights, RESTORE_ENTITY, unescapeHtml, escapeHtml, INLINE_SYNTAX, INLINE_HTML_TAG_RE, inlineHtmlRanges, inlineSyntaxRanges, colorizeToHtml, wrapColoredTitle, wrapColored, colorizeWithSyntax };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

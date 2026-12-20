@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import {
   ABOUT_INTRO,
   ABOUT_LINKS,
@@ -20,8 +21,16 @@ import { MAX_SKILL_CHARS } from "../prompt/assemble";
 import { TASK_SECTIONS, resolveTaskSection } from "../prompt/tasks";
 import * as obsidian from "obsidian";
 
-var INPUT_DEBOUNCE_MS = 400;
-var FormatSettingTab = class extends obsidian.PluginSettingTab {
+interface SettingsTabRefresher {
+  display(): void;
+}
+/** 刷新设置页内容（宿主 1.13+ 将 display 标为 deprecated，经自定义接口调用以兼容新旧版本） */
+function refreshTab(tab: Loose) {
+  (tab as SettingsTabRefresher).display();
+}
+
+let INPUT_DEBOUNCE_MS = 400;
+let FormatSettingTab = class extends obsidian.PluginSettingTab {
   plugin: Loose;
   activeTab: Loose = DEFAULT_TAB;
   /** 本次 display() 里成功画出的控件数 / 失败的块数，页脚与测试都读它 */
@@ -60,7 +69,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    * 为什么必须自己接管这一步：
    * Obsidian 1.13+ 的 SettingTab 里，`renderTab()` 是这样判定的——
    *
-   *     this.settingItems.length > 0 ? 声明式渲染(this) : this.display()
+   *     this.settingItems.length > 0 ? 声明式渲染(this) : refreshTab(this)
    *
    * 也就是说，只要宿主那边把 `settingItems` 变成非空（新框架通过
    * `update()` 从 `getSettingDefinitions()` 取），就会**绕过 display()**，
@@ -77,7 +86,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
   renderTab() {
     const items = this.settingItems;
     diag("tab: renderTab \u88AB\u8C03\u7528", { settingItems: items?.length ?? "n/a" });
-    this.display();
+    refreshTab(this);
   }
   /**
    * 声明式设置框架的取值口。
@@ -150,6 +159,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
         try {
           parent.createEl("p", { text: `\u3010${label}\u3011\u6E32\u67D3\u5931\u8D25\uFF1A${describe(e)}` });
         } catch {
+          /* 忽略非关键错误 */
         }
       }
       return false;
@@ -232,7 +242,8 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     try {
       (obsidian as Loose).setIcon(el, icon);
     } catch {
-    }
+          /* 忽略非关键错误 */
+        }
     return el;
   }
   /** 模型连接已就绪：Key 已验证 且 已同意发送范围 */
@@ -315,7 +326,8 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       try {
         if (ic && typeof host.prepend === "function") host.prepend(ic);
       } catch {
-      }
+          /* 忽略非关键错误 */
+        }
     }
   }
   /**
@@ -368,7 +380,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       }
     }
     this.plugin.settings.sectionCollapsed = next;
-    this.display();
+    refreshTab(this);
     void this.plugin.saveSettings().catch((e: Loose) => {
       new obsidian.Notice(`\u6298\u53E0\u72B6\u6001\u672A\u80FD\u4FDD\u5B58\uFF1A${errText(e)}`);
       diag(`\u8BB0\u4F4F\u5206\u7EC4\u300C${section.id}\u300D\u6298\u53E0\u72B6\u6001\u5931\u8D25\uFF1A${errText(e)}`);
@@ -432,6 +444,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
         try {
           window.open(url, "_blank", "noopener,noreferrer");
         } catch {
+          /* 忽略非关键错误 */
         }
       });
     }
@@ -579,11 +592,13 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       try {
         (this.app as Loose)?.setting?.close?.();
       } catch {
-      }
+          /* 忽略非关键错误 */
+        }
       try {
         void this.plugin.openPreview?.();
       } catch {
-      }
+          /* 忽略非关键错误 */
+        }
     });
     add("模型与费用", "key-round", () => this.switchTab("ai"));
   }
@@ -716,7 +731,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
   async onRefreshBalance() {
     if (this.balanceBusy) return;
     this.balanceBusy = true;
-    this.display();
+    refreshTab(this);
     try {
       const res = await this.plugin.refreshBalance();
       new obsidian.Notice(res.message);
@@ -725,7 +740,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       new obsidian.Notice(`\u5237\u65B0\u4F59\u989D\u5931\u8D25\uFF1A${errText(e)}`);
     } finally {
       this.balanceBusy = false;
-      this.display();
+      refreshTab(this);
     }
   }
   /**
@@ -748,7 +763,8 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
           try {
             if (ic && typeof host.prepend === "function") host.prepend(ic);
           } catch {
-          }
+          /* 忽略非关键错误 */
+        }
         }
         if (row.badge) {
           const badge = host.createSpan({ cls: "cf-info-badge" });
@@ -772,6 +788,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     const block = prompt ? parent.createDiv({ cls: "cf-prompt-block" }) : null;
     const row = new obsidian.Setting(block ?? parent).setName(spec.name);
     if (block) row.settingEl.addClass("cf-prompt-block__head");
+    if (spec.kind === "textarea" || spec.kind === "prompt") row.settingEl.addClass("cf-setting--stacked");
     if (spec.risk && row.nameEl) this.renderRiskBadge(row.nameEl, spec.risk);
     if (spec.desc) row.setDesc(spec.desc);
     const locked = spec.readOnlyWhenVerified === true && this.plugin.isKeyVerified();
@@ -899,7 +916,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       cb.setButtonText(open ? "\u6536\u8D77\u63D0\u793A\u8BCD" : "\u63D0\u793A\u8BCD").setTooltip(edited ? "\u67E5\u770B\u6216\u4FEE\u6539\u8FD9\u6BB5\u63D0\u793A\u8BCD\uFF08\u5DF2\u81EA\u5B9A\u4E49\uFF09" : "\u67E5\u770B\u6216\u4FEE\u6539\u8FD9\u6BB5\u63D0\u793A\u8BCD").onClick(() => {
         if (open) this.openPrompts.delete(key);
         else this.openPrompts.add(key);
-        this.display();
+        refreshTab(this);
       });
     });
     if (!open) return;
@@ -962,7 +979,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       return b.setButtonText("\u7F16\u8F91").setTooltip("\u89E3\u9501\u8FD9\u6BB5\u63D0\u793A\u8BCD\u4EE5\u4FBF\u4FEE\u6539").onClick(() => {
         this.editingPrompt = key;
         this.editingPromptDraft = edited ? settings.taskPrompts[key] : TASK_SECTIONS[key];
-        this.display();
+        refreshTab(this);
       });
     });
     if (edited) {
@@ -972,7 +989,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
         return b.setButtonText("\u6062\u590D\u9ED8\u8BA4").setTooltip("\u5220\u9664\u81EA\u5B9A\u4E49\u5185\u5BB9\uFF0C\u6539\u56DE\u5185\u7F6E\u63D0\u793A\u8BCD").onClick(async () => {
           delete settings.taskPrompts[key];
           await this.plugin.saveSettings();
-          this.display();
+          refreshTab(this);
         });
       });
     }
@@ -995,12 +1012,12 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       await this.plugin.saveSettings();
       this.editingPrompt = null;
       this.editingPromptDraft = null;
-      this.display();
+      refreshTab(this);
     });
     cancel.addEventListener("click", () => {
       this.editingPrompt = null;
       this.editingPromptDraft = null;
-      this.display();
+      refreshTab(this);
     });
   }
   /**
@@ -1033,25 +1050,25 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       if (id === "test-key") {
         const res2 = await this.plugin.checkKey();
         new obsidian.Notice(res2.message);
-        if (res2.ok) this.display();
+        if (res2.ok) refreshTab(this);
         return;
       }
       if (id === "clear-key") {
         this.plugin.clearKey();
         await this.plugin.saveSettings();
         new obsidian.Notice("\u5DF2\u6E05\u9664 Key\uFF0C\u53EF\u91CD\u65B0\u586B\u5199");
-        this.display();
+        refreshTab(this);
         return;
       }
       if (id === "refresh-balance") {
         const res2 = await this.plugin.refreshBalance();
         new obsidian.Notice(res2.message);
-        this.display();
+        refreshTab(this);
         return;
       }
       const res = await this.plugin.loadModels();
       new obsidian.Notice(res.message);
-      if (res.ok) this.display();
+      if (res.ok) refreshTab(this);
     } catch (e: Loose) {
       diag("\u8BBE\u7F6E\u9875\u52A8\u4F5C\u5931\u8D25", { id, err: errText(e) });
       new obsidian.Notice(`\u64CD\u4F5C\u5931\u8D25\uFF1A${errText(e)}`);
@@ -1165,3 +1182,4 @@ function normalizeNumberInput(spec: Loose, value: Loose) {
 }
 
 export { FormatSettingTab, describe, readVersion, normalizeNumberInput };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

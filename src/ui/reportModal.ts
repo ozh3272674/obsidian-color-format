@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import * as obsidian from "obsidian";
 
-var ReportModal = class extends obsidian.Modal {
+let ReportModal = class extends obsidian.Modal {
   body: Loose;
   heading: Loose;
   constructor(app: Loose, heading: Loose, body: Loose) {
@@ -34,3 +35,4 @@ var ReportModal = class extends obsidian.Modal {
 };
 
 export { ReportModal };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

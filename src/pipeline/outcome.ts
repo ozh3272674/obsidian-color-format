@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { buildBlockChanges } from "./writeback";
 function chapterNote(prepared: Loose) {
   const n = prepared.stats.chapterTitleLines.length;
@@ -52,3 +53,4 @@ function decideOutcome(result: Loose, prepared: Loose): Loose {
 }
 
 export { chapterNote, decideOutcome };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call -- 恢复规则检查 */

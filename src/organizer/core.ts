@@ -1,7 +1,8 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 // 文档整理小助手 · 核心规则（纯函数，可脱离 Obsidian 测试）
 
-export var DEFAULT_ORGANIZER_BACKUP_DIR = "_backups/doc-organizer";
-export var ORGANIZER_BACKUP_MANIFEST_NAME = "backup-manifest.json";
+export const DEFAULT_ORGANIZER_BACKUP_DIR = "_backups/doc-organizer";
+export const ORGANIZER_BACKUP_MANIFEST_NAME = "backup-manifest.json";
 
 export function createEmptyCleanup() {
   return {
@@ -119,10 +120,10 @@ function readNumberToken(tok: Loose) {
   return parseChineseNumber(tok);
 }
 
-var CN_DI_RE = /^第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/;
-var CN_NO_DI_RE = /^([0-9０-９]+)\s*章/;
-var EN_RE = /^Chapter\s+0*([0-9]+)\b/i;
-var PREFACE_RE = /^(序章|前言|引子|楔子)(?=$|[\s\u3000:：])/;
+let CN_DI_RE = /^第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/;
+let CN_NO_DI_RE = /^([0-9０-９]+)\s*章/;
+let EN_RE = /^Chapter\s+0*([0-9]+)\b/i;
+let PREFACE_RE = /^(序章|前言|引子|楔子)(?=$|[\s\u3000:：])/;
 
 function splitTitleBody(stripped: Loose) {
   const re = /\s{2,}/g;
@@ -136,7 +137,7 @@ function splitTitleBody(stripped: Loose) {
 }
 
 function shouldRejectNarrative(restRaw: Loose, titleText: Loose) {
-  if (/^[\s\u3000:：.、\-]/.test(restRaw)) return false;
+  if (/^[\s\u3000:：.、-]/.test(restRaw)) return false;
   const t = String(titleText ?? "").trim();
   if (/^[，。！？、；：,.!?;:]/.test(t)) return true;
   return t.length > 12 || /[。！？；…]$/.test(t);
@@ -196,7 +197,7 @@ function isPlausibleGluedLine(content: Loose, idx: Loose, restRaw: Loose, parts:
 
 function findGluedMarker(content: Loose) {
   const candidates: Loose[] = [];
-  var re1 = /第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/g;
+  let re1 = /第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/g;
   let m: Loose;
   while ((m = re1.exec(content))) {
     const idx = m.index;
@@ -214,7 +215,7 @@ function findGluedMarker(content: Loose) {
       markerEnd: idx + m[0].length,
     });
   }
-  var re2 = /Chapter\s+0*([0-9]+)\b/gi;
+  let re2 = /Chapter\s+0*([0-9]+)\b/gi;
   while ((m = re2.exec(content))) {
     const idx = m.index;
     if (idx <= 0 || content.slice(0, idx).trim() === "") continue;
@@ -263,7 +264,7 @@ function parseVersionHeading(line: Loose) {
 
 function parseHeadingTitleText(text: Loose) {
   const t = String(text ?? "").trim();
-  var m: Loose;
+  let m: Loose;
   if ((m = /第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/.exec(t))) {
     const rest = t.slice(m.index + m[0].length);
     return { kind: "cn", number: readNumberToken(m[1]), prefaceKind: "", titleText: cleanTitleText(rest) };
@@ -290,7 +291,7 @@ function hasRangeBatchTitle(stem: Loose) {
 
 function normalizeNameForCompare(s: Loose) {
   return String(s ?? "")
-    .replace(/^[\s【\[（(《「『]+|[\s】\]）)》」』]+$/g, "")
+    .replace(/^[\s【[（(《「『]+|[\s】\]）)》」』]+$/g, "")
     .replace(/[\s_\-·:：,，.。]+/g, "");
 }
 
@@ -335,7 +336,7 @@ function parseFolderOrdinalTitle(stem: Loose, folderName: Loose) {
     if (!before) continue;
     let removed = before;
     let core = before;
-    const wrapped = /^([【\[（(《「『])(.*)([】\]）)》」』])$/.exec(before);
+    const wrapped = /^([【[（(《「『])(.*)([】\]）)》」』])$/.exec(before);
     if (wrapped) core = wrapped[2].trim();
     if (nameSimilarity(core, folderName) < 0.65) continue;
     const rest = s.slice(m.index + m[0].length).trim();
@@ -344,8 +345,8 @@ function parseFolderOrdinalTitle(stem: Loose, folderName: Loose) {
   return null;
 }
 
-var SPECIAL_NUM_SRC = "[0-9０-９零〇一二两三四五六七八九十百千万]+";
-var SPECIAL_LABEL_SRC =
+let SPECIAL_NUM_SRC = "[0-9０-９零〇一二两三四五六七八九十百千万]+";
+let SPECIAL_LABEL_SRC =
   "(?:番外(?:篇)?(?:之)?|前传|外传|后传|续篇|(?:(?:新春|新年|节日|圣诞|情人节|万圣|周年|纪念|特别)?特别篇)|后记|尾声|终章|完本感言|附录|角色介绍|人物介绍|设定集)";
 
 function specialBoundaryOk(after: Loose, label: Loose) {
@@ -440,7 +441,7 @@ function parseFolderSpecialTitle(stem: Loose, folderName: Loose) {
     const rest = s.slice(idx).trim();
     if (!prefix || !rest) continue;
     let core = prefix.replace(/[\s_\-—–:：]+$/, "").trim();
-    const wrapped = /^([【\[（(《「『])(.*)([】\]）)》」』])$/.exec(core);
+    const wrapped = /^([【[（(《「『])(.*)([】\]）)》」』])$/.exec(core);
     if (wrapped) core = wrapped[2].trim();
     if (nameSimilarity(core, folderName) < 0.65) continue;
     const title = normalizeSpecialTitleText(rest);
@@ -497,10 +498,10 @@ function isDownloaderHeader(paragraph: Loose) {
   return false;
 }
 
-var PURE_DECOR_LINE_RE = /^[\s\u3000\-—–―─━_=*＊~～·•\\\/|]+$/;
-var DIVIDER_WORD_STRIP_RE = /[\s\u3000\-—–―─━_=*＊~～·•\\\/|:：.。!！?？,，;；<>《》「」『』【】\[\]（）()]/g;
-var BODY_DIVIDER_WORD_RE = /^(?:以下正文|进入正文|开始正文|正文分界线?|正文分割线?|正文开始|正文结束|正文)$/;
-var AUTHOR_NOTE_HINT_RE = /作者的话|作者有话|作者\s*[:：]|作者PS|PS\s*[:：]|请假条|请假|上架感言|完本感言|新书|通知|公告|求票|求收藏|求推荐|求月票|求订阅|打赏|月票|推荐票|订阅|加更|爆肝|断更|停更|恢复更新|更新说明|码字|存稿|更新|下一章|下一?章|这一章|这章|本章|上一章|评论区|投票|感谢|谢谢|抱歉|不好意思|兄弟|老哥|读者|大家|各位/g;
+let PURE_DECOR_LINE_RE = /^[\s\u3000\-—–―─━_=*＊~～·•\\/|]+$/;
+let DIVIDER_WORD_STRIP_RE = /[\s\u3000\-—–―─━_=*＊~～·•\\/|:：.。!！?？,，;；<>《》「」『』【】[\]（）()]/g;
+let BODY_DIVIDER_WORD_RE = /^(?:以下正文|进入正文|开始正文|正文分界线?|正文分割线?|正文开始|正文结束|正文)$/;
+let AUTHOR_NOTE_HINT_RE = /作者的话|作者有话|作者\s*[:：]|作者PS|PS\s*[:：]|请假条|请假|上架感言|完本感言|新书|通知|公告|求票|求收藏|求推荐|求月票|求订阅|打赏|月票|推荐票|订阅|加更|爆肝|断更|停更|恢复更新|更新说明|码字|存稿|更新|下一章|下一?章|这一章|这章|本章|上一章|评论区|投票|感谢|谢谢|抱歉|不好意思|兄弟|老哥|读者|大家|各位/g;
 
 function dividerCoreText(line: Loose) {
   return String(line ?? "").replace(DIVIDER_WORD_STRIP_RE, "");
@@ -1486,3 +1487,4 @@ export function planSummaryCounts(plan: Loose) {
     anomalies: (plan.anomalies || []).length,
   };
 }
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

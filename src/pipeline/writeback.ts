@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { splitLines } from "../struct/protect";
 function headingSpaceInsertions(text: Loose) {
   // 标题行（# 开头）后紧跟非空正文行时，需要补一个空行（与 postProcess 的标题分段规则一致）。
@@ -51,3 +52,4 @@ function applyChanges(editor: Loose, changes: Loose, baseOffset: Loose = 0) {
 }
 
 export { headingSpaceInsertions, buildBlockChanges, applyTextChanges, applyChanges };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

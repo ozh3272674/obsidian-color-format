@@ -1,8 +1,9 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { DEFAULT_SETTINGS, mergeSettings, toDiskShape } from "./settings/data";
 import { DEFAULT_PALETTE_STATE, PaletteStore, toPaletteDiskShape } from "./palette/paletteStore";
 import { diag, errText } from "./debug/diag";
 import { highlightEditorExtension, highlightPostProcessor } from "./palette/highlightRender";
-import { PreviewView, VIEW_TYPE_PREVIEW, editorWritePreflight } from "./palette/previewView";
+import { PreviewView, VIEW_TYPE_PREVIEW } from "./palette/previewView";
 import { MAX_STAGE, availableCommands } from "./commands/index";
 import { FormatSettingTab } from "./settings/tab";
 import { StatusProgress } from "./ui/statusProgress";
@@ -30,7 +31,7 @@ import { ReviewModal } from "./ui/reviewModal";
 import { registerOrganizerFileMenu } from "./organizer/runtime";
 import * as obsidian from "obsidian";
 
-var PRESET_OF: Record<string, string> = {
+let PRESET_OF: Record<string, string> = {
   "format-selection": "selection",
   "format-document": "document",
   "format-punctuation": "punctuation",
@@ -47,7 +48,7 @@ var PRESET_OF: Record<string, string> = {
 function presetOf(handler: Loose) {
   return PRESET_OF[handler] ?? null;
 }
-var ColorFormatPlugin = class extends obsidian.Plugin {
+let ColorFormatPlugin = class extends obsidian.Plugin {
   settings: Loose = mergeSettings(DEFAULT_SETTINGS);
   /** 密钥库：API Key 加密存在独立文件里，不进 data.json */
   /** Key 检测是否已通过。只存内存，重启即失效——重启后本来也要重填 Key。 */
@@ -185,7 +186,8 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
     try {
       this.app?.workspace?.detachLeavesOfType?.(VIEW_TYPE_PREVIEW);
     } catch {
-    }
+          /* 忽略非关键错误 */
+        }
   }
   /** B-34：当前时段实际生效单价（手工覆盖优先，否则模型价格表 + 峰谷）。 */
   currentUsagePrice() {
@@ -388,7 +390,8 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       try {
         this.balanceHistory = appendBalanceRecord(this.balanceHistory ?? [], snapshot, source);
       } catch {
-      }
+          /* 忽略非关键错误 */
+        }
       await this.persistUsage();
       diag("balance: \u5DF2\u66F4\u65B0", {
         manual,
@@ -905,7 +908,6 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
   }
 };
 function applyChangesWithPreflight(app: Loose, file: Loose, editor: Loose, changes: Loose, baseOffset: Loose = 0) {
-  editorWritePreflight(app, file);
   return applyChanges(editor, changes, baseOffset);
 }
 
@@ -948,7 +950,7 @@ async function runLocalFormat(plugin: Loose, preset: Loose, editor: Loose, hasSe
     new obsidian.Notice(`\u5199\u56DE\u5931\u8D25\uFF0C\u6B63\u6587\u672A\u6539\u52A8\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
   }
 }
-var KIND_ADVICE: Record<string, string> = {
+let KIND_ADVICE: Record<string, string> = {
   auth: "API Key \u65E0\u6548\u6216\u5DF2\u8FC7\u671F\u3002\u8BF7\u5230\u300C\u8BBE\u7F6E \u2192 color-format \u2192 API Key\u300D\u91CD\u65B0\u586B\u5199\u5E76\u70B9\u300C\u68C0\u6D4B\u300D\u3002",
   "rate-limit": "\u89E6\u53D1\u4E86\u670D\u52A1\u5546\u9650\u6D41\u3002\u7B49 1\u20132 \u5206\u949F\u518D\u8BD5\uFF0C\u6216\u628A\u300C\u5355\u6BB5\u8F93\u51FA\u4E0A\u9650\u300D\u8C03\u5C0F\u4EE5\u51CF\u5C11\u8BF7\u6C42\u91CF\u3002",
   "bad-request": "\u8BF7\u6C42\u88AB\u670D\u52A1\u7AEF\u62D2\u7EDD\uFF084xx\uFF09\uFF1A\u8BF7\u68C0\u67E5\u63A5\u53E3\u5730\u5740\u3001\u6A21\u578B\u540D\u4E0E\u8BF7\u6C42\u53C2\u6570\u662F\u5426\u6B63\u786E\u3002",
@@ -987,3 +989,4 @@ function rejectSummary(rejected: Loose, skipped: Loose = [], locate: Loose) {
 export { PRESET_OF, presetOf, ColorFormatPlugin, runLocalFormat, applyChangesWithPreflight, KIND_ADVICE, rejectSummary };
 
 export default ColorFormatPlugin;
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

@@ -479,19 +479,17 @@
 }
 
 /* 带 textarea 的行：标签在上、整块控件在下；保留圆角浅底框 */
-.cf-group__controls .setting-item:has(> .setting-item-control textarea),
-.cf-group__controls .setting-item:has(> .setting-item-control > .cf-prompt__area) {
+.cf-group__controls .setting-item.cf-setting--stacked {
   display: block;
 }
 
-.cf-group__controls .setting-item:has(> .setting-item-control textarea) > .setting-item-control,
-.cf-group__controls .setting-item:has(> .setting-item-control > .cf-prompt__area) > .setting-item-control {
+.cf-group__controls .setting-item.cf-setting--stacked > .setting-item-control {
   margin-left: 0;
   margin-top: var(--cf-space-2);
   justify-content: flex-start;
 }
 
-.cf-group__controls .setting-item:has(> .setting-item-control textarea) > .setting-item-control > .cf-prompt {
+.cf-group__controls .setting-item.cf-setting--stacked > .setting-item-control > .cf-prompt {
   flex: 1 1 auto;
   width: 100%;
 }

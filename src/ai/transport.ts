@@ -1,4 +1,5 @@
-var sleep = (ms: Loose) => new Promise<void>((r: Loose) => window.setTimeout(() => r(void 0), ms));
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
+let sleep = (ms: Loose) => new Promise<void>((r: Loose) => window.setTimeout(() => r(void 0), ms));
 function endpoint(baseUrl: Loose) {
   const base = baseUrl.replace(/\/+$/, "");
   return /\/chat\/completions$/.test(base) ? base : `${base}/chat/completions`;
@@ -57,7 +58,8 @@ async function chat(req: Loose, fetcher: Loose, opts: Loose = {}) {
             const alt = await res.json();
             if (alt?.choices) data = alt;
           } catch {
-          }
+          /* 忽略非关键错误 */
+        }
         }
         const choice = data?.choices?.[0];
         const msg = choice?.message;
@@ -142,3 +144,4 @@ function fingerprint(text: Loose) {
 }
 
 export { sleep, endpoint, chat, usageOf, fingerprint };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

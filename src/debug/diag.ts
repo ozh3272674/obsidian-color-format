@@ -1,12 +1,25 @@
-var LOG_PATH = ".obsidian/plugins/color-format/diag.log";
-function diagLogPath(app: Loose = (globalThis as Loose).app) {
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
+let LOG_PATH = "plugins/color-format/diag.log";
+function currentHostApp() {
+  try {
+    if (typeof window !== "undefined") {
+      const hostApp = (window as Loose).app;
+      if (hostApp) return hostApp;
+    }
+  } catch {
+    /* 忽略宿主环境差异 */
+  }
+  return null;
+}
+function diagLogPath(app: Loose = currentHostApp()) {
   try {
     const pluginDir = app?.plugins?.plugins?.["color-format"]?.manifest?.dir;
     if (typeof pluginDir === "string" && pluginDir.trim()) return `${pluginDir.replace(/\\/g, "/").replace(/\/+$/, "")}/diag.log`;
     const configDir = app?.vault?.configDir;
     if (typeof configDir === "string" && configDir.trim()) return `${configDir.replace(/\\/g, "/").replace(/\/+$/, "")}/plugins/color-format/diag.log`;
   } catch {
-  }
+          /* 忽略非关键错误 */
+        }
   return LOG_PATH;
 }
 function pad(n: Loose, width: Loose = 2) {
@@ -34,7 +47,7 @@ function diag(tag: Loose, detail: Loose = {}) {
   const parts = Object.entries(detail).map(([k, v]: Loose) => `${k}=${fmt(v)}`);
   const line = `[${stamp()}] ${tag}${parts.length > 0 ? ` | ${parts.join(" ")}` : ""}
 `;
-  const app = (globalThis as Loose).app;
+  const app = currentHostApp();
   try {
     const adapter = app?.vault?.adapter;
     const path = diagLogPath(app);
@@ -50,13 +63,15 @@ function diag(tag: Loose, detail: Loose = {}) {
         try {
           if (typeof adapter.read === "function") prev = String((await adapter.read(path)) ?? "");
         } catch {
+          /* 忽略非关键错误 */
         }
         await adapter.write(path, prev + line);
       })().catch(() => {
       });
     }
   } catch {
-  }
+          /* 忽略非关键错误 */
+        }
 }
 function errText(e: Loose) {
   if (e instanceof Error) return `${e.name}: ${e.message}`;
@@ -64,3 +79,4 @@ function errText(e: Loose) {
 }
 
 export { LOG_PATH, diagLogPath, pad, stamp, fmt, diag, errText };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

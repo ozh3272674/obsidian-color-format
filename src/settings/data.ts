@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { MAX_SKILL_CHARS } from "../prompt/assemble";
 import { DEFAULT_ORGANIZER_BACKUP_DIR } from "../organizer/core";
-var FEATURE_META = [
+let FEATURE_META = [
   // ===== 纯规则：不调模型 =====
   { key: "htmlClean", code: "H01", name: "\u6E05\u7406 HTML \u6B8B\u7559", desc: "\u89E3\u7801 HTML \u5B9E\u4F53\uFF0C\u53BB\u6389\u6B8B\u7559\u6807\u7B7E\u4E0E\u6CE8\u91CA", engine: "rule", risky: false },
   { key: "blankLines", code: "H09", name: "\u538B\u7F29\u7A7A\u884C", desc: "\u628A\u8FDE\u7EED\u591A\u4E2A\u7A7A\u884C\u538B\u6210\u4E00\u4E2A", engine: "rule", risky: false },
@@ -16,7 +17,7 @@ var FEATURE_META = [
   { key: "watermark", code: "H07", name: "\u5220\u9664\u6C34\u5370\u6742\u7B26", desc: "\u5220\u9664\u53E5\u4E2D\u63D2\u5165\u7684\u9632\u76D7\u7248\u88C5\u9970\u7B26\u53F7", engine: "ai", risky: true },
   { key: "ads", code: "H08", name: "\u5220\u9664\u7AD9\u5BA3\u884C", desc: "\u5220\u9664\u6574\u884C\u7684\u7AD9\u70B9\u63A8\u5E7F\u4E0E\u5F15\u6D41\u6587\u6848", engine: "ai", risky: true }
 ];
-var DEFAULT_FEATURES = {
+let DEFAULT_FEATURES = {
   mergeLines: true,
   ads: false,
   watermark: false,
@@ -30,7 +31,7 @@ var DEFAULT_FEATURES = {
   blankLines: true,
   indent: false
 };
-var DEFAULT_SETTINGS = {
+let DEFAULT_SETTINGS = {
   model: {
     baseUrl: "https://api.deepseek.com",
     apiKey: "",
@@ -110,10 +111,19 @@ function pickDocOrganizer(raw: Loose) {
 function safeOrganizerBackupDir(dir: Loose) {
   const s = String(dir ?? "").trim();
   if (!s) return DEFAULT_ORGANIZER_BACKUP_DIR;
-  const normalized = s.replace(/\\/g, "/").replace(/^\.\//, "");
-  // 禁止把备份/类似清单写进插件扫描目录；旧默认路径也自动迁移到库根安全目录。
+  const raw = s.replace(/\\/g, "/");
+  const normalized = raw
+    .replace(/^\.\//, "")
+    .replace(/^\/+|\/+$/g, "")
+    .split("/")
+    .filter((seg: string) => seg && seg !== ".")
+    .join("/");
+  // 仅接受库内相对路径：禁止绝对路径、上级目录，以及插件扫描目录（旧值自动迁回安全默认值）。
+  if (!normalized) return DEFAULT_ORGANIZER_BACKUP_DIR;
+  if (/^[A-Za-z]:\//.test(raw) || raw.startsWith("/") || raw.startsWith("~")) return DEFAULT_ORGANIZER_BACKUP_DIR;
+  if (normalized.split("/").some((seg: string) => seg === "..")) return DEFAULT_ORGANIZER_BACKUP_DIR;
   if (/(^|\/)\.obsidian\/plugins(\/|$)/i.test(normalized)) return DEFAULT_ORGANIZER_BACKUP_DIR;
-  return s;
+  return normalized;
 }
 function pickModel(raw: Loose) {
   const m = raw ?? {};
@@ -167,3 +177,4 @@ function toDiskShape(settings: Loose) {
 }
 
 export { FEATURE_META, DEFAULT_FEATURES, DEFAULT_SETTINGS, mergeSettings, pickModel, pickTaskPrompts, pickCollapsed, pickDocOrganizer, numOr0, pickRefreshMinutes, toDiskShape };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

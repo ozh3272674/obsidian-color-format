@@ -1,8 +1,9 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 // 文档整理小助手 · 执行前预览/确认弹窗
 import * as obsidian from "obsidian";
 import { planSummaryCounts } from "../organizer/core";
 
-export var OrganizerPreviewModal = class extends obsidian.Modal {
+export const OrganizerPreviewModal = class extends obsidian.Modal {
   plan: Loose;
   localPlan: Loose;
   opts: Loose;
@@ -149,3 +150,4 @@ export var OrganizerPreviewModal = class extends obsidian.Modal {
     });
   }
 };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

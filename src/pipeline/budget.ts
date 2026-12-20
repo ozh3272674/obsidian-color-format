@@ -1,8 +1,9 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { cutByBudget } from "./chunker";
-var DEFAULT_MAX_TOKENS = 8192;
-var MIN_CHUNK_CHARS = 1500;
-var MAX_CHUNK_CHARS = 8192;
-var MIN_COMPLETION_TOKENS = 512;
+let DEFAULT_MAX_TOKENS = 8192;
+let MIN_CHUNK_CHARS = 1500;
+let MAX_CHUNK_CHARS = 8192;
+let MIN_COMPLETION_TOKENS = 512;
 function chunkMaxChars(maxTokens: Loose = DEFAULT_MAX_TOKENS) {
   const raw = Math.floor(maxTokens * 0.9);
   const floor = Math.min(MIN_CHUNK_CHARS, raw);
@@ -16,3 +17,4 @@ function splitBlock(text: Loose, maxChars: Loose = chunkMaxChars()) {
 }
 
 export { DEFAULT_MAX_TOKENS, MIN_CHUNK_CHARS, MAX_CHUNK_CHARS, MIN_COMPLETION_TOKENS, chunkMaxChars, completionBudget, splitBlock };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

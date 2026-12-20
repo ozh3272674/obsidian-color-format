@@ -1,5 +1,6 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { classifyLines } from "./protect";
-var MAX_BLOCK_CHARS = 8e3;
+let MAX_BLOCK_CHARS = 8e3;
 function slice(text: Loose, opts: Loose = {}) {
   const lines = classifyLines(text, opts);
   const spans: Loose[] = [];
@@ -136,3 +137,4 @@ function sliceStats(plan: Loose) {
 }
 
 export { MAX_BLOCK_CHARS, slice, assertTiling, sliceStats };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call -- 恢复规则检查 */

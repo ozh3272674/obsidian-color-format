@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 function splitForDiff(text: Loose) {
   const t = text.endsWith("\n") ? text.slice(0, -1) : text;
   return t.split("\n");
@@ -134,3 +135,4 @@ function foldUnchanged(result: Loose, context: Loose = 3) {
 }
 
 export { splitForDiff, diffLines, buildHunks, describeDiff, foldUnchanged };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { chunkMaxChars, completionBudget, splitBlock } from "./budget";
 import { chapterSpansOf, segmentText } from "./segment";
 import { assembleSystemPrompt, buildUserMessage } from "../prompt/assemble";
@@ -381,3 +382,4 @@ async function runPipeline(prepared: Loose, opts: Loose) {
 }
 
 export { acceptOptionsFor, runPipeline };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

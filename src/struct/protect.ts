@@ -1,24 +1,25 @@
-var RE_HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/;
-var RE_HR = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/;
-var RE_FENCE = /^ {0,3}(`{3,}|~{3,})/;
-var RE_FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
-var RE_MATH_START = /^ {0,3}\$\$/;
-var RE_COMMENT_START = /^ {0,3}%%/;
-var RE_CALLOUT = /^ {0,3}(?:>[ \t]*)+\[![^\]]+\]/;
-var RE_QUOTE_PREFIX = /^ {0,3}(?:>[ \t]?)+/;
-var RE_LIST_PREFIX = /^( {0,3})([-*+]|\d{1,9}[.)])([ \t]+)/;
-var RE_TASK_PREFIX = /^\[[ xX]\][ \t]+/;
-var RE_LINK_REF = /^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*\S+/;
-var RE_FOOTNOTE_DEF = /^ {0,3}\[\^[^\]]+\]:/;
-var RE_HTML_OPEN = /^ {0,3}<([a-zA-Z][\w:-]*)(?:[ \t>]|\/>)/;
-var RE_BLOCK_ID = /^ {0,3}\^[\w-]+[ \t]*$/;
-var CHAPTER_NUMERALS = "\u96F6\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D\u4E03\u516B\u4E5D\u5341\u767E\u5343\u4E07\u4E24\u3007\u58F9\u8D30\u53C1\u8086\u4F0D\u9646\u67D2\u634C\u7396\u62FE\u5EFF\u5345\u534C\u4F70\u7695\u4EDF\u842C0-9\uFF10-\uFF19";
-var CHAPTER_UNITS = "\u7AE0\u56DE\u5377\u8282\u96C6\u90E8\u7BC7";
-var RE_LEAD_INDENT = /^[\u3000]+/;
-var RE_CHAPTER_MAIN = new RegExp(`^\u7B2C[${CHAPTER_NUMERALS}]{1,12}[${CHAPTER_UNITS}](.*)$`);
-var RE_CHAPTER_ALT = /^(目录|序章|楔子|引子|尾声|后记|番外|完结感言)(.*)$/;
-var RE_SENTENCE_PUNCT = /[。！？；：…，、,.!?;:]/;
-var RE_DELIM = /^[ \t\u3000:：、·•—–|（(《「『〔]/;
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
+let RE_HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/;
+let RE_HR = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/;
+let RE_FENCE = /^ {0,3}(`{3,}|~{3,})/;
+let RE_FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
+let RE_MATH_START = /^ {0,3}\$\$/;
+let RE_COMMENT_START = /^ {0,3}%%/;
+let RE_CALLOUT = /^ {0,3}(?:>[ \t]*)+\[![^\]]+\]/;
+let RE_QUOTE_PREFIX = /^ {0,3}(?:>[ \t]?)+/;
+let RE_LIST_PREFIX = /^( {0,3})([-*+]|\d{1,9}[.)])([ \t]+)/;
+let RE_TASK_PREFIX = /^\[[ xX]\][ \t]+/;
+let RE_LINK_REF = /^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*\S+/;
+let RE_FOOTNOTE_DEF = /^ {0,3}\[\^[^\]]+\]:/;
+let RE_HTML_OPEN = /^ {0,3}<([a-zA-Z][\w:-]*)(?:[ \t>]|\/>)/;
+let RE_BLOCK_ID = /^ {0,3}\^[\w-]+[ \t]*$/;
+let CHAPTER_NUMERALS = "\u96F6\u4E00\u4E8C\u4E09\u56DB\u4E94\u516D\u4E03\u516B\u4E5D\u5341\u767E\u5343\u4E07\u4E24\u3007\u58F9\u8D30\u53C1\u8086\u4F0D\u9646\u67D2\u634C\u7396\u62FE\u5EFF\u5345\u534C\u4F70\u7695\u4EDF\u842C0-9\uFF10-\uFF19";
+let CHAPTER_UNITS = "\u7AE0\u56DE\u5377\u8282\u96C6\u90E8\u7BC7";
+let RE_LEAD_INDENT = /^[\u3000]+/;
+let RE_CHAPTER_MAIN = new RegExp(`^\u7B2C[${CHAPTER_NUMERALS}]{1,12}[${CHAPTER_UNITS}](.*)$`);
+let RE_CHAPTER_ALT = /^(目录|序章|楔子|引子|尾声|后记|番外|完结感言)(.*)$/;
+let RE_SENTENCE_PUNCT = /[。！？；：…，、,.!?;:]/;
+let RE_DELIM = /^[ \t\u3000:：、·•—–|（(《「『〔]/;
 function isChapterTitle(text: Loose) {
   const s = text.trim();
   if (s.length === 0 || s.length > 50) return false;
@@ -37,9 +38,9 @@ function isChapterTitle(text: Loose) {
   if (RE_SENTENCE_PUNCT.test(restTrimmed)) return false;
   return true;
 }
-var RE_INDENTED = /^(?: {4}|\t)/;
-var RE_TABLE_LINE = /(?:^|[^\\])\|/;
-var HTML_VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
+let RE_INDENTED = /^(?: {4}|\t)/;
+let RE_TABLE_LINE = /(?:^|[^\\])\|/;
+let HTML_VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
 function splitLines(text: Loose) {
   if (text.length === 0) return [];
   const out: Loose[] = [];
@@ -188,3 +189,4 @@ function classifyLines(text: Loose, opts: Loose = {}) {
 }
 
 export { RE_HEADING, RE_HR, RE_FENCE, RE_FENCE_CLOSE, RE_MATH_START, RE_COMMENT_START, RE_CALLOUT, RE_QUOTE_PREFIX, RE_LIST_PREFIX, RE_TASK_PREFIX, RE_LINK_REF, RE_FOOTNOTE_DEF, RE_HTML_OPEN, RE_BLOCK_ID, CHAPTER_NUMERALS, CHAPTER_UNITS, RE_LEAD_INDENT, RE_CHAPTER_MAIN, RE_CHAPTER_ALT, RE_SENTENCE_PUNCT, RE_DELIM, isChapterTitle, RE_INDENTED, RE_TABLE_LINE, HTML_VOID_TAGS, splitLines, classifyLines };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

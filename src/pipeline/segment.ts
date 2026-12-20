@@ -1,8 +1,9 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { cutByBudget } from "./chunker";
 import { isHoliday } from "../ai/holidays";
-var CHAPTER_SPLIT_THRESHOLD = 8e3;
-var SELECTION_SPLIT_THRESHOLD = 6e3;
-var SEGMENT_TARGET_CHARS = 8e3;
+let CHAPTER_SPLIT_THRESHOLD = 8e3;
+let SELECTION_SPLIT_THRESHOLD = 6e3;
+let SEGMENT_TARGET_CHARS = 8e3;
 function segmentText(input: Loose) {
   const { text } = input;
   if (text.length === 0) return [];
@@ -53,13 +54,13 @@ function chapterSpansOf(text: Loose, titles: Loose) {
   }
   return out.length > 0 ? out : void 0;
 }
-var EMPTY_USAGE = { input: 0, cachedInput: 0, output: 0 };
-var NO_PRICE = { inputMiss: 0, inputHit: 0, output: 0 };
-var PEAK_WINDOWS = [
+let EMPTY_USAGE = { input: 0, cachedInput: 0, output: 0 };
+let NO_PRICE = { inputMiss: 0, inputHit: 0, output: 0 };
+let PEAK_WINDOWS = [
   [9, 12],
   [14, 18]
 ];
-var BEIJING_OFFSET_MIN = 8 * 60;
+let BEIJING_OFFSET_MIN = 8 * 60;
 function beijingParts(at: Loose) {
   const shifted = new Date(at.getTime() + BEIJING_OFFSET_MIN * 6e4);
   const y = shifted.getUTCFullYear();
@@ -116,3 +117,4 @@ function describeUsage(usage: Loose, price: Loose = NO_PRICE) {
 }
 
 export { CHAPTER_SPLIT_THRESHOLD, SELECTION_SPLIT_THRESHOLD, SEGMENT_TARGET_CHARS, segmentText, splitByLength, chapterSpansOf, EMPTY_USAGE, NO_PRICE, PEAK_WINDOWS, BEIJING_OFFSET_MIN, beijingParts, bandAt, estimateCost, estimateTimedCost, costSymbol, formatCost, describeUsage };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

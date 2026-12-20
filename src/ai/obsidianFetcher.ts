@@ -1,7 +1,8 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import * as obsidian from "obsidian";
 
-var REQUEST_TIMEOUT_MS = 45e3;
-var obsidianFetcher = async (url: Loose, init: Loose) => {
+let REQUEST_TIMEOUT_MS = 45e3;
+let obsidianFetcher = async (url: Loose, init: Loose) => {
   let timer: Loose;
   const timeout = new Promise<never>((_: Loose, reject: Loose) => {
     timer = window.setTimeout(
@@ -56,3 +57,4 @@ var obsidianFetcher = async (url: Loose, init: Loose) => {
 };
 
 export { REQUEST_TIMEOUT_MS, obsidianFetcher };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

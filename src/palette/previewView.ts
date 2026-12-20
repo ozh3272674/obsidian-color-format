@@ -1,12 +1,11 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { mapScrollTop, registerScrollSync } from "./scrollSync";
 import { DEFAULT_PALETTE, MD_HIGHLIGHT_COLORS, PALETTE_META, applyPaletteToMarkdown, builtinId, colorTxtPresetsOf, headingLevelRange, resetHeadingLevels, resolveEffectivePalette, shiftHeadingLevels } from "./readerPalette";
 import { diag, errText } from "../debug/diag";
 import * as obsidian from "obsidian";
 
-declare const require: ((id: string) => Loose) | undefined;
-
-var VIEW_TYPE_PREVIEW = "color-format-preview";
-var HEADING_NUMBERING = [
+let VIEW_TYPE_PREVIEW = "color-format-preview";
+let HEADING_NUMBERING = [
   { value: "chinese", label: "\u6C49\u5B57", title: "\u7B2C\u4E00\u7AE0 \u6807\u9898 / \u7B2C\u4E00\u8282 \u6807\u9898" },
   { value: "digit", label: "\u6570\u5B57", title: "\u7B2C1\u7AE0 \u6807\u9898 / \u7B2C1\u8282 \u6807\u9898" },
   { value: "plain", label: "\u7EAF\u6570\u5B57", title: "1 \u6807\u9898 / 1.1 \u6807\u9898" }
@@ -14,7 +13,7 @@ var HEADING_NUMBERING = [
   // `1 / 1.1` 功能重复（都是阿拉伯数字点分编号，只是多带了一层），
   // 三个选项已经够用，多一个只会让人犹豫。
 ];
-var RENDER_DEBOUNCE_MS = 120;
+let RENDER_DEBOUNCE_MS = 120;
 function setTopTooltip(el: Loose, text: Loose) {
   if (!el) return;
   // C8 / P2-4：自定义按钮/徽标的提示统一走 Obsidian 的 setTooltip（placement: top），
@@ -22,54 +21,6 @@ function setTopTooltip(el: Loose, text: Loose) {
   if (typeof obsidian.setTooltip === "function") {
     obsidian.setTooltip(el, text, { placement: "top" });
   }
-}
-/**
- * D-04/M11：编辑器通道写前可写性检查。
- *
- * `editor.transaction` 只改内存缓冲区，不会立刻落盘；只读文件要到 Obsidian
- * 自动保存时才失败，届时标题已经在编辑器里变了、还会先弹出成功提示。
- * 因此在事务前用 Node `fs.accessSync(path, W_OK)` 探测磁盘可写性（只检查
- * 权限/只读属性，不改文件内容）；不可写直接抛出，由 `applyLevelOp` 统一提示
- * 「写入失败，原文未改」。移动端或拿不到绝对路径时跳过，保持旧行为。
- */
-function editorWritePreflight(app: Loose, file: Loose) {
-  if (!file) return;
-  try {
-    if (obsidian.Platform && obsidian.Platform.isDesktopApp === false) return;
-    if (typeof require !== "function") return;
-  } catch {
-    return;
-  }
-  let nodeFs: Loose = null;
-  try {
-    nodeFs = require("fs");
-  } catch {
-    return;
-  }
-  if (!nodeFs || typeof nodeFs.accessSync !== "function") return;
-  let fullPath: Loose = null;
-  try {
-    const adapter = app?.vault?.adapter;
-    if (adapter) {
-      if (typeof adapter.getFullPath === "function") {
-        try {
-          fullPath = adapter.getFullPath(file.path);
-        } catch {
-        }
-      }
-      if (!fullPath && typeof adapter.getBasePath === "function") {
-        try {
-          const base = adapter.getBasePath();
-          if (base) fullPath = `${String(base).replace(/[\\/]+$/, "")}/${file.path}`;
-        } catch {
-        }
-      }
-    }
-  } catch {
-  }
-  if (!fullPath) return;
-  const mode = nodeFs.constants && typeof nodeFs.constants.W_OK === "number" ? nodeFs.constants.W_OK : 2;
-  nodeFs.accessSync(fullPath, mode);
 }
 function evaluateHeadingLevelOp(src: Loose, op: Loose) {
   if (op.kind === "shift") {
@@ -134,8 +85,7 @@ function mapSelectionOffsets(before: Loose, markdown: Loose, selections: Loose[]
 }
 
 function writeThroughEditor(app: Loose, view: Loose, file: Loose, markdown: Loose) {
-  // D-04/M11：先确认磁盘文件可写，再改编辑器缓冲区，避免只读文件被事务改掉标题后才在保存阶段失败。
-  editorWritePreflight(app, file);
+  // 写回统一走 Obsidian 的 editor.transaction；不直接访问磁盘文件系统。
   const { editor } = view;
   const before = typeof editor.getValue === "function" ? editor.getValue() : "";
   const selections = typeof editor.listSelections === "function" ? editor.listSelections() : [];
@@ -180,7 +130,7 @@ async function writeThroughVault(app: Loose, file: Loose, markdown: Loose, recom
   return { applied: true, markdown };
 }
 
-var PreviewView = class extends obsidian.ItemView {
+let PreviewView = class extends obsidian.ItemView {
   plugin: Loose;
   /** 当前预览的源文件；由入口（ribbon / 文件切换 / 命令）写入 */
   file: Loose = null;
@@ -860,6 +810,7 @@ var PreviewView = class extends obsidian.ItemView {
         try {
           if (this.findEditorView(file)) channel = "editor";
         } catch {
+          /* 忽略非关键错误 */
         }
         diag("palette: 标题等级写回失败", {
           op: op?.kind ?? "unknown",
@@ -874,7 +825,8 @@ var PreviewView = class extends obsidian.ItemView {
       try {
         if (this.findEditorView(file)) channel = "editor";
       } catch {
-      }
+          /* 忽略非关键错误 */
+        }
       diag("palette: 标题等级写回完成", { op: op?.kind ?? "unknown", channel, message });
       new obsidian.Notice(message);
       await this.renderPreview();
@@ -978,4 +930,5 @@ function clockText() {
   return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 }
 
-export { VIEW_TYPE_PREVIEW, HEADING_NUMBERING, RENDER_DEBOUNCE_MS, setTopTooltip, editorWritePreflight, PreviewView, clockText };
+export { VIEW_TYPE_PREVIEW, HEADING_NUMBERING, RENDER_DEBOUNCE_MS, setTopTooltip, PreviewView, clockText };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

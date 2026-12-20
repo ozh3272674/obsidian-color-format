@@ -1,4 +1,5 @@
-var TASK_SECTIONS: Record<string, string> = {
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
+let TASK_SECTIONS: Record<string, string> = {
   mergeLines: "\u3010\u5408\u5E76\u786C\u6362\u884C\u3011\u628A\u88AB\u786C\u65AD\u5F00\u7684\u540C\u4E00\u53E5\u8BDD\u63A5\u56DE\u53BB\uFF1B\u8BD7\u6B4C\u3001\u6B4C\u8BCD\u3001\u523B\u610F\u5355\u72EC\u6210\u884C\u3001\u5217\u8868\u9879\u3001\u5BF9\u8BDD\u8F6E\u6B21\u4FDD\u7559\u65AD\u884C\u3002",
   ads: "\u3010\u5220\u9664\u7AD9\u70B9\u5BA3\u4F20\u884C\u3011\u53EA\u5220\u8BDD\u672F\u4E0E\u8F7D\u4F53\u53CC\u8BC1\u636E\u9F50\u5168\u7684\u63A8\u5E7F\u884C\uFF1B\u60C5\u8282\u91CC\u6B63\u5F53\u51FA\u73B0\u7684\u7F51\u5740\u4FDD\u7559\u3002\u5220\u884C\u540E\u8981\u7F1D\u5408\u88AB\u5207\u65AD\u7684\u5206\u53E5\uFF0C\u5220\u6389\u60AC\u7A7A\u7684\u5F15\u5BFC\u8BED\u3002",
   watermark: "\u3010\u5220\u9664\u6C34\u5370\u6742\u7B26\u3011\u5220\u9664\u6563\u843D\u7684\u88C5\u9970\u7B26\u53F7\u4E0E\u7AD9\u540D\u6587\u5B57\uFF0C\u4E0D\u8981\u8FD8\u539F\u6C34\u5370\u542B\u4E49\u3002",
@@ -18,7 +19,7 @@ var TASK_SECTIONS: Record<string, string> = {
   blankLines: "\u3010\u7A7A\u884C\u3011\u6BB5\u843D\u4E4B\u95F4\u6070\u597D\u4E00\u4E2A\u7A7A\u884C\uFF0C\u8FDE\u7EED\u591A\u4E2A\u7A7A\u884C\u538B\u6210\u4E00\u4E2A\u3002",
   indent: "\u3010\u884C\u9996\u7F29\u8FDB\u3011\u6BCF\u6BB5\u884C\u9996\u52A0\u4E24\u4E2A\u5168\u89D2\u7A7A\u683C\u3002"
 };
-var TASK_ORDER = [
+let TASK_ORDER = [
   "mergeLines",
   "ads",
   "watermark",
@@ -57,3 +58,4 @@ function mentionsFeature(skill: Loose, section: Loose) {
 }
 
 export { TASK_SECTIONS, TASK_ORDER, resolveTaskSection, customSection, mentionsFeature };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

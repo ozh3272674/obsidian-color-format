@@ -1,5 +1,6 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { costSymbol } from "../pipeline/segment";
-var BUILTIN_PRICE_TABLE = {
+let BUILTIN_PRICE_TABLE = {
   checkedAt: "2026-12-02",
   sourceUrl: "https://api-docs.deepseek.com/zh-cn/quick_start/pricing",
   models: {
@@ -13,7 +14,7 @@ var BUILTIN_PRICE_TABLE = {
     }
   }
 };
-var LEGACY_ALIASES: Record<string, string> = {
+let LEGACY_ALIASES: Record<string, string> = {
   "deepseek-v4-flash": "deepseek-flash",
   "deepseek-v4-flash-vision-exp": "deepseek-flash"
 };
@@ -37,3 +38,4 @@ function describeTier(tier: Loose, currency: Loose = "CNY") {
 }
 
 export { BUILTIN_PRICE_TABLE, LEGACY_ALIASES, normalizeModelId, findModelPrice, describeTier };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

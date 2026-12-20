@@ -1,11 +1,12 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { MD_HIGHLIGHT_COLORS } from "./readerPalette";
 import * as CMState from "@codemirror/state";
 import * as CMView from "@codemirror/view";
 
-var CLASS_OF_EMOJI = new Map(
+let CLASS_OF_EMOJI = new Map(
   MD_HIGHLIGHT_COLORS.map((hc: Loose) => [hc.emoji, hc.id])
 );
-var HIGHLIGHT_LINE_RE = /==[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+let HIGHLIGHT_LINE_RE = /==[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 function scanHighlights(line: Loose) {
   const hits: Loose[] = [];
   const chars = Array.from(line);
@@ -67,7 +68,7 @@ function paintTextNode(node: Loose) {
   if (cursor < text.length) frag.append(text.slice(cursor));
   node.replaceWith(frag);
 }
-var SKIP_PARENT = /* @__PURE__ */ new Set([
+let SKIP_PARENT = /* @__PURE__ */ new Set([
   "CODE",
   "PRE",
   "SCRIPT",
@@ -131,7 +132,7 @@ function buildSourceDecorations(view: Loose) {
   for (const d of decos) builder.add(d.from, d.to, d.value);
   return builder.finish();
 }
-var highlightEditorExtension = CMView.ViewPlugin.fromClass(
+let highlightEditorExtension = CMView.ViewPlugin.fromClass(
   class {
     decorations: Loose;
     constructor(view: Loose) {
@@ -149,3 +150,4 @@ var highlightEditorExtension = CMView.ViewPlugin.fromClass(
 );
 
 export { CLASS_OF_EMOJI, HIGHLIGHT_LINE_RE, scanHighlights, paintTextNode, SKIP_PARENT, highlightPostProcessor, lineDecorations, buildSourceDecorations, highlightEditorExtension };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

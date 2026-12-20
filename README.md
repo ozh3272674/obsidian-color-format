@@ -102,7 +102,7 @@ npm test
 - **API Key**：通过 Obsidian 的 `app.secretStorage` 保存在系统密钥库中，不写入 `data.json`；若系统密钥库不可用，Key 只在本次运行内有效并会给出提示。
 - **本地文件**：
   - 插件目录 `.obsidian/plugins/color-format/` 下会保存 `data.json`（设置，不含 API Key）与 `usage.json`（用量 / 余额历史）；诊断日志写入 `diag.log`。
-  - 文档整理会读取、写入、拆分库内的 Markdown 文件；删除 / 覆盖前会备份到你在设置中指定的「备份目录」（默认库内 `_backups/doc-organizer`）。若把备份目录设为绝对路径，备份会写入 Obsidian 库之外的位置。相关桌面文件操作仅用于本插件的文档整理与备份功能。
+  - 文档整理会读取、写入、拆分库内的 Markdown 文件；删除 / 覆盖前会备份到你在设置中指定的「备份目录」（相对库根的路径，默认 `_backups/doc-organizer`，仅支持库内目录）。所有文件操作均通过 Obsidian Vault API 完成，不直接访问库外文件系统。
 
 ## 故障排查
 
@@ -115,3 +115,40 @@ npm test
 - 本项目以 [Mozilla Public License 2.0](LICENSE)（MPL-2.0）发布。
 - 感谢 [ColorTxt（彩读）](https://github.com/ssnangua/ColorTxt)：本项目的配色方案、提示词组织、分段预算公式与保真校验等参考并部分改编自 ColorTxt（MPL-2.0）。
 - 感谢 Obsidian API、CodeMirror 及所有开源依赖的作者。
+
+## English
+
+**color-format** is an AI-powered formatting and coloring plugin for Obsidian (Chinese UI). In the editor, right-click and choose “一键美化” (Beautify) to clean up the selected text or the whole note, or run the commands from the command palette.
+
+### Features
+
+- **Typeset** — rule-based cleanup (HTML residue, blank lines, full-width indentation, auto heading numbering) and AI-assisted cleanup (hard line breaks, punctuation, paragraphs, dialogue marks, garbled text, masked characters, watermarks and ads) with a review step before writing back.
+- **Colorize** — preview your notes in a mobile-style sidebar and apply a color palette, heading levels, chapter numbering and character highlights without changing the text itself.
+- **Document organizer (desktop)** — right-click a Markdown file or folder in the file explorer and choose “一键整理” (Organize) to split chapter collections or normalize filenames and H1 headings, with preview, backups, trash and rollback on validation failure.
+- **Model & cost** — works with DeepSeek and OpenAI-compatible Chat Completions endpoints; the API key is stored in Obsidian's system secret storage; view spending and account balance, and optionally estimate usage from balance changes.
+
+### Requirements
+
+- Obsidian desktop **1.15.1** or newer (the plugin currently sets `isDesktopOnly: true`).
+- An API key for a compatible AI endpoint (default: `https://api.deepseek.com`).
+
+### Installation
+
+Search for `color-format` in **Settings → Community plugins → Browse** after it is listed, or manually copy `main.js`, `manifest.json` and `styles.css` from the latest [release](https://github.com/ozh3272674/obsidian-color-format/releases) into `.obsidian/plugins/color-format/` and reload Obsidian.
+
+### Quick start
+
+1. Open **Settings → color-format → 模型与费用**, enter the API base URL, API key and model name, then click “检测” (Test) and “拉取模型” (Fetch models).
+2. Confirm the data-sharing notice under “② 发送确认”.
+3. Right-click in the editor and choose “一键美化”, or click the ribbon icon “深度美化小助手” to open the coloring preview sidebar.
+
+### Data, network & privacy
+
+- Network requests only go to the API endpoint you configure: AI formatting/coloring requests, `/models` for the model list, and `/user/balance` for balance queries. No telemetry, analytics, ads or author-hosted servers are used.
+- Your API key is stored in Obsidian's system secret storage (`app.secretStorage`) and is never written to `data.json`.
+- When using AI features, the selected text or note content is sent to your configured AI provider. Usage and balance history is stored locally in `usage.json`; diagnostics are written to `diag.log` inside the plugin folder.
+- Document organizer backups are stored in a vault-relative folder (default `_backups/doc-organizer`). File operations use the Obsidian Vault API, not direct filesystem access.
+
+### License & acknowledgements
+
+Released under the [Mozilla Public License 2.0](LICENSE) (MPL-2.0). Thanks to [ColorTxt](https://github.com/ssnangua/ColorTxt) (MPL-2.0) for inspiration and reference on palettes, prompt organization, segmentation budgeting and fidelity validation.

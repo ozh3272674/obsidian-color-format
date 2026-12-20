@@ -1,4 +1,5 @@
-var API_KEY_SECRET_ID = "color-format-api-key";
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
+let API_KEY_SECRET_ID = "color-format-api-key";
 function readStoredKey(store: Loose) {
   if (!store) return "";
   try {
@@ -24,3 +25,4 @@ function writeStoredKey(store: Loose, key: Loose) {
 }
 
 export { API_KEY_SECRET_ID, readStoredKey, writeStoredKey };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call -- 恢复规则检查 */

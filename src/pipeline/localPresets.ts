@@ -1,5 +1,6 @@
+/* eslint-disable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { cleanHtmlResidue, compressBlankLines, indentFirstLine, mergeHardBreaks } from "./cleanup";
-var LOCAL_ONLY_PRESETS = /* @__PURE__ */ new Set([
+let LOCAL_ONLY_PRESETS = /* @__PURE__ */ new Set([
   "html",
   // H01 解码实体 / 去残留标签
   "lines",
@@ -28,3 +29,4 @@ function applyLocalPreset(text: Loose, preset: Loose) {
 }
 
 export { LOCAL_ONLY_PRESETS, isLocalOnlyPreset, applyLocalPreset };
+/* eslint-enable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

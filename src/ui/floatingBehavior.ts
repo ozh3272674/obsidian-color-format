@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import * as obsidian from "obsidian";
 
 function clampPercent(v: Loose) {
@@ -9,7 +10,7 @@ function isEditorHit(target: Loose) {
   if (!el || typeof el.closest !== "function") return false;
   return el.closest(".cm-editor") !== null || el.closest(".markdown-source-view") !== null;
 }
-var FloatingBehavior = class {
+let FloatingBehavior = class {
   modal: Loose;
   opts: Loose;
   dragging: Loose = false;
@@ -195,3 +196,4 @@ var FloatingBehavior = class {
 };
 
 export { clampPercent, isEditorHit, FloatingBehavior };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

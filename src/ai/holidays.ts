@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 function range(from: Loose, to: Loose = from) {
   const out: Loose[] = [];
   const start = Date.UTC(Number(from.slice(0, 4)), Number(from.slice(5, 7)) - 1, Number(from.slice(8, 10)));
@@ -10,7 +11,7 @@ function range(from: Loose, to: Loose = from) {
   }
   return out;
 }
-var HOLIDAYS = {
+let HOLIDAYS = {
   2026: {
     issuer: "\u56FD\u52A1\u9662\u529E\u516C\u5385",
     source: "\u5173\u4E8E 2026 \u5E74\u90E8\u5206\u8282\u5047\u65E5\u5B89\u6392\u7684\u901A\u77E5\uFF082025-11-04\uFF09",
@@ -52,9 +53,10 @@ var HOLIDAYS = {
     ]
   }
 };
-var OFF_SET = new Set(Object.values(HOLIDAYS).flatMap((y: Loose) => y.off));
+let OFF_SET = new Set(Object.values(HOLIDAYS).flatMap((y: Loose) => y.off));
 function isHoliday(day: Loose) {
   return OFF_SET.has(day);
 }
 
 export { range, HOLIDAYS, OFF_SET, isHoliday };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

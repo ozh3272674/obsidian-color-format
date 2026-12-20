@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 // 文档整理小助手 · 事务执行器（备份 → 临时目录 → 写入 → 删源 / 回滚）
 import { validateOrganizerPlan } from "./core";
 
@@ -139,7 +140,8 @@ export async function executeOrganizerPlan(plan: Loose, io: Loose) {
     try {
       if (stagePath) await io.cleanupStage(stagePath);
     } catch {
-    }
+          /* 忽略非关键错误 */
+        }
     report.errors.push(...writeErrors);
     report.summary = "写入阶段失败：已整体回滚，源文件未删除，既有目标已恢复。";
     return report;
@@ -159,7 +161,8 @@ export async function executeOrganizerPlan(plan: Loose, io: Loose) {
   try {
     if (stagePath) await io.cleanupStage(stagePath);
   } catch {
-  }
+          /* 忽略非关键错误 */
+        }
   if (trashErrors.length > 0) {
     report.errors.push(...trashErrors);
     report.summary = "目标文件已写入，但源文件移入回收站失败，原文件仍保留；详见错误。";
@@ -171,3 +174,4 @@ export async function executeOrganizerPlan(plan: Loose, io: Loose) {
   report.summary = `整理完成：生成 ${plan.generatedCount || 0} 个文档${overwriteNote}；源文件已移入回收站。`;
   return report;
 }
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

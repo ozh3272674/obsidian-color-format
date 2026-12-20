@@ -671,6 +671,10 @@ test("organizer: 设置默认值、旧配置兼容与设置页新 tab", () => {
   assert.equal(migrated.docOrganizer.backupDir, "_backups/doc-organizer");
   const dangerous = cf.mergeSettings({ docOrganizer: { backupDir: "D:/vault/.obsidian/plugins/foo/backups" } });
   assert.equal(dangerous.docOrganizer.backupDir, "_backups/doc-organizer");
+  const absolute = cf.mergeSettings({ docOrganizer: { backupDir: "D:/备份/doc-organizer" } });
+  assert.equal(absolute.docOrganizer.backupDir, "_backups/doc-organizer");
+  const traversal = cf.mergeSettings({ docOrganizer: { backupDir: "../outside" } });
+  assert.equal(traversal.docOrganizer.backupDir, "_backups/doc-organizer");
   const custom = cf.mergeSettings({ docOrganizer: { previewBeforeApply: false, recursive: false, backupDir: " 我的备份 " } });
   assert.equal(custom.docOrganizer.previewBeforeApply, false);
   assert.equal(custom.docOrganizer.recursive, false);
@@ -692,7 +696,7 @@ test("B-06/B-39: trashFile 不可用时拒绝硬删除源文件", async () => {
   const plugin = {
     app: {
       vault: {
-        adapter: { getBasePath: () => "." },
+        adapter: { getBasePath: () => ".", writeBinary: async () => {} },
         getAbstractFileByPath: () => ({ path: "作品/第1章.md" }),
         delete: async () => { deleted += 1; },
       },
@@ -822,26 +826,46 @@ test("B-45: AI 辅助在未确认/无 Key 时拒绝，空任务不请求", async
   await assert.rejects(() => cf.runOrganizerAiAssist({ aiTasks: [task] }, { consentAccepted: true, apiKey: "" }), /API Key/);
 });
 
-test("organizer: 默认备份/临时目录迁出插件目录，备份清单改名 backup-manifest.json", async () => {
+test("organizer: 备份/临时目录走 Vault 适配器，备份清单改名 backup-manifest.json", async () => {
   assert.equal(cf.DEFAULT_ORGANIZER_BACKUP_DIR, "_backups/doc-organizer");
   assert.equal(cf.ORGANIZER_BACKUP_MANIFEST_NAME, "backup-manifest.json");
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "color-format-organizer-"));
-  try {
-    const plugin = {
-      app: { vault: { adapter: { getBasePath: () => temp } } },
-      settings: { docOrganizer: { backupDir: cf.DEFAULT_ORGANIZER_BACKUP_DIR } },
-    };
-    const io = cf.createVaultOrganizerIO(plugin);
-    const backupDir = await io.backupFiles([{ path: "作品/第1章.md", bytes: bytesOf("正文") }]);
-    assert.ok(backupDir.startsWith(path.join(temp, "_backups", "doc-organizer")));
-    assert.deepEqual(fs.readdirSync(backupDir).sort(), ["backup-manifest.json", "作品"]);
-    assert.equal(fs.existsSync(path.join(backupDir, "manifest.json")), false);
-    const stageDir = await io.stageFiles([{ path: "作品/第1章.md", bytes: bytesOf("正文") }]);
-    assert.ok(stageDir.includes(path.join("_backups", "doc-organizer", ".tmp")));
-    assert.equal(stageDir.includes(path.join(".obsidian", "plugins")), false);
-  } finally {
-    fs.rmSync(temp, { recursive: true, force: true });
-  }
+  const files = new Map();
+  const dirs = new Set();
+  const adapter = {
+    async exists(p) { return files.has(p) || dirs.has(p); },
+    async mkdir(p) { dirs.add(p); },
+    async writeBinary(p, buf) { files.set(p, new Uint8Array(buf)); },
+    async write(p, data) { files.set(p, data); },
+    async readBinary(p) {
+      const v = files.get(p);
+      return v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength);
+    },
+    async rmdir(p, recursive) {
+      for (const k of [...files.keys()]) {
+        if (k === p || (recursive && k.startsWith(p + "/"))) files.delete(k);
+      }
+      for (const k of [...dirs]) {
+        if (k === p || (recursive && k.startsWith(p + "/"))) dirs.delete(k);
+      }
+    },
+  };
+  const plugin = {
+    app: { vault: { adapter } },
+    settings: { docOrganizer: { backupDir: cf.DEFAULT_ORGANIZER_BACKUP_DIR } },
+  };
+  const io = cf.createVaultOrganizerIO(plugin);
+  const backupDir = await io.backupFiles([{ path: "作品/第1章.md", bytes: bytesOf("正文") }]);
+  assert.match(backupDir, /^_backups\/doc-organizer\/\d{8}-\d{6}-\d{3}$/);
+  assert.ok(files.has(`${backupDir}/作品/第1章.md`));
+  assert.ok(files.has(`${backupDir}/backup-manifest.json`));
+  assert.equal(files.has(`${backupDir}/manifest.json`), false);
+  const manifest = JSON.parse(files.get(`${backupDir}/backup-manifest.json`));
+  assert.equal(manifest.files[0].path, "作品/第1章.md");
+  const stageDir = await io.stageFiles([{ path: "作品/第1章.md", bytes: bytesOf("正文") }]);
+  assert.match(stageDir, /^_backups\/doc-organizer\/\.tmp\/doc-organizer-/);
+  assert.ok(files.has(`${stageDir}/作品/第1章.md`));
+  await io.cleanupStage(stageDir);
+  assert.equal(files.has(`${stageDir}/作品/第1章.md`), false);
 });
 
 test("organizer: 文件栏右键菜单注册——仅 .md/文件夹显示「一键整理」", () => {

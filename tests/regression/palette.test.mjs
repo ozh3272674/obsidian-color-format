@@ -523,11 +523,10 @@ test("D-04/V20j: editor.transaction 抛错路径给提示、无副作用并释�
   assert.equal(ctx.levelBusy, false);
 });
 
-test("D-04/M11: 编辑器通道写前检测只读文件，不改缓冲区、不报成功、锁释放后可重试", async () => {
+test("D-04/M11: 编辑器通道写入失败时不改缓冲区、不报成功，锁释放后可重试", async () => {
   let current = "## 一\n";
   let attempts = 0;
-  let allowWrite = false;
-  const accessCalls = [];
+  let failNext = true;
   const notices = obsidianStub.Notice.instances;
   const editor = {
     getValue: () => current,
@@ -539,6 +538,12 @@ test("D-04/M11: 编辑器通道写前检测只读文件，不改缓冲区、不�
     offsetToPos: (off) => ({ line: 0, ch: off }),
     transaction: (tx) => {
       attempts += 1;
+      if (failNext) {
+        failNext = false;
+        const err = new Error("EPERM: operation not permitted");
+        err.code = "EPERM";
+        throw err;
+      }
       current = tx.changes[0].text;
     },
     setCursor: () => {},
@@ -550,7 +555,6 @@ test("D-04/M11: 编辑器通道写前检测只读文件，不改缓冲区、不�
     app: {
       workspace: { getActiveFile: () => file },
       vault: {
-        adapter: { getFullPath: (p) => `C:/vault/${p}` },
         process: async () => { throw new Error("不应走 vault.process"); }
       }
     },
@@ -563,39 +567,24 @@ test("D-04/M11: 编辑器通道写前检测只读文件，不改缓冲区、不�
     renderSettings: () => {}
   };
   ctx.writeMarkdown = cf.PreviewView.prototype.writeMarkdown;
-  const oldAccess = fs.accessSync;
-  fs.accessSync = (p, mode) => {
-    accessCalls.push({ p, mode });
-    if (!allowWrite) {
-      const err = new Error("EPERM: operation not permitted");
-      err.code = "EPERM";
-      throw err;
-    }
-  };
   const before = notices.length;
   const oldError = console.error;
   console.error = () => {};
   try {
     await cf.PreviewView.prototype.applyLevelOp.call(ctx, { kind: "shift", delta: -1 });
     const msgs = notices.slice(before).map((n) => String(n.message));
-    assert.equal(accessCalls.length, 1);
-    assert.equal(accessCalls[0].p, "C:/vault/M11.md");
-    assert.equal(accessCalls[0].mode, fs.constants.W_OK);
-    assert.equal(attempts, 0);
+    assert.equal(attempts, 1);
     assert.equal(current, "## 一\n");
     assert.equal(ctx.lastSourceText, null);
     assert.equal(ctx.levelBusy, false);
     assert.ok(msgs.some((m) => m.includes("写入失败，原文未改")));
     assert.equal(msgs.some((m) => m.includes("已调整")), false);
 
-    allowWrite = true;
     await cf.PreviewView.prototype.applyLevelOp.call(ctx, { kind: "shift", delta: -1 });
   } finally {
-    fs.accessSync = oldAccess;
     console.error = oldError;
   }
-  assert.equal(accessCalls.length, 2);
-  assert.equal(attempts, 1);
+  assert.equal(attempts, 2);
   assert.equal(current, "# 一\n");
   assert.equal(ctx.lastSourceText, "# 一\n");
   assert.equal(ctx.levelBusy, false);
@@ -741,7 +730,7 @@ test("B-17: paintTextNode 按 UTF-16 偏移重建含 emoji 高亮，不丢字", 
   assert.deepEqual(spans.map((s) => s.textContent), ["红", "绿"]);
 });
 
-test("B-02: 配色保存按编辑器缓冲区计算、先只读预检；失败不覆盖缓冲区不报成功", async () => {
+test("B-02: 配色保存按编辑器缓冲区计算；失败不覆盖缓冲区不报成功", async () => {
   const file = { extension: "md", path: "save-test.md" };
   const palette = cf.pickPalette(null, "light");
   let current = "正文 123。\n";
@@ -768,7 +757,6 @@ test("B-02: 配色保存按编辑器缓冲区计算、先只读预检；失败�
     app: {
       workspace: { getActiveFile: () => file },
       vault: {
-        adapter: { getFullPath: (p) => `C:/vault/${p}` },
         process: async () => { processCalls += 1; throw new Error("不应走磁盘旧内容"); },
       },
     },
@@ -779,49 +767,40 @@ test("B-02: 配色保存按编辑器缓冲区计算、先只读预检；失败�
   };
   ctx.writeMarkdown = cf.PreviewView.prototype.writeMarkdown;
   const notices = obsidianStub.Notice.instances;
-  const oldAccess = fs.accessSync;
-  let accesses = 0;
-  fs.accessSync = () => { accesses += 1; };
   const before = notices.length;
-  try {
-    await cf.PreviewView.prototype.save.call(ctx);
-    const msgs = notices.slice(before).map((n) => String(n.message));
-    assert.equal(processCalls, 0);
-    assert.equal(accesses, 1);
-    assert.equal(tx, 1);
-    assert.equal(setValueCalls, 0);
-    assert.notEqual(current, "正文 123。\n");
-    assert.ok(selections.length > 0);
-    assert.ok(msgs.some((m) => m.includes("已写入配色") && m.includes("Ctrl+Z")));
-  } finally {
-    fs.accessSync = oldAccess;
-  }
+  await cf.PreviewView.prototype.save.call(ctx);
+  const msgs = notices.slice(before).map((n) => String(n.message));
+  assert.equal(processCalls, 0);
+  assert.equal(tx, 1);
+  assert.equal(setValueCalls, 0);
+  assert.notEqual(current, "正文 123。\n");
+  assert.ok(selections.length > 0);
+  assert.ok(msgs.some((m) => m.includes("已写入配色") && m.includes("Ctrl+Z")));
 
-  // 只读文件：提示写入失败、原文未改；不改缓冲区、不弹成功
+  // 写入失败：提示写入失败、原文未改；不改缓冲区、不弹成功
   let tx2 = 0;
   let setValue2 = 0;
   const editor2 = {
     ...editor,
     getValue: () => "正文 123。\n",
-    transaction: () => { tx2 += 1; },
+    transaction: () => {
+      tx2 += 1;
+      const err = new Error("EPERM");
+      err.code = "EPERM";
+      throw err;
+    },
     setSelections: () => {},
     setValue: () => { setValue2 += 1; },
   };
   ctx.findEditorView = () => ({ editor: editor2 });
-  const oldAccess2 = fs.accessSync;
-  fs.accessSync = () => { const e = new Error("EPERM"); e.code = "EPERM"; throw e; };
   const before2 = notices.length;
-  try {
-    await cf.PreviewView.prototype.save.call(ctx);
-    const msgs2 = notices.slice(before2).map((n) => String(n.message));
-    assert.equal(tx2, 0);
-    assert.equal(setValue2, 0);
-    assert.ok(msgs2.some((m) => m.includes("写入失败，原文未改")), msgs2.join(" | "));
-    assert.equal(msgs2.some((m) => m.includes("已写入配色")), false);
-    assert.equal(msgs2.some((m) => m.includes("Ctrl+Z")), false, "失败提示不得承诺 Ctrl+Z 可撤销");
-  } finally {
-    fs.accessSync = oldAccess2;
-  }
+  await cf.PreviewView.prototype.save.call(ctx);
+  const msgs2 = notices.slice(before2).map((n) => String(n.message));
+  assert.equal(tx2, 1);
+  assert.equal(setValue2, 0);
+  assert.ok(msgs2.some((m) => m.includes("写入失败，原文未改")), msgs2.join(" | "));
+  assert.equal(msgs2.some((m) => m.includes("已写入配色")), false);
+  assert.equal(msgs2.some((m) => m.includes("Ctrl+Z")), false, "失败提示不得承诺 Ctrl+Z 可撤销");
 });
 
 test("T-02: applyChanges 按 baseOffset 映射 offsetToPos；runLocalFormat 选区偏移写回正确", async () => {

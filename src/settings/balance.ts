@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { redactKey } from "./keyActions";
 import { localDay } from "../pipeline/usageLedger";
 /**
@@ -7,8 +8,8 @@ import { localDay } from "../pipeline/usageLedger";
  * 相邻两条相比，余额减少的差额计为用量（增加视为充值或调整，记 0）。
  * 这只是估算：充值、赠送额度、多设备共用、计费延迟等都会让结果偏离真实用量。
  */
-var MAX_BALANCE_HISTORY = 300;
-var BALANCE_SOURCE_LABELS: Record<string, string> = {
+let MAX_BALANCE_HISTORY = 300;
+let BALANCE_SOURCE_LABELS: Record<string, string> = {
   start: "打开时",
   quit: "关闭时",
   manual: "手动刷新",
@@ -206,3 +207,4 @@ export {
   appendBalanceRecord,
   computeBalanceUsage,
 };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

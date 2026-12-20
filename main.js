@@ -354,7 +354,7 @@ function splitTitleBody(stripped) {
   return { titleText: stripped.trim(), bodyText: "" };
 }
 function shouldRejectNarrative(restRaw, titleText) {
-  if (/^[\s\u3000:：.、\-]/.test(restRaw)) return false;
+  if (/^[\s\u3000:：.、-]/.test(restRaw)) return false;
   const t = String(titleText ?? "").trim();
   if (/^[，。！？、；：,.!?;:]/.test(t)) return true;
   return t.length > 12 || /[。！？；…]$/.test(t);
@@ -405,7 +405,7 @@ function isPlausibleGluedLine(content, idx, restRaw, parts) {
 }
 function findGluedMarker(content) {
   const candidates = [];
-  var re1 = /第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/g;
+  let re1 = /第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/g;
   let m;
   while (m = re1.exec(content)) {
     const idx = m.index;
@@ -423,7 +423,7 @@ function findGluedMarker(content) {
       markerEnd: idx + m[0].length
     });
   }
-  var re2 = /Chapter\s+0*([0-9]+)\b/gi;
+  let re2 = /Chapter\s+0*([0-9]+)\b/gi;
   while (m = re2.exec(content)) {
     const idx = m.index;
     if (idx <= 0 || content.slice(0, idx).trim() === "") continue;
@@ -469,7 +469,7 @@ function parseVersionHeading(line) {
 }
 function parseHeadingTitleText(text) {
   const t = String(text ?? "").trim();
-  var m;
+  let m;
   if (m = /第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/.exec(t)) {
     const rest = t.slice(m.index + m[0].length);
     return { kind: "cn", number: readNumberToken(m[1]), prefaceKind: "", titleText: cleanTitleText(rest) };
@@ -493,7 +493,7 @@ function hasRangeBatchTitle(stem) {
   return /第?\s*\d+\s*[-~—–至]\s*\d+\s*章/.test(s) || /^[（(]?\d+\s*[-~—–至]\s*\d+[)）]?$/.test(s.trim());
 }
 function normalizeNameForCompare(s) {
-  return String(s ?? "").replace(/^[\s【\[（(《「『]+|[\s】\]）)》」』]+$/g, "").replace(/[\s_\-·:：,，.。]+/g, "");
+  return String(s ?? "").replace(/^[\s【[（(《「『]+|[\s】\]）)》」』]+$/g, "").replace(/[\s_\-·:：,，.。]+/g, "");
 }
 function nameSimilarity(a, b) {
   const x = normalizeNameForCompare(a);
@@ -529,7 +529,7 @@ function parseFolderOrdinalTitle(stem, folderName) {
     if (!before) continue;
     let removed = before;
     let core = before;
-    const wrapped = /^([【\[（(《「『])(.*)([】\]）)》」』])$/.exec(before);
+    const wrapped = /^([【[（(《「『])(.*)([】\]）)》」』])$/.exec(before);
     if (wrapped) core = wrapped[2].trim();
     if (nameSimilarity(core, folderName) < 0.65) continue;
     const rest = s.slice(m.index + m[0].length).trim();
@@ -617,7 +617,7 @@ function parseFolderSpecialTitle(stem, folderName) {
     const rest = s.slice(idx).trim();
     if (!prefix || !rest) continue;
     let core = prefix.replace(/[\s_\-—–:：]+$/, "").trim();
-    const wrapped = /^([【\[（(《「『])(.*)([】\]）)》」』])$/.exec(core);
+    const wrapped = /^([【[（(《「『])(.*)([】\]）)》」』])$/.exec(core);
     if (wrapped) core = wrapped[2].trim();
     if (nameSimilarity(core, folderName) < 0.65) continue;
     const title = normalizeSpecialTitleText(rest);
@@ -669,8 +669,8 @@ function isDownloaderHeader(paragraph) {
   if (/^【[^】]+】/.test(t) && /作者\s*[:：]/.test(t)) return true;
   return false;
 }
-var PURE_DECOR_LINE_RE = /^[\s\u3000\-—–―─━_=*＊~～·•\\\/|]+$/;
-var DIVIDER_WORD_STRIP_RE = /[\s\u3000\-—–―─━_=*＊~～·•\\\/|:：.。!！?？,，;；<>《》「」『』【】\[\]（）()]/g;
+var PURE_DECOR_LINE_RE = /^[\s\u3000\-—–―─━_=*＊~～·•\\/|]+$/;
+var DIVIDER_WORD_STRIP_RE = /[\s\u3000\-—–―─━_=*＊~～·•\\/|:：.。!！?？,，;；<>《》「」『』【】[\]（）()]/g;
 var BODY_DIVIDER_WORD_RE = /^(?:以下正文|进入正文|开始正文|正文分界线?|正文分割线?|正文开始|正文结束|正文)$/;
 var AUTHOR_NOTE_HINT_RE = /作者的话|作者有话|作者\s*[:：]|作者PS|PS\s*[:：]|请假条|请假|上架感言|完本感言|新书|通知|公告|求票|求收藏|求推荐|求月票|求订阅|打赏|月票|推荐票|订阅|加更|爆肝|断更|停更|恢复更新|更新说明|码字|存稿|更新|下一章|下一?章|这一章|这章|本章|上一章|评论区|投票|感谢|谢谢|抱歉|不好意思|兄弟|老哥|读者|大家|各位/g;
 function dividerCoreText(line) {
@@ -1680,9 +1680,13 @@ function pickDocOrganizer(raw) {
 function safeOrganizerBackupDir(dir) {
   const s = String(dir ?? "").trim();
   if (!s) return DEFAULT_ORGANIZER_BACKUP_DIR;
-  const normalized = s.replace(/\\/g, "/").replace(/^\.\//, "");
+  const raw = s.replace(/\\/g, "/");
+  const normalized = raw.replace(/^\.\//, "").replace(/^\/+|\/+$/g, "").split("/").filter((seg) => seg && seg !== ".").join("/");
+  if (!normalized) return DEFAULT_ORGANIZER_BACKUP_DIR;
+  if (/^[A-Za-z]:\//.test(raw) || raw.startsWith("/") || raw.startsWith("~")) return DEFAULT_ORGANIZER_BACKUP_DIR;
+  if (normalized.split("/").some((seg) => seg === "..")) return DEFAULT_ORGANIZER_BACKUP_DIR;
   if (/(^|\/)\.obsidian\/plugins(\/|$)/i.test(normalized)) return DEFAULT_ORGANIZER_BACKUP_DIR;
-  return s;
+  return normalized;
 }
 function pickModel(raw) {
   const m = raw ?? {};
@@ -2860,8 +2864,18 @@ var PaletteStore = class {
 };
 
 // src/debug/diag.ts
-var LOG_PATH = ".obsidian/plugins/color-format/diag.log";
-function diagLogPath(app = globalThis.app) {
+var LOG_PATH = "plugins/color-format/diag.log";
+function currentHostApp() {
+  try {
+    if (typeof window !== "undefined") {
+      const hostApp = window.app;
+      if (hostApp) return hostApp;
+    }
+  } catch {
+  }
+  return null;
+}
+function diagLogPath(app = currentHostApp()) {
   try {
     const pluginDir = app?.plugins?.plugins?.["color-format"]?.manifest?.dir;
     if (typeof pluginDir === "string" && pluginDir.trim()) return `${pluginDir.replace(/\\/g, "/").replace(/\/+$/, "")}/diag.log`;
@@ -2896,7 +2910,7 @@ function diag(tag, detail = {}) {
   const parts = Object.entries(detail).map(([k, v]) => `${k}=${fmt(v)}`);
   const line = `[${stamp()}] ${tag}${parts.length > 0 ? ` | ${parts.join(" ")}` : ""}
 `;
-  const app = globalThis.app;
+  const app = currentHostApp();
   try {
     const adapter = app?.vault?.adapter;
     const path = diagLogPath(app);
@@ -3166,45 +3180,6 @@ function setTopTooltip(el, text) {
     obsidian.setTooltip(el, text, { placement: "top" });
   }
 }
-function editorWritePreflight(app, file) {
-  if (!file) return;
-  try {
-    if (obsidian.Platform && obsidian.Platform.isDesktopApp === false) return;
-    if (typeof require !== "function") return;
-  } catch {
-    return;
-  }
-  let nodeFs2 = null;
-  try {
-    nodeFs2 = require("fs");
-  } catch {
-    return;
-  }
-  if (!nodeFs2 || typeof nodeFs2.accessSync !== "function") return;
-  let fullPath = null;
-  try {
-    const adapter = app?.vault?.adapter;
-    if (adapter) {
-      if (typeof adapter.getFullPath === "function") {
-        try {
-          fullPath = adapter.getFullPath(file.path);
-        } catch {
-        }
-      }
-      if (!fullPath && typeof adapter.getBasePath === "function") {
-        try {
-          const base = adapter.getBasePath();
-          if (base) fullPath = `${String(base).replace(/[\\/]+$/, "")}/${file.path}`;
-        } catch {
-        }
-      }
-    }
-  } catch {
-  }
-  if (!fullPath) return;
-  const mode = nodeFs2.constants && typeof nodeFs2.constants.W_OK === "number" ? nodeFs2.constants.W_OK : 2;
-  nodeFs2.accessSync(fullPath, mode);
-}
 function evaluateHeadingLevelOp(src, op) {
   if (op.kind === "shift") {
     const out2 = shiftHeadingLevels(src, op.delta);
@@ -3262,7 +3237,6 @@ function mapSelectionOffsets(before, markdown, selections, editor) {
   return mappedOffsets;
 }
 function writeThroughEditor(app, view, file, markdown) {
-  editorWritePreflight(app, file);
   const { editor } = view;
   const before = typeof editor.getValue === "function" ? editor.getValue() : "";
   const selections = typeof editor.listSelections === "function" ? editor.listSelections() : [];
@@ -4380,7 +4354,7 @@ function buildLayout() {
               kind: "text",
               path: "docOrganizer.backupDir",
               name: "\u5907\u4EFD\u76EE\u5F55",
-              desc: "\u5220\u9664\u6216\u8986\u76D6\u524D\u628A\u6E90\u6587\u4EF6\u5907\u4EFD\u5230\u8BE5\u76EE\u5F55\uFF08\u76F8\u5BF9\u5E93\u6839\u6216\u7EDD\u5BF9\u8DEF\u5F84\uFF09\u3002",
+              desc: "\u5220\u9664\u6216\u8986\u76D6\u524D\u628A\u6E90\u6587\u4EF6\u5907\u4EFD\u5230\u8BE5\u76EE\u5F55\uFF08\u76F8\u5BF9\u5E93\u6839\u7684\u8DEF\u5F84\uFF0C\u5982 _backups/doc-organizer\uFF09\u3002",
               placeholder: "_backups/doc-organizer",
               after: "save"
             }
@@ -5401,6 +5375,9 @@ function formatUpdatedAt(iso) {
 
 // src/settings/tab.ts
 var obsidian2 = __toESM(require("obsidian"));
+function refreshTab(tab) {
+  tab.display();
+}
 var INPUT_DEBOUNCE_MS = 400;
 var FormatSettingTab = class extends obsidian2.PluginSettingTab {
   plugin;
@@ -5441,7 +5418,7 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
    * 为什么必须自己接管这一步：
    * Obsidian 1.13+ 的 SettingTab 里，`renderTab()` 是这样判定的——
    *
-   *     this.settingItems.length > 0 ? 声明式渲染(this) : this.display()
+   *     this.settingItems.length > 0 ? 声明式渲染(this) : refreshTab(this)
    *
    * 也就是说，只要宿主那边把 `settingItems` 变成非空（新框架通过
    * `update()` 从 `getSettingDefinitions()` 取），就会**绕过 display()**，
@@ -5458,7 +5435,7 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
   renderTab() {
     const items = this.settingItems;
     diag("tab: renderTab \u88AB\u8C03\u7528", { settingItems: items?.length ?? "n/a" });
-    this.display();
+    refreshTab(this);
   }
   /**
    * 声明式设置框架的取值口。
@@ -5746,7 +5723,7 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
       }
     }
     this.plugin.settings.sectionCollapsed = next;
-    this.display();
+    refreshTab(this);
     void this.plugin.saveSettings().catch((e) => {
       new obsidian2.Notice(`\u6298\u53E0\u72B6\u6001\u672A\u80FD\u4FDD\u5B58\uFF1A${errText(e)}`);
       diag(`\u8BB0\u4F4F\u5206\u7EC4\u300C${section.id}\u300D\u6298\u53E0\u72B6\u6001\u5931\u8D25\uFF1A${errText(e)}`);
@@ -6083,7 +6060,7 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
   async onRefreshBalance() {
     if (this.balanceBusy) return;
     this.balanceBusy = true;
-    this.display();
+    refreshTab(this);
     try {
       const res = await this.plugin.refreshBalance();
       new obsidian2.Notice(res.message);
@@ -6092,7 +6069,7 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
       new obsidian2.Notice(`\u5237\u65B0\u4F59\u989D\u5931\u8D25\uFF1A${errText(e)}`);
     } finally {
       this.balanceBusy = false;
-      this.display();
+      refreshTab(this);
     }
   }
   /**
@@ -6138,6 +6115,7 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
     const block = prompt ? parent.createDiv({ cls: "cf-prompt-block" }) : null;
     const row = new obsidian2.Setting(block ?? parent).setName(spec.name);
     if (block) row.settingEl.addClass("cf-prompt-block__head");
+    if (spec.kind === "textarea" || spec.kind === "prompt") row.settingEl.addClass("cf-setting--stacked");
     if (spec.risk && row.nameEl) this.renderRiskBadge(row.nameEl, spec.risk);
     if (spec.desc) row.setDesc(spec.desc);
     const locked = spec.readOnlyWhenVerified === true && this.plugin.isKeyVerified();
@@ -6265,7 +6243,7 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
       cb.setButtonText(open ? "\u6536\u8D77\u63D0\u793A\u8BCD" : "\u63D0\u793A\u8BCD").setTooltip(edited ? "\u67E5\u770B\u6216\u4FEE\u6539\u8FD9\u6BB5\u63D0\u793A\u8BCD\uFF08\u5DF2\u81EA\u5B9A\u4E49\uFF09" : "\u67E5\u770B\u6216\u4FEE\u6539\u8FD9\u6BB5\u63D0\u793A\u8BCD").onClick(() => {
         if (open) this.openPrompts.delete(key);
         else this.openPrompts.add(key);
-        this.display();
+        refreshTab(this);
       });
     });
     if (!open) return;
@@ -6328,7 +6306,7 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
       return b.setButtonText("\u7F16\u8F91").setTooltip("\u89E3\u9501\u8FD9\u6BB5\u63D0\u793A\u8BCD\u4EE5\u4FBF\u4FEE\u6539").onClick(() => {
         this.editingPrompt = key;
         this.editingPromptDraft = edited ? settings.taskPrompts[key] : TASK_SECTIONS[key];
-        this.display();
+        refreshTab(this);
       });
     });
     if (edited) {
@@ -6338,7 +6316,7 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
         return b.setButtonText("\u6062\u590D\u9ED8\u8BA4").setTooltip("\u5220\u9664\u81EA\u5B9A\u4E49\u5185\u5BB9\uFF0C\u6539\u56DE\u5185\u7F6E\u63D0\u793A\u8BCD").onClick(async () => {
           delete settings.taskPrompts[key];
           await this.plugin.saveSettings();
-          this.display();
+          refreshTab(this);
         });
       });
     }
@@ -6361,12 +6339,12 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
       await this.plugin.saveSettings();
       this.editingPrompt = null;
       this.editingPromptDraft = null;
-      this.display();
+      refreshTab(this);
     });
     cancel.addEventListener("click", () => {
       this.editingPrompt = null;
       this.editingPromptDraft = null;
-      this.display();
+      refreshTab(this);
     });
   }
   /**
@@ -6399,25 +6377,25 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
       if (id === "test-key") {
         const res2 = await this.plugin.checkKey();
         new obsidian2.Notice(res2.message);
-        if (res2.ok) this.display();
+        if (res2.ok) refreshTab(this);
         return;
       }
       if (id === "clear-key") {
         this.plugin.clearKey();
         await this.plugin.saveSettings();
         new obsidian2.Notice("\u5DF2\u6E05\u9664 Key\uFF0C\u53EF\u91CD\u65B0\u586B\u5199");
-        this.display();
+        refreshTab(this);
         return;
       }
       if (id === "refresh-balance") {
         const res2 = await this.plugin.refreshBalance();
         new obsidian2.Notice(res2.message);
-        this.display();
+        refreshTab(this);
         return;
       }
       const res = await this.plugin.loadModels();
       new obsidian2.Notice(res.message);
-      if (res.ok) this.display();
+      if (res.ok) refreshTab(this);
     } catch (e) {
       diag("\u8BBE\u7F6E\u9875\u52A8\u4F5C\u5931\u8D25", { id, err: errText(e) });
       new obsidian2.Notice(`\u64CD\u4F5C\u5931\u8D25\uFF1A${errText(e)}`);
@@ -9637,19 +9615,14 @@ ${task.snippet || ""}
 }
 
 // src/organizer/runtime.ts
-function nodeFs() {
-  try {
-    return typeof require === "function" ? require("fs") : null;
-  } catch {
-    return null;
-  }
+function normalizeVaultPath(value) {
+  return String(value ?? "").replace(/\\/g, "/").split("/").filter((seg) => seg && seg !== ".").join("/");
 }
-function nodePath() {
-  try {
-    return typeof require === "function" ? require("path") : null;
-  } catch {
-    return null;
-  }
+function hasParentSegment(rel) {
+  return rel.split("/").some((seg) => seg === "..");
+}
+function isAbsoluteInput(value) {
+  return /^[A-Za-z]:\//.test(value) || value.startsWith("/") || value.startsWith("~");
 }
 function pad2(n) {
   return String(n).padStart(2, "0");
@@ -9704,6 +9677,7 @@ async function collectSources(app, target, settings) {
     };
   }
   const folderPath = String(file.path || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  const configDir = String(app?.vault?.configDir || "").replace(/\\/g, "/").replace(/\/+$/, "");
   const backupDir = String(settings.backupDir || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
   const backupIsRelative = backupDir && !/^[A-Za-z]:\//.test(backupDir) && !backupDir.startsWith("/");
   const mdFiles = (app.vault.getMarkdownFiles ? app.vault.getMarkdownFiles() : allFiles).filter((f) => {
@@ -9714,7 +9688,7 @@ async function collectSources(app, target, settings) {
       if (rel.includes("/")) return false;
     }
     if (backupIsRelative && (p === backupDir || p.startsWith(backupDir + "/"))) return false;
-    if (p.startsWith(".obsidian/")) return false;
+    if (configDir && p.startsWith(configDir + "/")) return false;
     return /\.md$/i.test(p);
   });
   const files = [];
@@ -9731,20 +9705,20 @@ async function collectSources(app, target, settings) {
 }
 function createVaultOrganizerIO(plugin) {
   const app = plugin.app;
-  const fs = nodeFs();
-  const path = nodePath();
-  const basePath = typeof app.vault.adapter?.getBasePath === "function" ? app.vault.adapter.getBasePath() : "";
+  const adapter = app?.vault?.adapter;
+  if (!adapter || typeof adapter.writeBinary !== "function") {
+    throw new Error("\u5F53\u524D\u73AF\u5883\u4E0D\u652F\u6301 Vault \u6587\u4EF6\u7CFB\u7EDF\u9002\u914D\u5668");
+  }
   const organizerSettings = defaultOrganizerSettings(plugin);
   const rawBackupSetting = String(organizerSettings.backupDir || DEFAULT_ORGANIZER_BACKUP_DIR).trim() || DEFAULT_ORGANIZER_BACKUP_DIR;
-  const backupSetting = /(^|\/)\.obsidian\/plugins(\/|$)/i.test(rawBackupSetting.replace(/\\/g, "/")) ? DEFAULT_ORGANIZER_BACKUP_DIR : rawBackupSetting;
+  const rawNormalized = rawBackupSetting.replace(/\\/g, "/");
+  const normalizedBackup = normalizeVaultPath(rawNormalized);
+  const backupSetting = isAbsoluteInput(rawNormalized) || !normalizedBackup || hasParentSegment(normalizedBackup) || /(^|\/)\.obsidian\/plugins(\/|$)/i.test(rawNormalized) ? DEFAULT_ORGANIZER_BACKUP_DIR : normalizedBackup;
   function resolveBackupRoot() {
-    if (!fs || !path) throw new Error("\u684C\u9762\u6587\u4EF6\u7CFB\u7EDF\u6A21\u5757\u4E0D\u53EF\u7528");
-    if (path.isAbsolute(backupSetting)) return backupSetting;
-    return path.join(basePath || ".", backupSetting.replace(/^\/+/, ""));
+    return backupSetting;
   }
   function resolveTempRoot() {
-    if (!fs || !path) throw new Error("\u684C\u9762\u6587\u4EF6\u7CFB\u7EDF\u6A21\u5757\u4E0D\u53EF\u7528");
-    return path.join(basePath || ".", "_backups", "doc-organizer", ".tmp");
+    return normalizeVaultPath(`${DEFAULT_ORGANIZER_BACKUP_DIR}/.tmp`);
   }
   function toBytes2(input) {
     if (input instanceof Uint8Array) return input;
@@ -9752,8 +9726,34 @@ function createVaultOrganizerIO(plugin) {
     if (ArrayBuffer.isView(input)) return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
     return new Uint8Array(input || []);
   }
+  function toArrayBuffer(input) {
+    const bytes = toBytes2(input);
+    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  }
   function toText(bytes) {
     return new TextDecoder("utf-8").decode(toBytes2(bytes));
+  }
+  async function ensureAdapterFolder(pathValue) {
+    const rel = normalizeVaultPath(pathValue);
+    if (!rel) return;
+    if (hasParentSegment(rel)) throw new Error(`\u975E\u6CD5\u76EE\u5F55\u8DEF\u5F84\uFF1A${pathValue}`);
+    const parts = rel.split("/");
+    let cur = "";
+    for (const part of parts) {
+      cur = cur ? `${cur}/${part}` : part;
+      try {
+        if (await adapter.exists(cur)) continue;
+        await adapter.mkdir(cur);
+      } catch (e) {
+        let exists = false;
+        try {
+          exists = Boolean(await adapter.exists(cur));
+        } catch {
+          exists = false;
+        }
+        if (!exists) throw e;
+      }
+    }
   }
   async function ensureParentFolder(filePath) {
     const dir = filePath.replace(/\\/g, "/").split("/").slice(0, -1).join("/");
@@ -9813,44 +9813,48 @@ function createVaultOrganizerIO(plugin) {
       throw new Error(`\u65E0\u6CD5\u79FB\u5165\u56DE\u6536\u7AD9\uFF1A${p}\uFF08\u5F53\u524D\u73AF\u5883\u4E0D\u652F\u6301 FileManager.trashFile\uFF09`);
     },
     async backupFiles(entries) {
-      if (!fs || !path) throw new Error("\u684C\u9762\u6587\u4EF6\u7CFB\u7EDF\u6A21\u5757\u4E0D\u53EF\u7528");
       const root = resolveBackupRoot();
-      let dir = path.join(root, timestamp());
+      await ensureAdapterFolder(root);
+      let dir = `${root}/${timestamp()}`;
       let n = 2;
-      while (fs.existsSync(dir)) {
-        dir = path.join(root, `${timestamp()}-${n}`);
+      while (await adapter.exists(dir)) {
+        dir = `${root}/${timestamp()}-${n}`;
         n += 1;
       }
-      fs.mkdirSync(dir, { recursive: true });
+      await ensureAdapterFolder(dir);
       const manifest = [];
       for (const entry of entries) {
-        const rel = String(entry.path).replace(/\\/g, "/").replace(/^\/+/, "");
-        if (rel.split("/").some((seg) => seg === "..")) throw new Error(`\u975E\u6CD5\u5907\u4EFD\u8DEF\u5F84\uFF1A${entry.path}`);
-        const dest = path.join(dir, ...rel.split("/"));
-        fs.mkdirSync(path.dirname(dest), { recursive: true });
-        const bytes = toBytes2(entry.bytes);
-        fs.writeFileSync(dest, bytes);
-        manifest.push({ path: rel, bytes: bytes.byteLength });
+        const rel = normalizeVaultPath(entry.path);
+        if (!rel || hasParentSegment(rel)) throw new Error(`\u975E\u6CD5\u5907\u4EFD\u8DEF\u5F84\uFF1A${entry.path}`);
+        const dest = `${dir}/${rel}`;
+        const parent = dest.split("/").slice(0, -1).join("/");
+        if (parent) await ensureAdapterFolder(parent);
+        const ab = toArrayBuffer(entry.bytes);
+        await adapter.writeBinary(dest, ab);
+        manifest.push({ path: rel, bytes: ab.byteLength });
       }
-      fs.writeFileSync(path.join(dir, ORGANIZER_BACKUP_MANIFEST_NAME), JSON.stringify({ createdAt: (/* @__PURE__ */ new Date()).toISOString(), files: manifest }, null, 2), "utf8");
+      const manifestPath = `${dir}/${ORGANIZER_BACKUP_MANIFEST_NAME}`;
+      await adapter.write(manifestPath, JSON.stringify({ createdAt: (/* @__PURE__ */ new Date()).toISOString(), files: manifest }, null, 2));
       return dir;
     },
     async stageFiles(entries) {
-      if (!fs || !path) throw new Error("\u684C\u9762\u6587\u4EF6\u7CFB\u7EDF\u6A21\u5757\u4E0D\u53EF\u7528");
-      const dir = path.join(resolveTempRoot(), `doc-organizer-${timestamp()}`);
-      fs.mkdirSync(dir, { recursive: true });
+      const tempRoot = resolveTempRoot();
+      await ensureAdapterFolder(tempRoot);
+      const dir = `${tempRoot}/doc-organizer-${timestamp()}`;
+      await ensureAdapterFolder(dir);
       try {
         for (let i = 0; i < entries.length; i += 1) {
           const entry = entries[i];
-          const rel = String(entry.path).replace(/\\/g, "/").replace(/^\/+/, "");
-          if (rel.split("/").some((seg) => seg === "..")) throw new Error(`\u975E\u6CD5\u4E34\u65F6\u8DEF\u5F84\uFF1A${entry.path}`);
-          const dest = path.join(dir, ...rel.split("/"));
-          fs.mkdirSync(path.dirname(dest), { recursive: true });
-          fs.writeFileSync(dest, toBytes2(entry.bytes));
+          const rel = normalizeVaultPath(entry.path);
+          if (!rel || hasParentSegment(rel)) throw new Error(`\u975E\u6CD5\u4E34\u65F6\u8DEF\u5F84\uFF1A${entry.path}`);
+          const dest = `${dir}/${rel}`;
+          const parent = dest.split("/").slice(0, -1).join("/");
+          if (parent) await ensureAdapterFolder(parent);
+          await adapter.writeBinary(dest, toArrayBuffer(entry.bytes));
         }
       } catch (err) {
         try {
-          fs.rmSync(dir, { recursive: true, force: true });
+          if (typeof adapter.rmdir === "function") await adapter.rmdir(dir, true);
         } catch {
         }
         throw err;
@@ -9858,9 +9862,9 @@ function createVaultOrganizerIO(plugin) {
       return dir;
     },
     async cleanupStage(stagePath) {
-      if (!fs) return;
+      if (!stagePath || typeof adapter.rmdir !== "function") return;
       try {
-        fs.rmSync(stagePath, { recursive: true, force: true });
+        await adapter.rmdir(stagePath, true);
       } catch {
       }
     }
@@ -10803,7 +10807,6 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
   }
 };
 function applyChangesWithPreflight(app, file, editor, changes, baseOffset = 0) {
-  editorWritePreflight(app, file);
   return applyChanges(editor, changes, baseOffset);
 }
 async function runLocalFormat(plugin, preset, editor, hasSelection, selection, selFrom, file = null) {

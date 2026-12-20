@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { splitLines } from "../struct/protect";
 function stripFencedBlocks(text: Loose) {
   const lines = splitLines(text);
@@ -21,7 +22,7 @@ function stripFencedBlocks(text: Loose) {
   }
   return out;
 }
-var COUNT_RULES = [
+let COUNT_RULES = [
   { key: "hr", re: /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/gm },
   // ─────────────── 已移除：hardBreak ───────────────
   //
@@ -69,7 +70,7 @@ var COUNT_RULES = [
   { key: "frontmatter", re: /^---[ \t]*$/gm },
   { key: "linkRef", re: /^ {0,3}\[[^\]]+\]:[ \t]*\S+/gm }
 ];
-var count = (text: Loose, re: Loose) => {
+let count = (text: Loose, re: Loose) => {
   re.lastIndex = 0;
   let n = 0;
   while (re.exec(text) !== null) {
@@ -135,3 +136,4 @@ function describeDiffs(diffs: Loose) {
 }
 
 export { stripFencedBlocks, COUNT_RULES, count, countParagraphBreaks, countStructure, diffStructure, validateStructure, describeDiffs };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

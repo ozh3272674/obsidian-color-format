@@ -1,7 +1,8 @@
-var PUA_START = 57344;
-var PUA_END = 63743;
-var MAX_TOKENS_PER_BLOCK = PUA_END - PUA_START + 1;
-var RULES = [
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
+let PUA_START = 57344;
+let PUA_END = 63743;
+let MAX_TOKENS_PER_BLOCK = PUA_END - PUA_START + 1;
+let RULES = [
   // 行内注释
   { kind: "comment", re: /%%[^\n]*?%%/g },
   // 代码（不跨行）
@@ -123,3 +124,4 @@ function checkPlaceholders(maskedOutput: Loose, tokens: Loose, inputMasked: Loos
 }
 
 export { PUA_START, PUA_END, MAX_TOKENS_PER_BLOCK, RULES, maskInline, unmask, checkPlaceholders };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument -- 恢复规则检查 */

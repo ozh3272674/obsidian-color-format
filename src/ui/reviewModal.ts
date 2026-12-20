@@ -1,8 +1,9 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { describeDiff, diffLines, foldUnchanged } from "../pipeline/diff";
 import { FloatingBehavior } from "./floatingBehavior";
 import * as obsidian from "obsidian";
 
-var ReviewModal = class extends obsidian.Modal {
+let ReviewModal = class extends obsidian.Modal {
   payload: Loose;
   onApply: Loose;
   /** 视图状态：空白差异与折叠未更改 */
@@ -211,3 +212,4 @@ var ReviewModal = class extends obsidian.Modal {
 };
 
 export { ReviewModal };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

@@ -165,18 +165,12 @@ test("B-01: 选区 + HTML 清理会改变文本长度时中止，不带着错位
   assert.ok(msgs.some((m) => m.includes("预处理")), msgs.join(" | "));
 });
 
-test("B-03: 编辑器写回公共入口先做只读预检，失败时不触碰缓冲区", () => {
+test("B-03: 编辑器写回公共入口直接提交变更，不访问磁盘文件系统", () => {
   let tx = 0;
   const editor = { offsetToPos: (o) => ({ line: 0, ch: o }), transaction: () => { tx += 1; } };
-  const app = { vault: { adapter: { getFullPath: (p) => `C:/vault/${p}` } } };
-  const old = fs.accessSync;
-  fs.accessSync = () => { const e = new Error("EPERM"); e.code = "EPERM"; throw e; };
-  try {
-    assert.throws(() => cf.applyChangesWithPreflight(app, { path: "readonly.md" }, editor, [{ from: 0, to: 1, text: "x" }], 0));
-    assert.equal(tx, 0);
-  } finally {
-    fs.accessSync = old;
-  }
+  const app = {};
+  assert.equal(cf.applyChangesWithPreflight(app, { path: "note.md" }, editor, [{ from: 0, to: 1, text: "x" }], 0), 1);
+  assert.equal(tx, 1);
 });
 
 test("highlightRender: scanHighlights 解析多个六色高亮与码点偏移", () => {
@@ -345,12 +339,12 @@ test("B-34: 运行提示/状态栏与设置页统一使用当前峰谷价或手�
 
 test("B-37/B-38/B-40: secret 读回校验、diag 路径派生、超时文案 45 秒", () => {
   assert.equal(cf.writeStoredKey({ setSecret() {}, getSecret: () => "other" }, "sk-want"), false);
-  const oldApp = globalThis.app;
-  globalThis.app = { plugins: { plugins: { "color-format": { manifest: { dir: "D:/vault/.obsidian/plugins/color-format" } } } } };
+  const oldApp = globalThis.window.app;
+  globalThis.window.app = { plugins: { plugins: { "color-format": { manifest: { dir: "D:/vault/.obsidian/plugins/color-format" } } } } };
   try {
     assert.equal(cf.diagLogPath(), "D:/vault/.obsidian/plugins/color-format/diag.log");
   } finally {
-    if (oldApp === undefined) delete globalThis.app; else globalThis.app = oldApp;
+    if (oldApp === undefined) delete globalThis.window.app; else globalThis.window.app = oldApp;
   }
   assert.equal(cf.KIND_ADVICE.timeout.includes("45 秒"), true);
   assert.equal(cf.KIND_ADVICE.timeout.includes("60 秒"), false);
@@ -402,13 +396,14 @@ test("B-06: minAppVersion 与最新稳定版对齐为 1.15.1 并同步 versions.
   assert.equal(versions["0.2.0"], "1.15.1");
   assert.equal(versions["0.2.1"], "1.15.1");
   assert.equal(versions["0.2.2"], "1.15.1");
+  assert.equal(versions["0.2.3"], "1.15.1");
 });
 
 test("发布就绪: manifest 必填/选填字段、LICENSE、README 与截图齐全", () => {
   const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8").replace(/^\uFEFF/, ""));
   assert.equal(manifest.id, "color-format");
   assert.equal(manifest.name, "color-format");
-  assert.equal(manifest.version, "0.2.2");
+  assert.equal(manifest.version, "0.2.3");
   assert.equal(manifest.author, "ozh3272674");
   assert.equal(manifest.authorUrl, "https://github.com/ozh3272674");
   assert.equal(manifest.helpUrl, "https://github.com/ozh3272674/obsidian-color-format#使用说明");

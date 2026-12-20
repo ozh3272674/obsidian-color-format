@@ -1,5 +1,6 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { DEFAULT_PALETTE, pickPalette, pickPresets, pickSwitches } from "./readerPalette";
-var DEFAULT_PALETTE_STATE = {
+let DEFAULT_PALETTE_STATE = {
   light: { ...DEFAULT_PALETTE.light },
   dark: { ...DEFAULT_PALETTE.dark },
   switches: {},
@@ -46,7 +47,7 @@ function toPaletteDiskShape(state: Loose) {
     headingLevel: { enabled: state.headingLevel?.enabled !== false }
   };
 }
-var PaletteStore = class {
+let PaletteStore = class {
   // 参数属性在 `erasableSyntaxOnly` 下不允许（tsconfig 开了），显式声明字段
   plugin: Loose;
   constructor(plugin: Loose) {
@@ -65,3 +66,4 @@ var PaletteStore = class {
 };
 
 export { DEFAULT_PALETTE_STATE, pickPaletteState, pickHeadingLevel, pickHeadingStyle, toPaletteDiskShape, PaletteStore };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 // 文档整理小助手 · Obsidian 运行时胶水（菜单、Vault/备份 IO、AI 可用性、报告）
 import * as obsidian from "obsidian";
 import { diag, errText } from "../debug/diag";
@@ -13,21 +14,18 @@ import {
 import { executeOrganizerPlan } from "./executor";
 import { runOrganizerAiAssist } from "./ai";
 
-declare const require: ((id: string) => Loose) | undefined;
-
-function nodeFs() {
-  try {
-    return typeof require === "function" ? require("fs") : null;
-  } catch {
-    return null;
-  }
+function normalizeVaultPath(value: Loose) {
+  return String(value ?? "")
+    .replace(/\\/g, "/")
+    .split("/")
+    .filter((seg: string) => seg && seg !== ".")
+    .join("/");
 }
-function nodePath() {
-  try {
-    return typeof require === "function" ? require("path") : null;
-  } catch {
-    return null;
-  }
+function hasParentSegment(rel: string) {
+  return rel.split("/").some((seg: string) => seg === "..");
+}
+function isAbsoluteInput(value: string) {
+  return /^[A-Za-z]:\//.test(value) || value.startsWith("/") || value.startsWith("~");
 }
 
 function pad2(n: Loose) {
@@ -91,6 +89,8 @@ async function collectSources(app: Loose, target: Loose, settings: Loose) {
     };
   }
   const folderPath = String(file.path || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+  // 文档整理（桌面端设置页仍保留），所有写入走 Obsidian Vault 适配器，不直接访问文件系统。
+  const configDir = String(app?.vault?.configDir || "").replace(/\\/g, "/").replace(/\/+$/, "");
   const backupDir = String(settings.backupDir || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
   const backupIsRelative = backupDir && !/^[A-Za-z]:\//.test(backupDir) && !backupDir.startsWith("/");
   const mdFiles = (app.vault.getMarkdownFiles ? app.vault.getMarkdownFiles() : allFiles).filter((f: Loose) => {
@@ -101,7 +101,7 @@ async function collectSources(app: Loose, target: Loose, settings: Loose) {
       if (rel.includes("/")) return false;
     }
     if (backupIsRelative && (p === backupDir || p.startsWith(backupDir + "/"))) return false;
-    if (p.startsWith(".obsidian/")) return false;
+    if (configDir && p.startsWith(configDir + "/")) return false;
     return /\.md$/i.test(p);
   });
   const files: Loose[] = [];
@@ -119,25 +119,29 @@ async function collectSources(app: Loose, target: Loose, settings: Loose) {
 
 function createVaultOrganizerIO(plugin: Loose) {
   const app = plugin.app;
-  const fs = nodeFs();
-  const path = nodePath();
-  const basePath = typeof app.vault.adapter?.getBasePath === "function" ? app.vault.adapter.getBasePath() : "";
+  const adapter = app?.vault?.adapter;
+  if (!adapter || typeof adapter.writeBinary !== "function") {
+    throw new Error("当前环境不支持 Vault 文件系统适配器");
+  }
   const organizerSettings = defaultOrganizerSettings(plugin);
   const rawBackupSetting = String(organizerSettings.backupDir || DEFAULT_ORGANIZER_BACKUP_DIR).trim() || DEFAULT_ORGANIZER_BACKUP_DIR;
-  // 双保险：即使绕过设置合并直接调用运行时，也不把备份写进 .obsidian/plugins。
-  const backupSetting = /(^|\/)\.obsidian\/plugins(\/|$)/i.test(rawBackupSetting.replace(/\\/g, "/"))
-    ? DEFAULT_ORGANIZER_BACKUP_DIR
-    : rawBackupSetting;
+  // 双保险：即使绕过设置合并直接调用运行时，也不允许库外绝对路径或把备份写进 .obsidian/plugins。
+  const rawNormalized = rawBackupSetting.replace(/\\/g, "/");
+  const normalizedBackup = normalizeVaultPath(rawNormalized);
+  const backupSetting =
+    isAbsoluteInput(rawNormalized) ||
+    !normalizedBackup ||
+    hasParentSegment(normalizedBackup) ||
+    /(^|\/)\.obsidian\/plugins(\/|$)/i.test(rawNormalized)
+      ? DEFAULT_ORGANIZER_BACKUP_DIR
+      : normalizedBackup;
 
   function resolveBackupRoot() {
-    if (!fs || !path) throw new Error("桌面文件系统模块不可用");
-    if (path.isAbsolute(backupSetting)) return backupSetting;
-    return path.join(basePath || ".", backupSetting.replace(/^\/+/, ""));
+    return backupSetting;
   }
   function resolveTempRoot() {
-    if (!fs || !path) throw new Error("桌面文件系统模块不可用");
-    // 临时目录也迁出插件目录（与备份同属 _backups/doc-organizer/.tmp）
-    return path.join(basePath || ".", "_backups", "doc-organizer", ".tmp");
+    // 临时目录也放在库内备份目录下（与备份同属 _backups/doc-organizer/.tmp）
+    return normalizeVaultPath(`${DEFAULT_ORGANIZER_BACKUP_DIR}/.tmp`);
   }
   function toBytes(input: Loose) {
     if (input instanceof Uint8Array) return input;
@@ -145,8 +149,34 @@ function createVaultOrganizerIO(plugin: Loose) {
     if (ArrayBuffer.isView(input)) return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
     return new Uint8Array(input || []);
   }
+  function toArrayBuffer(input: Loose) {
+    const bytes = toBytes(input);
+    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  }
   function toText(bytes: Loose) {
     return new TextDecoder("utf-8").decode(toBytes(bytes));
+  }
+  async function ensureAdapterFolder(pathValue: string) {
+    const rel = normalizeVaultPath(pathValue);
+    if (!rel) return;
+    if (hasParentSegment(rel)) throw new Error(`非法目录路径：${pathValue}`);
+    const parts = rel.split("/");
+    let cur = "";
+    for (const part of parts) {
+      cur = cur ? `${cur}/${part}` : part;
+      try {
+        if (await adapter.exists(cur)) continue;
+        await adapter.mkdir(cur);
+      } catch (e: Loose) {
+        let exists = false;
+        try {
+          exists = Boolean(await adapter.exists(cur));
+        } catch {
+          exists = false;
+        }
+        if (!exists) throw e;
+      }
+    }
   }
   async function ensureParentFolder(filePath: string) {
     const dir = filePath.replace(/\\/g, "/").split("/").slice(0, -1).join("/");
@@ -207,60 +237,65 @@ function createVaultOrganizerIO(plugin: Loose) {
       throw new Error(`无法移入回收站：${p}（当前环境不支持 FileManager.trashFile）`);
     },
     async backupFiles(entries: Loose[]) {
-      if (!fs || !path) throw new Error("桌面文件系统模块不可用");
       const root = resolveBackupRoot();
-      let dir = path.join(root, timestamp());
+      await ensureAdapterFolder(root);
+      let dir = `${root}/${timestamp()}`;
       let n = 2;
-      while (fs.existsSync(dir)) {
-        dir = path.join(root, `${timestamp()}-${n}`);
+      while (await adapter.exists(dir)) {
+        dir = `${root}/${timestamp()}-${n}`;
         n += 1;
       }
-      fs.mkdirSync(dir, { recursive: true });
+      await ensureAdapterFolder(dir);
       const manifest: Loose[] = [];
       for (const entry of entries) {
-        const rel = String(entry.path).replace(/\\/g, "/").replace(/^\/+/, "");
-        if (rel.split("/").some((seg: string) => seg === "..")) throw new Error(`非法备份路径：${entry.path}`);
-        const dest = path.join(dir, ...rel.split("/"));
-        fs.mkdirSync(path.dirname(dest), { recursive: true });
-        const bytes = toBytes(entry.bytes);
-        fs.writeFileSync(dest, bytes);
-        manifest.push({ path: rel, bytes: bytes.byteLength });
+        const rel = normalizeVaultPath(entry.path);
+        if (!rel || hasParentSegment(rel)) throw new Error(`非法备份路径：${entry.path}`);
+        const dest = `${dir}/${rel}`;
+        const parent = dest.split("/").slice(0, -1).join("/");
+        if (parent) await ensureAdapterFolder(parent);
+        const ab = toArrayBuffer(entry.bytes);
+        await adapter.writeBinary(dest, ab);
+        manifest.push({ path: rel, bytes: ab.byteLength });
       }
-      fs.writeFileSync(path.join(dir, ORGANIZER_BACKUP_MANIFEST_NAME), JSON.stringify({ createdAt: new Date().toISOString(), files: manifest }, null, 2), "utf8");
+      const manifestPath = `${dir}/${ORGANIZER_BACKUP_MANIFEST_NAME}`;
+      await adapter.write(manifestPath, JSON.stringify({ createdAt: new Date().toISOString(), files: manifest }, null, 2));
       return dir;
     },
     async stageFiles(entries: Loose[]) {
-      if (!fs || !path) throw new Error("桌面文件系统模块不可用");
-      const dir = path.join(resolveTempRoot(), `doc-organizer-${timestamp()}`);
-      fs.mkdirSync(dir, { recursive: true });
+      const tempRoot = resolveTempRoot();
+      await ensureAdapterFolder(tempRoot);
+      const dir = `${tempRoot}/doc-organizer-${timestamp()}`;
+      await ensureAdapterFolder(dir);
       try {
         for (let i = 0; i < entries.length; i += 1) {
           const entry = entries[i];
-          const rel = String(entry.path).replace(/\\/g, "/").replace(/^\/+/, "");
-          if (rel.split("/").some((seg: string) => seg === "..")) throw new Error(`非法临时路径：${entry.path}`);
-          const dest = path.join(dir, ...rel.split("/"));
-          fs.mkdirSync(path.dirname(dest), { recursive: true });
-          fs.writeFileSync(dest, toBytes(entry.bytes));
+          const rel = normalizeVaultPath(entry.path);
+          if (!rel || hasParentSegment(rel)) throw new Error(`非法临时路径：${entry.path}`);
+          const dest = `${dir}/${rel}`;
+          const parent = dest.split("/").slice(0, -1).join("/");
+          if (parent) await ensureAdapterFolder(parent);
+          await adapter.writeBinary(dest, toArrayBuffer(entry.bytes));
         }
-      } catch (err) {
+      } catch (err: Loose) {
         try {
-          fs.rmSync(dir, { recursive: true, force: true });
+          if (typeof adapter.rmdir === "function") await adapter.rmdir(dir, true);
         } catch {
+          /* 清理临时目录失败不覆盖原始错误 */
         }
         throw err;
       }
       return dir;
     },
     async cleanupStage(stagePath: string) {
-      if (!fs) return;
+      if (!stagePath || typeof adapter.rmdir !== "function") return;
       try {
-        fs.rmSync(stagePath, { recursive: true, force: true });
+        await adapter.rmdir(stagePath, true);
       } catch {
+        /* 临时目录清理失败不阻断主流程 */
       }
     },
   };
 }
-
 async function executeOrganizerFinal(plugin: Loose, plan: Loose) {
   const report = await executeOrganizerPlan(plan, createVaultOrganizerIO(plugin));
   report.targetPath = plan.targetPath;
@@ -344,3 +379,4 @@ export async function runOrganizerForTarget(plugin: Loose, target: Loose) {
     new obsidian.Notice(`一键整理失败：${err?.message || String(err)}`, 8e3);
   }
 }
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

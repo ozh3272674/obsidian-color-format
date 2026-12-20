@@ -1,4 +1,5 @@
-var QUOTE_PAIRS: [string, string][] = [
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
+let QUOTE_PAIRS: [string, string][] = [
   ['"', '"'],
   ["\uFF02", "\uFF02"],
   ["\u300C", "\u300D"],
@@ -6,10 +7,10 @@ var QUOTE_PAIRS: [string, string][] = [
   ["\u201C", "\u201D"],
   ["\u2018", "\u2019"]
 ];
-var QUOTE_OPEN = new Map(
+let QUOTE_OPEN = new Map(
   QUOTE_PAIRS.map(([open, close]: Loose) => [open, close])
 );
-var BRACKET_PAIRS: [string, string][] = [
+let BRACKET_PAIRS: [string, string][] = [
   ["(", ")"],
   ["\uFF08", "\uFF09"],
   ["\u3014", "\u3015"],
@@ -26,13 +27,13 @@ var BRACKET_PAIRS: [string, string][] = [
   ["\xAB", "\xBB"],
   ["\u2039", "\u203A"]
 ];
-var BRACKET_OPEN = new Map(BRACKET_PAIRS);
-var QUOTE_CHARS = /* @__PURE__ */ new Set<string>();
+let BRACKET_OPEN = new Map(BRACKET_PAIRS);
+let QUOTE_CHARS = /* @__PURE__ */ new Set<string>();
 for (const [open, close] of QUOTE_PAIRS) {
   QUOTE_CHARS.add(open);
   QUOTE_CHARS.add(close);
 }
-var BRACKET_CHARS = /* @__PURE__ */ new Set<string>();
+let BRACKET_CHARS = /* @__PURE__ */ new Set<string>();
 for (const [open, close] of BRACKET_PAIRS) {
   BRACKET_CHARS.add(open);
   BRACKET_CHARS.add(close);
@@ -63,22 +64,22 @@ function isCombiningMark(ch: Loose) {
   const c = ch.codePointAt(0) ?? 0;
   return c >= 768 && c <= 879;
 }
-var SPECIAL_CHARS = new Set<string>(
+let SPECIAL_CHARS = new Set<string>(
   Array.from(
     // 圆点/星号/花纹
     "\xB7\u2022\u25AA\u2025\u2237*\uFF0A\u2732\u2748\u203B\u273F\u2740\u25B3\u25B2\u25BD\u25BC\u25CB\u25CF\u25C7\u25C6\u25A1\u25A0\u2606\u2605\u25B7\u25B6\u25C1\u25C0\u25CE\u25C8\u25A3\u25D0\u25D1\u25EE\u25EA\u2664\u2660\u2661\u2665\u2764\u2765\u10E6\u2662\u2666\u2667\u2663\u2600\u263D\u263E\u2640\u2642\u2625\u262F\u2611\u2612\u221A\xD7\u2714\u2718\u2716\u271A\u2669\u266A\u266B\u266C\u266D\u266F\u266E\xA7\xB6\u2016\xAE\xA9\u2122\u2116\u32A4\u32A5\u32A6\u32A7\u32A8\u32A3\u272A\u3231\u33C2\u33D8\u2191\u2197\u2192\u2198\u2193\u2199\u2190\u2196\u2195\u2194\u27B7\u27B9\u2709/\\\uFF0F\uFF5C\u2032\u2033\xB0\u2103\u2109%\u2030\uFF05$\xA5\uFFE5\xA3\u20AC\uFFE0\u0E3F\uFFE1\u338E\u338F\u339C\u339D\u339E\u33A1\u33C4\u33D5\u33D2\u33D1\u03BC\u2236\u2235\u2234\u2211\u220F\u2205\u2299\u2264\u2266\u2265\u2267\u2260\u2261\u2248\u226E\u226F\uFF0B\uFF0D\xF7\uFF1D\xB1"
   )
 );
-var PUNCT_CHARS = new Set<string>(
+let PUNCT_CHARS = new Set<string>(
   Array.from('\uFF0C\u3002\u3001\uFF1B\uFF1A\uFF01\uFF1F,.;:!?\u2026\u2014\u2013\u2015\uFF5E~\xB7\u300C\u300D\u300E\u300F\uFF08\uFF09()\u3010\u3011\u300A\u300B\u3014\u3015\uFE5D\uFE5E\u3016\u3017\uFF5B\uFF5D{}[]\uFF1C\uFF1E\u3008\u3009\xAB\xBB\u2039\u203A"\uFF02\u201C\u201D\u2018\u2019')
 );
 function isUnitPrefix(ch: Loose) {
   return ch === "\u03BC" || ch === "\xB5";
 }
-var NUMBER_SUFFIX = new Set(
+let NUMBER_SUFFIX = new Set(
   Array.from("\xB3\xB2\xB9\u2070\u2074\u2075\u2076\u2077\u2078\u2079%\u2030\uFF05\u2103\u2109\u2032\u2033\u338E\u338F\u339C\u339D\u339E\u33A1")
 );
-var WORD_LINK_CHARS = new Set(
+let WORD_LINK_CHARS = new Set(
   // 故意不收三种：
   //   · `-` 由上面「字母之间的撇号/连字符」那条专门处理，两边都得是字母
   //     （don't、co-op），不会把「3-4」这种算式粘成一个词；
@@ -221,3 +222,4 @@ function colorizeLine(text: Loose, state: Loose = newColorState()) {
 }
 
 export { QUOTE_PAIRS, QUOTE_OPEN, BRACKET_PAIRS, BRACKET_OPEN, QUOTE_CHARS, BRACKET_CHARS, isNumberChar, isLetterChar, isCombiningMark, SPECIAL_CHARS, PUNCT_CHARS, isUnitPrefix, NUMBER_SUFFIX, WORD_LINK_CHARS, isWordChar, scanWord, newColorState, pushSegment, colorizeLine };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

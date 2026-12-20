@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { assertTiling } from "./slicer";
 function reflow(plan: Loose, replacements: Loose = /* @__PURE__ */ new Map()) {
   assertTiling(plan.source, plan.spans);
@@ -21,3 +22,4 @@ function reflow(plan: Loose, replacements: Loose = /* @__PURE__ */ new Map()) {
 }
 
 export { reflow };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call -- 恢复规则检查 */

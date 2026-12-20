@@ -1,14 +1,15 @@
-var SEG_PUNCT = /* @__PURE__ */ new Set(["\u3002", "\uFF01", "\uFF1F", "\u2026", "\u201D", "\u300D", "\u300F"]);
-var DEFAULT_MIN_PARA_LEN = 300;
-var DEFAULT_MIN_HITS = 2;
-var SHORT_PARA_MIN_LEN = 80;
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
+let SEG_PUNCT = /* @__PURE__ */ new Set(["\u3002", "\uFF01", "\uFF1F", "\u2026", "\u201D", "\u300D", "\u300F"]);
+let DEFAULT_MIN_PARA_LEN = 300;
+let DEFAULT_MIN_HITS = 2;
+let SHORT_PARA_MIN_LEN = 80;
 function minHitsFor(line: Loose, minParaLen: Loose, minHits: Loose) {
   if (minParaLen <= 1) return line.length >= 1 ? minHits : 0;
   if (line.length >= minParaLen) return minHits;
   if (line.length >= SHORT_PARA_MIN_LEN) return Math.max(2, minHits);
   return 0;
 }
-var DEFAULT_CHUNK_CHARS = 0;
+let DEFAULT_CHUNK_CHARS = 0;
 function isBreakAt(text: Loose, i: Loose) {
   const punctIdx = i - 1;
   if (punctIdx < 0) return 0;
@@ -163,3 +164,4 @@ function reapplyPunctGaps(text: Loose, opts: Loose = {}) {
 }
 
 export { SEG_PUNCT, DEFAULT_MIN_PARA_LEN, DEFAULT_MIN_HITS, SHORT_PARA_MIN_LEN, minHitsFor, DEFAULT_CHUNK_CHARS, isBreakAt, nonWs, splitByPunctGap, reapplyPunctGaps };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

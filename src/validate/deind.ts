@@ -1,5 +1,6 @@
-var PARTICLES = /* @__PURE__ */ new Set(["\u7684", "\u5730", "\u5F97"]);
-var isParticle = (ch: Loose) => PARTICLES.has(ch);
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
+let PARTICLES = /* @__PURE__ */ new Set(["\u7684", "\u5730", "\u5F97"]);
+let isParticle = (ch: Loose) => PARTICLES.has(ch);
 function particlePositions(s: Loose) {
   const out: Loose[] = [];
   for (let i = 0; i < s.length; i++) if (isParticle(s[i])) out.push(i);
@@ -34,3 +35,4 @@ function revertParticleSubstitutions(orig: Loose, next: Loose) {
 }
 
 export { PARTICLES, isParticle, particlePositions, coreAfter, revertParticleSubstitutions };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

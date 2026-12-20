@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 // 文档整理小助手 · 手动触发的 AI 辅助（仅补全本地无法确定的缺失标题）
 import { applyOrganizerAiSuggestions } from "./core";
 import { chat } from "../ai/transport";
@@ -67,3 +68,4 @@ export async function runOrganizerAiAssist(plan: Loose, options: Loose) {
   const nextPlan = suggestions.length > 0 ? applyOrganizerAiSuggestions(plan, suggestions) : plan;
   return { plan: nextPlan, used: suggestions.length > 0, requests, errors, suggestions };
 }
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument -- 恢复规则检查 */

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 import { FEATURE_META } from "./data";
 
 /**
@@ -19,23 +20,23 @@ import { FEATURE_META } from "./data";
  *   - custom: "overview-*"     → 概览页的只读聚合区块（tab.ts 里实现）
  *   - custom: "about-hero"     → 关于页顶部：插件名 + 版本 + 介绍 + 快捷链接
  */
-var DEFAULT_TAB = "overview";
+let DEFAULT_TAB = "overview";
 
 /** 「关于」页顶部一句介绍（与 manifest.json 的 description 保持一致） */
-var ABOUT_INTRO = "AI 一键排版与上色：智能整理选中段落或整篇，支持配色板、正文上色、标题等级，另含文档整理小助手.";
+let ABOUT_INTRO = "AI 一键排版与上色：智能整理选中段落或整篇，支持配色板、正文上色、标题等级，另含文档整理小助手.";
 
 /**
  * 「关于」页顶部的快捷入口。
  * url 为空时页面会标注「待补充」；当前均已填写，指向 GitHub 仓库。
  */
-var ABOUT_LINKS = [
+let ABOUT_LINKS = [
   { id: "update", label: "检查更新", icon: "refresh-cw", url: "https://github.com/ozh3272674/obsidian-color-format/releases" },
   { id: "github", label: "GitHub 仓库", icon: "git-branch", url: "https://github.com/ozh3272674/obsidian-color-format" },
   { id: "docs", label: "使用文档", icon: "book-open", url: "https://github.com/ozh3272674/obsidian-color-format#使用说明" },
   { id: "feedback", label: "问题反馈", icon: "message-circle", url: "https://github.com/ozh3272674/obsidian-color-format/issues" },
 ];
 
-var RISK_DETAIL: Record<string, string> = {
+let RISK_DETAIL: Record<string, string> = {
   dialogue: "模型会把对白重新归一到一种引号体系。多套引号混用的稿子会被统一，你原来的写法不会保留。",
   garble: "模型按上下文猜原本的字。猜错时得到的是一句通顺但意思不对的话，且无法从结果反推原字。",
   maskedChars: "按上下文把星号猜回汉字。猜中的是与否无法在结果里区分，需要逐处核对。",
@@ -48,7 +49,7 @@ function riskOf(f: Loose) {
 }
 
 /** 三态下拉的三个选项（官方指南：一行只放一个可变控件） */
-var FEATURE_STATES = [
+let FEATURE_STATES = [
   { value: "off", label: "关闭" },
   { value: "on", label: "启用（不纳入一键美化）" },
   { value: "included", label: "启用并纳入一键美化" },
@@ -126,10 +127,10 @@ function featureWithPrompt(f: Loose) {
   return [head, featurePromptControl(f)];
 }
 
-var RULE_FEATURES = FEATURE_META.filter((f: Loose) => f.engine === "rule");
-var AI_FEATURES = FEATURE_META.filter((f: Loose) => f.engine === "ai");
+let RULE_FEATURES = FEATURE_META.filter((f: Loose) => f.engine === "rule");
+let AI_FEATURES = FEATURE_META.filter((f: Loose) => f.engine === "ai");
 
-var PALETTE_RULE_CONTROLS = [
+let PALETTE_RULE_CONTROLS = [
   {
     kind: "toggle",
     path: "readerPalette.crossLine",
@@ -309,7 +310,7 @@ function buildLayout() {
               kind: "text",
               path: "docOrganizer.backupDir",
               name: "备份目录",
-              desc: "删除或覆盖前把源文件备份到该目录（相对库根或绝对路径）。",
+              desc: "删除或覆盖前把源文件备份到该目录（相对库根的路径，如 _backups/doc-organizer）。",
               placeholder: "_backups/doc-organizer",
               after: "save",
             },
@@ -554,8 +555,8 @@ function optionsFor(c: Loose, runtime: Loose = {}) {
   return c.options ?? [];
 }
 
-var SETTINGS_TABS = buildLayout();
-var PALETTE_PATHS = /* @__PURE__ */ new Set(["readerPalette.crossLine"]);
+let SETTINGS_TABS = buildLayout();
+let PALETTE_PATHS = /* @__PURE__ */ new Set(["readerPalette.crossLine"]);
 
 export {
   DEFAULT_TAB,
@@ -580,3 +581,4 @@ export {
   SETTINGS_TABS,
   PALETTE_PATHS,
 };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

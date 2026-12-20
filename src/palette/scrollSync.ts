@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
 function scrollableRange(port: Loose) {
   return Math.max(0, port.scrollHeight - port.clientHeight);
 }
@@ -74,3 +75,4 @@ function registerScrollSync(editor: Loose, preview: Loose) {
 }
 
 export { scrollableRange, mapScrollTop, registerScrollSync };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument -- 恢复规则检查 */

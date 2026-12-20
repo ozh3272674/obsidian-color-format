@@ -1,5 +1,6 @@
-var CUT_TOLERANCE = 0.05;
-var PUNCT_TIERS = [
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
+let CUT_TOLERANCE = 0.05;
+let PUNCT_TIERS = [
   { name: "\u53F9\u53F7", chars: "\uFF01!" },
   { name: "\u95EE\u53F7", chars: "\uFF1F?" },
   { name: "\u53E5\u53F7", chars: "\u3002" },
@@ -76,3 +77,4 @@ function safeCut(text: Loose, end: Loose, limit: Loose = text.length) {
 }
 
 export { CUT_TOLERANCE, PUNCT_TIERS, findCutPoint, cutByBudget, safeCut };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

@@ -1,4 +1,5 @@
-var COMMAND_TABLE = [
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
+let COMMAND_TABLE = [
   // ===== H01 预处理：HTML 残留 =====
   { id: "format-html", name: "\u6E05\u7406 HTML \u6B8B\u7559", icon: "code", group: "\u9884\u5904\u7406", category: "typeset", writes: true, stage: 1, handler: "format-html" },
   // ===== H02 结构：合并硬换行 =====
@@ -22,7 +23,7 @@ var COMMAND_TABLE = [
   { id: "format-roundtrip", name: "\u5F80\u8FD4\u81EA\u68C0", icon: "repeat", group: "\u8BCA\u65AD", category: "tool", writes: false, stage: 0, handler: "roundtrip" },
   { id: "format-settings", name: "\u6253\u5F00\u8BBE\u7F6E", icon: "settings", group: "\u754C\u9762", category: "tool", writes: false, stage: 0, handler: "settings" }
 ];
-var MAX_STAGE = 1;
+let MAX_STAGE = 1;
 function availableCommands(maxStage: Loose = 0, isEnabled?: Loose) {
   return COMMAND_TABLE.filter(
     (c: Loose) => c.stage <= maxStage && c.handler !== "none" && (isEnabled ? isEnabled(c.id) : true)
@@ -30,3 +31,4 @@ function availableCommands(maxStage: Loose = 0, isEnabled?: Loose) {
 }
 
 export { COMMAND_TABLE, MAX_STAGE, availableCommands };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call -- 恢复规则检查 */

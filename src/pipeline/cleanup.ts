@@ -1,4 +1,5 @@
-var NAMED_ENTITIES: Record<string, string> = {
+/* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 历史代码使用宽松类型别名 Loose，动态字段访问无法在短期内全部收窄 */
+let NAMED_ENTITIES: Record<string, string> = {
   nbsp: "\xA0",
   amp: "&",
   lt: "<",
@@ -35,11 +36,11 @@ function decodeHtmlEntities(text: Loose) {
     return hit ?? whole;
   });
 }
-var PAIRED_TAGS = "a|b|i|u|s|em|strong|span|font|small|big|p|div|h[1-6]|li|ul|ol|td|th|tr|table|blockquote|sup|sub|del|ins|code|pre";
-var RE_PAIRED = new RegExp(`<\\/?(?:${PAIRED_TAGS})(?:\\s[^<>]*)?\\/?>`, "gi");
-var RE_BR = /<br\s*\/?>/gi;
-var RE_HTML_COMMENT = /<!--[\s\S]*?-->/g;
-var RE_DROP_BLOCK = /<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+let PAIRED_TAGS = "a|b|i|u|s|em|strong|span|font|small|big|p|div|h[1-6]|li|ul|ol|td|th|tr|table|blockquote|sup|sub|del|ins|code|pre";
+let RE_PAIRED = new RegExp(`<\\/?(?:${PAIRED_TAGS})(?:\\s[^<>]*)?\\/?>`, "gi");
+let RE_BR = /<br\s*\/?>/gi;
+let RE_HTML_COMMENT = /<!--[\s\S]*?-->/g;
+let RE_DROP_BLOCK = /<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
 function cleanHtmlResidue(text: Loose) {
   let out = text;
   out = out.replace(RE_DROP_BLOCK, "");
@@ -49,7 +50,7 @@ function cleanHtmlResidue(text: Loose) {
   out = decodeHtmlEntities(out);
   return out;
 }
-var POEM_LINE_MAX = 20;
+let POEM_LINE_MAX = 20;
 function looksLikeVerse(lines: Loose) {
   const body = lines.map((l: Loose) => l.trim()).filter((l: Loose) => l !== "");
   if (body.length < 3) return false;
@@ -106,7 +107,7 @@ function compressBlankLines(text: Loose) {
   }
   return out.join("\n");
 }
-var FULL_WIDTH_SPACE = "\u3000";
+let FULL_WIDTH_SPACE = "\u3000";
 function normalizeHardBreakParagraphs(text: Loose) {
   // 行尾空白（Markdown 硬换行）+ 下一行是空行 = 渲染上仍折进同一段，
   // 语义却是“分段”。这种组合统一改写成纯空行分段：去掉行尾空白，保留空行。
@@ -141,3 +142,4 @@ function preProcess(text: Loose, flags: Loose) {
 }
 
 export { NAMED_ENTITIES, decodeHtmlEntities, PAIRED_TAGS, RE_PAIRED, RE_BR, RE_HTML_COMMENT, RE_DROP_BLOCK, cleanHtmlResidue, POEM_LINE_MAX, looksLikeVerse, looksLikeStructuralLine, mergeHardBreaks, compressBlankLines, FULL_WIDTH_SPACE, normalizeHardBreakParagraphs, indentFirstLine, postProcess, preProcess };
+/* eslint-enable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return -- 恢复规则检查 */

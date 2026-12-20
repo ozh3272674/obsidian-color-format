@@ -348,3 +348,54 @@ test("pickValidOutput: 首轮被拒后重投一次可恢复（假 fetcher 第一
   assert.equal(result.structureOk, true);
   assert.equal(result.rejected.length, 0);
 });
+
+test("T-05: attributeDocDiffs 定位破坏文档结构的块并可回退；无差异返回 null", () => {
+  const p = cf.prepare("正文。\n");
+  const idx = p.jobs[0].blockIndex;
+  const repl = new Map([[idx, "正文。\n\n- 列表项"]]);
+  const diffs = cf.diffStructure(p.plan.source, cf.reflow(p.plan, repl).text, ["hardBreak"]);
+  assert.ok(diffs.some((d) => d.key === "listItem"), JSON.stringify(diffs));
+  const attr = cf.attributeDocDiffs(p, [idx], repl, diffs);
+  assert.deepEqual(attr.drop, [idx]);
+  assert.match(attr.detail, /listItem/);
+  assert.equal(cf.attributeDocDiffs(p, [idx], repl, []), null);
+});
+
+test("T-06: runPipeline 应中止时不发请求；部分完成后中止保留已完成块", async () => {
+  const source = "# 第1章 A\n\n正文一。\n\n# 第2章 B\n\n正文二。\n";
+  const prepared = cf.prepare(source);
+  assert.ok(prepared.jobs.length >= 2);
+  const base = {
+    model: { baseUrl: "https://api.deepseek.com", apiKey: "sk-test-123456", model: "deepseek-chat" },
+    maxTokens: 4096,
+    features: { punctuation: true },
+    range: "document",
+    retryRejected: 0,
+    skill: "",
+    taskPrompts: {},
+  };
+  let calls = 0;
+  const fetcher = async () => {
+    calls += 1;
+    return { status: 200, text: JSON.stringify({ choices: [{ message: { content: "x" }, finish_reason: "stop" }] }) };
+  };
+  const none = await cf.runPipeline(prepared, { ...base, fetcher, shouldAbort: () => true });
+  assert.equal(calls, 0);
+  assert.equal(none.aborted, true);
+  assert.equal(none.accepted.length, 0);
+  assert.equal(none.abortedWithPartial, false);
+
+  let doneCalls = 0;
+  const echoFetcher = async (_url, init) => {
+    doneCalls += 1;
+    const body = JSON.parse(init.body);
+    const user = body.messages.find((m) => m.role === "user").content;
+    const m = /【待校对正文】\n([\s\S]*?)\n\n（只输出上方/.exec(user);
+    return { status: 200, text: JSON.stringify({ choices: [{ message: { content: m ? m[1] : "" }, finish_reason: "stop" }] }) };
+  };
+  const partial = await cf.runPipeline(prepared, { ...base, fetcher: echoFetcher, shouldAbort: () => doneCalls >= 1 });
+  assert.equal(doneCalls, 1);
+  assert.equal(partial.aborted, true);
+  assert.equal(partial.accepted.length, 1);
+  assert.equal(partial.abortedWithPartial, true);
+});

@@ -390,3 +390,118 @@ test("B-19: 后置处理后的预览按 plan 重排，保护区逐字节不变",
   assert.equal(final.preview, expected);
   assert.ok(final.preview.includes("代码一\n\n\n代码二"));
 });
+
+test("T-03: chat 重试矩阵/失败归类/脱敏，obsidianFetcher 45s 超时常量", async () => {
+  const req = { baseUrl: "https://api.example/v1", apiKey: "sk-secret-123456", model: "m", system: "", user: "", maxTokens: 10 };
+  let calls = 0;
+  const r5 = await cf.chat(req, async () => { calls += 1; return { status: 500, text: "err sk-secret-123456" }; }, { retries: 2, baseDelayMs: 0 });
+  assert.equal(calls, 3);
+  assert.equal(r5.ok, false);
+  assert.equal(r5.failureKind, "server");
+  assert.equal(r5.attempts, 3);
+  assert.equal(r5.error.includes("sk-secret-123456"), false);
+  assert.ok(r5.error.includes("***"));
+
+  calls = 0;
+  const r429 = await cf.chat(req, async () => { calls += 1; return { status: 429, text: "slow" }; }, { retries: 1, baseDelayMs: 0 });
+  assert.equal(calls, 2);
+  assert.equal(r429.failureKind, "rate-limit");
+  assert.equal(r429.attempts, 2);
+
+  calls = 0;
+  const rAuth = await cf.chat(req, async () => { calls += 1; return { status: 401, text: "bad key" }; }, { retries: 2, baseDelayMs: 0 });
+  assert.equal(calls, 1);
+  assert.equal(rAuth.failureKind, "auth");
+
+  calls = 0;
+  const rTimeout = await cf.chat(req, async () => { calls += 1; throw new Error("请求超时（模拟）"); }, { retries: 2, baseDelayMs: 0 });
+  assert.equal(calls, 1);
+  assert.equal(rTimeout.failureKind, "timeout");
+
+  calls = 0;
+  const rNet = await cf.chat(req, async () => { calls += 1; throw new Error("ECONNRESET"); }, { retries: 1, baseDelayMs: 0 });
+  assert.equal(calls, 2);
+  assert.equal(rNet.failureKind, "network");
+
+  assert.equal(cf.REQUEST_TIMEOUT_MS, 45000);
+  let delay = 0;
+  const oldSet = globalThis.window.setTimeout;
+  globalThis.window.setTimeout = (fn, ms) => {
+    if (ms > delay) delay = ms;
+    return oldSet(fn, ms);
+  };
+  try {
+    const res = await cf.obsidianFetcher("https://api.example/v1/chat/completions", { method: "POST", headers: {}, body: "{}" });
+    assert.equal(res.status, 200);
+    assert.equal(delay, 45000);
+  } finally {
+    globalThis.window.setTimeout = oldSet;
+  }
+});
+
+test("T-09: bandAt 峰谷/周末/节假日、resolvePrice 无价、sanitizeLedger 上限", () => {
+  const at = (h, day = 14, month = 11, year = 2026) => new Date(Date.UTC(year, month, day, h, 0, 0));
+  assert.equal(cf.bandAt(at(2)), "peak");
+  assert.equal(cf.bandAt(at(4)), "offPeak");
+  assert.equal(cf.bandAt(at(2, 19)), "offPeak");
+  assert.equal(cf.bandAt(at(2, 1, 9)), "offPeak");
+  const none = cf.resolvePrice({ model: "unknown-model" });
+  assert.equal(none.source, "none");
+  assert.equal(cf.priceInBand(none, "peak"), null);
+  const raw = {};
+  for (let i = 0; i < 185; i += 1) {
+    const d = new Date(2026, 0, 1 + i, 12);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    raw[key] = { input: 205, cachedInput: 0, output: 205, entries: Array.from({ length: 205 }, (_, j) => ({ at: d.getTime() + j, input: 1, cachedInput: 0, output: 1 })) };
+  }
+  const clean = cf.sanitizeLedger(raw);
+  assert.equal(Object.keys(clean).length, cf.MAX_LEDGER_DAYS);
+  const first = Object.values(clean)[0];
+  assert.equal(first.entries.length, cf.MAX_LEDGER_ENTRIES_PER_DAY);
+});
+
+test("T-11: scheduleStartupBalance 定时器在 onunload 清理；PreviewView.onClose 清理渲染/时钟/滚动同步", async () => {
+  const oldWindow = globalThis.window;
+  const cleared = { timeout: [], interval: [] };
+  globalThis.window = {
+    setTimeout: () => 77,
+    clearTimeout: (id) => cleared.timeout.push(id),
+    clearInterval: (id) => cleared.interval.push(id),
+  };
+  try {
+    const ctx = {
+      startupBalanceTimer: null,
+      balanceTimer: null,
+      settings: { balanceRefreshOnStart: true, model: { apiKey: "sk-test" } },
+      refreshBalance: async () => {},
+      app: { workspace: { detachLeavesOfType: () => {} } },
+    };
+    cf.ColorFormatPlugin.prototype.scheduleStartupBalance.call(ctx);
+    assert.equal(ctx.startupBalanceTimer, 77);
+    cf.ColorFormatPlugin.prototype.onunload.call(ctx);
+    assert.deepEqual(cleared.timeout, [77]);
+    assert.equal(ctx.startupBalanceTimer, null);
+
+    let destroyed = 0;
+    let unlocked = 0;
+    const ctx2 = {
+      renderTimer: 5,
+      clockTimer: 6,
+      scrollSync: { destroy: () => { destroyed += 1; } },
+      scrollSyncPath: "a.md",
+      unlockPaneMinWidth: () => { unlocked += 1; },
+    };
+    ctx2.stopClock = cf.PreviewView.prototype.stopClock;
+    await cf.PreviewView.prototype.onClose.call(ctx2);
+    assert.equal(ctx2.renderTimer, null);
+    assert.equal(ctx2.clockTimer, null);
+    assert.equal(ctx2.scrollSync, null);
+    assert.equal(ctx2.scrollSyncPath, null);
+    assert.equal(destroyed, 1);
+    assert.equal(unlocked, 1);
+    assert.ok(cleared.timeout.includes(5));
+    assert.ok(cleared.interval.includes(6));
+  } finally {
+    globalThis.window = oldWindow;
+  }
+});

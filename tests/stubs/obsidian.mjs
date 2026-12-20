@@ -109,6 +109,8 @@ export class Setting {
   constructor(containerEl = elementStub()) {
     this.containerEl = containerEl;
     this.controlEl = elementStub();
+    this._buttons = [];
+    Setting.instances.push(this);
   }
   setName() {
     return this;
@@ -142,7 +144,24 @@ export class Setting {
     return this;
   }
   addButton(cb) {
-    cb?.(noopChain({ buttonEl: elementStub() }));
+    const rec = { buttonEl: elementStub(), text: "", disabled: false, cta: false, click: null };
+    const api = new Proxy(rec, {
+      get(t, p) {
+        if (p === "setButtonText") return (v) => { t.text = v; return api; };
+        if (p === "setCta") return () => { t.cta = true; return api; };
+        if (p === "setDisabled") return (v) => { t.disabled = Boolean(v); return api; };
+        if (p === "onClick") return (fn) => { t.click = fn; return api; };
+        if (p in t) return t[p];
+        if (typeof p !== "string") return undefined;
+        return () => api;
+      },
+      set(t, p, v) {
+        t[p] = v;
+        return true;
+      },
+    });
+    this._buttons.push(rec);
+    cb?.(api);
     return this;
   }
   addExtraButton(cb) {
@@ -166,6 +185,8 @@ export class Setting {
     return this;
   }
 }
+
+Setting.instances = [];
 
 export class Notice {
   constructor(message) {

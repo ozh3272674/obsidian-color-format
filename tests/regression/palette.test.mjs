@@ -818,7 +818,116 @@ test("B-02: 配色保存按编辑器缓冲区计算、先只读预检；失败�
     assert.equal(setValue2, 0);
     assert.ok(msgs2.some((m) => m.includes("写入失败，原文未改")), msgs2.join(" | "));
     assert.equal(msgs2.some((m) => m.includes("已写入配色")), false);
+    assert.equal(msgs2.some((m) => m.includes("Ctrl+Z")), false, "失败提示不得承诺 Ctrl+Z 可撤销");
   } finally {
     fs.accessSync = oldAccess2;
   }
+});
+
+test("T-02: applyChanges 按 baseOffset 映射 offsetToPos；runLocalFormat 选区偏移写回正确", async () => {
+  const rawCalls = [];
+  const simpleEditor = { offsetToPos: (off) => ({ line: 0, ch: off }), transaction: (tx) => rawCalls.push(tx) };
+  assert.equal(cf.applyChanges(simpleEditor, [{ from: 2, to: 4, text: "X" }], 5), 1);
+  assert.deepEqual(rawCalls[0].changes, [{ from: { line: 0, ch: 7 }, to: { line: 0, ch: 9 }, text: "X" }]);
+
+  const doc = "前言段落。\n\n正文第一行。\n\n结尾。\n";
+  const selection = "正文第一行。";
+  const selFrom = doc.indexOf(selection);
+  assert.ok(selFrom > 0);
+  let current = doc;
+  let txCalls = 0;
+  const offsetToPos = (off) => {
+    const lines = current.split("\n");
+    let remain = off;
+    for (let i = 0; i < lines.length; i += 1) {
+      if (remain <= lines[i].length || i === lines.length - 1) return { line: i, ch: Math.min(remain, lines[i].length) };
+      remain -= lines[i].length + 1;
+    }
+    return { line: 0, ch: 0 };
+  };
+  const posToOffset = (pos) => {
+    const lines = current.split("\n");
+    let off = 0;
+    for (let i = 0; i < pos.line; i += 1) off += lines[i].length + 1;
+    return off + pos.ch;
+  };
+  let mapped = null;
+  const editor = {
+    getValue: () => current,
+    offsetToPos,
+    transaction: (tx) => {
+      txCalls += 1;
+      mapped = tx.changes.map((c) => ({ from: posToOffset(c.from), to: posToOffset(c.to), text: c.text }));
+      for (const c of [...tx.changes].reverse()) {
+        const from = posToOffset(c.from);
+        const to = posToOffset(c.to);
+        current = current.slice(0, from) + c.text + current.slice(to);
+      }
+    },
+  };
+  const notices = obsidianStub.Notice.instances;
+  const before = notices.length;
+  await cf.runLocalFormat(
+    { settings: { maxTokens: 4096, detectChapterTitles: true }, app: { workspace: { getActiveFile: () => null } } },
+    "indent",
+    editor,
+    true,
+    selection,
+    selFrom,
+    null
+  );
+  assert.equal(txCalls, 1);
+  assert.deepEqual(mapped, [{ from: selFrom, to: selFrom + selection.length, text: "　　正文第一行。" }]);
+  assert.equal(current, doc.replace(selection, "　　正文第一行。"));
+  assert.equal(current.slice(0, selFrom), "前言段落。\n\n");
+  assert.ok(notices.slice(before).some((n) => String(n.message).includes("已写入 1 处修改")));
+});
+
+test("T-04: highlightPostProcessor 跳过保护区/屏蔽父节点，含 emoji 高亮重建不丢字", () => {
+  const appended = [];
+  const spans = [];
+  const frag = { append(x) { appended.push(typeof x === "string" ? x : x.textContent); } };
+  const doc = {
+    createDocumentFragment: () => frag,
+    createElement: () => {
+      const s = { className: "", textContent: "" };
+      spans.push(s);
+      return s;
+    },
+  };
+  const target = {
+    nodeValue: "前==🔴红==😀后",
+    parentElement: { tagName: "P", closest: () => null },
+    ownerDocument: doc,
+    replaced: false,
+    replaceWith() { this.replaced = true; },
+  };
+  const skipped = [
+    { nodeValue: "==🔴代码里的高亮==", parentElement: { tagName: "CODE", closest: () => null }, ownerDocument: doc, replaceWith() { throw new Error("不应处理 CODE"); } },
+    { nodeValue: "==🟢屏蔽==内容", parentElement: { tagName: "P", closest: () => ({}) }, ownerDocument: doc, replaceWith() { throw new Error("不应处理 .cf-skip-hl"); } },
+  ];
+  const nodes = [target, ...skipped];
+  const el = {
+    ownerDocument: {
+      ...doc,
+      createTreeWalker: () => {
+        let i = 0;
+        return { nextNode: () => nodes[i++] ?? null };
+      },
+    },
+  };
+  cf.highlightPostProcessor(el);
+  assert.equal(target.replaced, true);
+  assert.equal(appended.join(""), "前红😀后");
+  assert.deepEqual(spans.map((s) => s.textContent), ["红"]);
+});
+
+test("T-08: 配色边界：遗留 bg 容器剥除、行内 HTML 保留、background 选项不再改变输出", () => {
+  const src = '<div data-cf="bg">\n正文 123。\n</div>\n\n<span>行内</span> 文字。\n';
+  const a = cf.applyPaletteToMarkdown(src, light, { background: true });
+  const b = cf.applyPaletteToMarkdown(src, light, { background: false });
+  assert.equal(a.markdown, b.markdown);
+  assert.equal(a.markdown.includes('data-cf="bg"'), false);
+  assert.ok(a.markdown.includes("<span>行内</span>"));
+  assert.equal(a.markdown.includes("&lt;span"), false);
 });

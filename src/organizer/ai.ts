@@ -4,8 +4,11 @@ import { chat } from "../ai/transport";
 import { obsidianFetcher } from "../ai/obsidianFetcher";
 
 export function cleanAiTitle(raw: any, marker: string) {
-  let s = String(raw ?? "").trim().split(/\r?\n/)[0] ?? "";
-  s = s.replace(/^```[a-zA-Z]*\s*|\s*```$/g, "");
+  let s = String(raw ?? "").trim()
+    .replace(/^```[a-zA-Z]*\s*/, "")
+    .replace(/\s*```$/, "")
+    .trim();
+  s = (s.split(/\r?\n/)[0] ?? "").trim();
   s = s.replace(/^["'“”‘’`]+|["'“”‘’`]+$/g, "");
   s = s.trim();
   if (marker) s = s.replace(new RegExp(`^${marker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[:：]?\\s*`), "").trim();

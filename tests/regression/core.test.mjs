@@ -257,3 +257,11 @@ test("B-14: HTML void 元素（img/br/hr 等）不吞后续正文", () => {
   const prepared = cf.prepare('正文一\n<img src="a.png">\n正文二\n', {});
   assert.ok(prepared.jobs.some((j) => j.raw.includes("正文二")));
 });
+
+test("T-07: 含 | 的普通正文行按表格保护区处理，切片往返逐字节不变", () => {
+  const src = "前文。\n\n这是一句含 | 竖线的正文。\n\n后文。\n";
+  const plan = cf.slice(src);
+  assert.ok(plan.spans.some((s) => s.reason === "table" && src.slice(s.from, s.to).includes("竖线")));
+  assert.equal(cf.reflow(plan, new Map()).text, src);
+  assert.equal(cf.prepare(src).jobs.some((j) => j.raw.includes("竖线")), false);
+});

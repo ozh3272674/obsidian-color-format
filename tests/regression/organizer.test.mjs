@@ -896,3 +896,113 @@ test("organizer: 文件栏右键菜单注册——仅 .md/文件夹显示「一�
   handlers[0](menu, new obsidianStub.TFile("a.md"), "tab-header");
   assert.equal(menu.items.length, 0);
 });
+
+test("T-10: 回收站失败保留已写入目标并报告半完成态", async () => {
+  const splitSrc = "# 第1章 开始\n\n新正文。\n\n# 第2章 继续\n\n新二。\n";
+  const plan = planSingle("作品/合集.md", splitSrc);
+  const files = new Map([["作品/合集.md", splitSrc]]);
+  const io = {
+    exists: async (p) => files.has(p),
+    readBytes: async (p) => bytesOf(files.get(p)),
+    writeFile: async (p, bytes) => { files.set(p, new TextDecoder().decode(bytes)); },
+    trash: async () => { throw new Error("回收站不可用"); },
+    backupFiles: async () => "backup/test",
+    stageFiles: async () => "tmp/test",
+    cleanupStage: async () => {},
+  };
+  const report = await cf.executeOrganizerPlan(plan, io);
+  assert.equal(report.ok, false);
+  assert.ok(report.errors.some((e) => e.includes("回收站")));
+  assert.match(report.summary, /目标文件已写入/);
+  assert.equal(files.has("作品/合集.md"), true);
+  assert.equal(files.has("作品/第1章 开始.md"), true);
+  assert.equal(files.has("作品/第2章 继续.md"), true);
+});
+
+test("T-10: 预览确认按钮仅在校验通过且有待执行操作时可点；校验失败禁用且不触发执行", () => {
+  const src = "# 第1章 开始\n\n新正文。\n\n# 第2章 继续\n\n新二。\n";
+  const plan = planSingle("作品/合集.md", src);
+  assert.equal(plan.validation.ok, true);
+  const confirmed = [];
+  const modal = new cf.OrganizerPreviewModal({}, plan, {
+    onConfirm: (p) => confirmed.push(p),
+    onAiAssist: async (p) => p,
+  });
+  modal.render();
+  let actions = [...obsidianStub.Setting.instances].reverse().find((s) => s._buttons.length > 0);
+  let btn = actions._buttons.find((b) => b.text.includes("确认执行"));
+  assert.ok(btn);
+  assert.equal(btn.disabled, false);
+  btn.click();
+  assert.equal(confirmed.length, 1);
+  assert.equal(confirmed[0], plan);
+
+  const bad = { ...plan, validation: { ok: false, errors: ["校验失败"] } };
+  let badConfirmed = 0;
+  const modal2 = new cf.OrganizerPreviewModal({}, bad, {
+    onConfirm: () => { badConfirmed += 1; },
+    onAiAssist: async (p) => p,
+  });
+  modal2.render();
+  actions = [...obsidianStub.Setting.instances].reverse().find((s) => s._buttons.length > 0);
+  btn = actions._buttons.find((b) => b.text.includes("确认执行"));
+  assert.ok(btn);
+  assert.equal(btn.disabled, true);
+  btn.click();
+  assert.equal(badConfirmed, 0);
+});
+
+test("T-10: AI 辅助成功调用后应用标题建议并清理输出标记", async () => {
+  const src = "# 第1章\n\n正文一。\n\n# 第2章 已有标题\n\n正文二。\n";
+  const plan = planSingle("作品/合集.md", src);
+  const task = (plan.aiTasks || [])[0];
+  assert.ok(task, "应产生缺失标题 AI 任务");
+  const res = await cf.runOrganizerAiAssist(plan, {
+    consentAccepted: true,
+    apiKey: "sk-test-123456",
+    baseUrl: "https://api.example/v1",
+    model: "m",
+    fetcher: async () => ({
+      status: 200,
+      text: JSON.stringify({ choices: [{ message: { content: "风起" }, finish_reason: "stop" }] }),
+    }),
+  });
+  assert.equal(res.used, true);
+  assert.equal(res.requests, 1);
+  assert.equal(res.errors.length, 0);
+  assert.equal(res.suggestions[0].taskId, task.id);
+  assert.equal(res.suggestions[0].title, "风起");
+  assert.ok((res.plan.aiSuggestions || []).some((s) => s.taskId === task.id && s.title === "风起"));
+  assert.equal(cf.cleanAiTitle("```\n标题：风起。\n```", "第1章"), "风起");
+});
+
+test("T-12: rename 模式正文内容保真、H1 末行无换行、分隔线保留", () => {
+  const src = [
+    "第一章 风起",
+    "",
+    "　　正文第一段。",
+    "",
+    "正文 **加粗** 与 `code`。",
+    "",
+    "---",
+    "",
+    "***",
+    "",
+    "___",
+    "",
+    "正文第二段。",
+    "",
+  ].join("\n");
+  const plan = planSingle("旧名.md", src);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  const op = plan.operations.find((o) => o.kind === "rename");
+  assert.ok(op);
+  assert.equal(op.targetPath, "第1章 风起.md");
+  assert.equal(
+    op.content,
+    "# 第1章 风起\n\n　　正文第一段。\n\n正文 **加粗** 与 `code`。\n\n---\n\n***\n\n___\n\n正文第二段。\n"
+  );
+  const lastLine = planSingle("旧名2.md", "第一章 风起");
+  assert.equal(lastLine.validation.ok, true, lastLine.validation.errors.join("; "));
+  assert.equal(lastLine.operations.find((o) => o.kind === "rename").content, "# 第1章 风起");
+});

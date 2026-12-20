@@ -9190,8 +9190,8 @@ async function executeOrganizerPlan(plan, io) {
 
 // src/organizer/ai.ts
 function cleanAiTitle(raw, marker) {
-  let s = String(raw ?? "").trim().split(/\r?\n/)[0] ?? "";
-  s = s.replace(/^```[a-zA-Z]*\s*|\s*```$/g, "");
+  let s = String(raw ?? "").trim().replace(/^```[a-zA-Z]*\s*/, "").replace(/\s*```$/, "").trim();
+  s = (s.split(/\r?\n/)[0] ?? "").trim();
   s = s.replace(/^["'“”‘’`]+|["'“”‘’`]+$/g, "");
   s = s.trim();
   if (marker) s = s.replace(new RegExp(`^${marker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[:\uFF1A]?\\s*`), "").trim();

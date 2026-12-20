@@ -26,12 +26,11 @@ var FloatingBehavior = class {
   install() {
     const modalEl = this.modal.modalEl;
     const containerEl = this.modal.containerEl;
-    containerEl.style.pointerEvents = "none";
-    modalEl.style.pointerEvents = "auto";
+    containerEl.addClass("cf-find-container");
+    modalEl.addClass("cf-find-dialog");
     const bg = containerEl.querySelector(".modal-bg");
     if (bg) {
-      bg.style.pointerEvents = "none";
-      bg.style.background = "transparent";
+      bg.addClass("cf-find-backdrop");
       const swallow = (e: any) => {
         e.stopPropagation();
         this.setDimmed(true);
@@ -51,9 +50,9 @@ var FloatingBehavior = class {
       }
       if (isEditorHit(e.target) || !inside) this.setDimmed(true);
     };
-    document.addEventListener("pointerdown", onDocPointerDown, true);
+    activeDocument.addEventListener("pointerdown", onDocPointerDown, true);
     this.cleanups.push(
-      () => document.removeEventListener("pointerdown", onDocPointerDown, true)
+      () => activeDocument.removeEventListener("pointerdown", onDocPointerDown, true)
     );
     const onBgDown = () => this.setDimmed(true);
     bg?.addEventListener("pointerdown", onBgDown);
@@ -105,12 +104,12 @@ var FloatingBehavior = class {
       this.opts.setPosition?.({ x: rect.left, y: rect.top });
     };
     handle.addEventListener("pointerdown", onDown);
-    document.addEventListener("pointermove", onMove);
-    document.addEventListener("pointerup", onUp);
+    activeDocument.addEventListener("pointermove", onMove);
+    activeDocument.addEventListener("pointerup", onUp);
     this.cleanups.push(() => {
       handle.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("pointermove", onMove);
-      document.removeEventListener("pointerup", onUp);
+      activeDocument.removeEventListener("pointermove", onMove);
+      activeDocument.removeEventListener("pointerup", onUp);
       handle.removeClass("cf-find__handle");
     });
   }
@@ -122,12 +121,12 @@ var FloatingBehavior = class {
     const rect = el.getBoundingClientRect();
     const clampedX = vw > 0 ? Math.max(0, Math.min(x, Math.max(0, vw - rect.width))) : Math.max(0, x);
     const clampedY = vh > 0 ? Math.max(0, Math.min(y, Math.max(0, vh - rect.height))) : Math.max(0, y);
-    el.style.position = "fixed";
-    el.style.left = `${clampedX}px`;
-    el.style.top = `${clampedY}px`;
-    el.style.margin = "0";
-    el.style.transform = "none";
-    el.style.maxHeight = `calc(100vh - ${clampedY + 8}px)`;
+    el.classList.add("is-placed");
+    (el as any).setCssProps?.({
+      left: `${clampedX}px`,
+      top: `${clampedY}px`,
+      "max-height": `calc(100vh - ${clampedY + 8}px)`
+    });
   }
   // ---------------- 透明度 ----------------
   setDimmed(on: any) {
@@ -136,11 +135,11 @@ var FloatingBehavior = class {
     const t = clampPercent(this.opts.getOpacity());
     const el = this.modal.modalEl;
     if (!on || t === 0) {
-      el.style.opacity = "";
+      (el as any).setCssProps?.({ opacity: "" });
       el.classList.remove("cf-find--dimmed");
       return;
     }
-    el.style.opacity = String(1 - t / 100);
+    (el as any).setCssProps?.({ opacity: String(1 - t / 100) });
     el.classList.add("cf-find--dimmed");
   }
   /**

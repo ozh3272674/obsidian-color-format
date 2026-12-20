@@ -21,16 +21,14 @@ var StatusProgress = class {
   mount(el: any) {
     this.el = el;
     el.addClass("cf-status");
+    el.addClass("cf-progress");
     el.setAttribute("aria-label", "AI \u4E00\u952E\u7F8E\u5316 \xB7 \u8FDB\u5EA6");
-    el.style.display = "none";
     this.labelEl = el.createSpan({ cls: "cf-status__label" });
     this.barEl = el.createSpan({ cls: "cf-status__bar" });
-    this.barEl.style.display = "none";
     this.fillEl = this.barEl.createSpan({ cls: "cf-status__fill" });
     this.stopEl = el.createSpan({ cls: "cf-status__stop", text: "\u505C\u6B62" });
     this.stopEl.setAttribute("role", "button");
     this.stopEl.setAttribute("aria-label", "\u505C\u6B62\u7F8E\u5316");
-    this.stopEl.style.display = "none";
     this.stopEl.addEventListener("click", (e: any) => {
       e.stopPropagation();
       this.requestStop();
@@ -55,9 +53,7 @@ var StatusProgress = class {
     this.total = Math.max(1, total);
     this.currentLabel = null;
     this.usage = { input: 0, cachedInput: 0, output: 0 };
-    if (this.el) this.el.style.display = "flex";
-    if (this.stopEl) this.stopEl.style.display = "";
-    if (this.barEl) this.barEl.style.display = "";
+    if (this.el) this.el.addClass("is-running");
     this.render();
   }
   /** 修正总段数（runPipeline 内部按实际块算出，可能与预估值不同） */
@@ -96,10 +92,8 @@ var StatusProgress = class {
   finish() {
     this.running = false;
     this.stopped = false;
-    if (this.el) this.el.style.display = "none";
-    if (this.barEl) this.barEl.style.display = "none";
-    if (this.stopEl) this.stopEl.style.display = "none";
-    if (this.fillEl) this.fillEl.style.width = "0%";
+    if (this.el) this.el.removeClass("is-running");
+    if (this.fillEl) this.fillEl.setCssProps({ "--cf-fill": "0%" });
   }
   /** 用户请求停止 */
   requestStop() {
@@ -115,7 +109,7 @@ var StatusProgress = class {
   render() {
     if (!this.running) return;
     const pct2 = this.total > 0 ? Math.min(100, Math.round(this.done / this.total * 100)) : 0;
-    if (this.fillEl) this.fillEl.style.width = `${pct2}%`;
+    if (this.fillEl) this.fillEl.setCssProps({ "--cf-fill": `${pct2}%` });
     if (this.labelEl) {
       const usageText = this.describeUsageShort();
       const base = `\u7F8E\u5316 ${this.done}/${this.total}`;

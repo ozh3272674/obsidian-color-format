@@ -3114,7 +3114,7 @@ function registerScrollSync(editor, preview) {
   const schedule = (which) => {
     pending = which;
     if (frame !== null) return;
-    frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame(flush) : setTimeout(flush, 16);
+    frame = typeof window.requestAnimationFrame === "function" ? window.requestAnimationFrame(flush) : window.setTimeout(flush, 16);
   };
   const onEditor = () => {
     if (consume(editor.scrollTop, expectedEditor)) {
@@ -3139,8 +3139,8 @@ function registerScrollSync(editor, preview) {
       editor.removeEventListener("scroll", onEditor);
       preview.removeEventListener("scroll", onPreview);
       if (frame !== null) {
-        if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
-        else clearTimeout(frame);
+        if (typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(frame);
+        else window.clearTimeout(frame);
         frame = null;
       }
       pending = null;
@@ -3380,7 +3380,7 @@ var PreviewView = class extends obsidian.ItemView {
     root.empty();
     root.addClass("cf-preview-view");
     root.addClass("cf-converter-container");
-    this.theme = document.body.classList.contains("theme-dark") ? "dark" : "light";
+    this.theme = activeDocument.body.classList.contains("theme-dark") ? "dark" : "light";
     this.settingsOpen = false;
     this.renderHeader(root);
     this.settingsEl = this.buildSettingsOverlay(root);
@@ -3612,7 +3612,7 @@ var PreviewView = class extends obsidian.ItemView {
       this.syncSettingsVisibility();
     });
     if (!usePhone) {
-      return { content: wrapper.createDiv({ cls: "cf-converter-preview markdown-rendered" }) };
+      return { content: wrapper.createDiv({ cls: "cf-converter-preview cf-preview-surface markdown-rendered" }) };
     }
     const frame = wrapper.createDiv({ cls: "cf-phone-frame" });
     const status = frame.createDiv({ cls: "cf-phone-status-bar" });
@@ -3629,7 +3629,7 @@ var PreviewView = class extends obsidian.ItemView {
     capsule.createSpan({ cls: "dots", text: "\xB7\xB7\xB7" });
     capsule.createDiv({ cls: "divider" });
     capsule.createDiv({ cls: "circle" });
-    const content = frame.createDiv({ cls: "cf-converter-preview markdown-rendered" });
+    const content = frame.createDiv({ cls: "cf-converter-preview cf-preview-surface markdown-rendered" });
     frame.createDiv({ cls: "cf-home-indicator" });
     return { content };
   }
@@ -3714,10 +3714,8 @@ var PreviewView = class extends obsidian.ItemView {
         cls: "cf-preview-empty",
         text: "\u5F53\u524D\u6CA1\u6709\u53EF\u9884\u89C8\u7684\u7B14\u8BB0\u3002\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0\uFF0C\u6216\u5728\u6B63\u6587\u53F3\u952E\u9009\u300C\u4E00\u952E\u7F8E\u5316\u300D\u3002"
       });
-      target.style.background = "var(--background-primary)";
       return;
     }
-    target.style.background = "var(--background-primary)";
     await this.ensureMathJax();
     await obsidian.MarkdownRenderer.render(this.app, markdown, target, this.file?.path ?? "", this);
     this.lastSourceFile = this.file;
@@ -4136,12 +4134,12 @@ function availableCommands(maxStage = 0, isEnabled) {
 
 // src/settings/layout.ts
 var DEFAULT_TAB = "overview";
-var ABOUT_INTRO = "AI \u4E00\u952E\u6392\u7248\u4E0E\u4E0A\u8272\uFF1A\u667A\u80FD\u6574\u7406\u9009\u4E2D\u6BB5\u843D\u6216\u6574\u7BC7\uFF0C\u652F\u6301\u914D\u8272\u677F\u3001\u6B63\u6587\u4E0A\u8272\u3001\u6807\u9898\u7B49\u7EA7\uFF0C\u53E6\u542B\u6587\u6863\u6574\u7406\u5C0F\u52A9\u624B\u3002";
+var ABOUT_INTRO = "AI \u4E00\u952E\u6392\u7248\u4E0E\u4E0A\u8272\uFF1A\u667A\u80FD\u6574\u7406\u9009\u4E2D\u6BB5\u843D\u6216\u6574\u7BC7\uFF0C\u652F\u6301\u914D\u8272\u677F\u3001\u6B63\u6587\u4E0A\u8272\u3001\u6807\u9898\u7B49\u7EA7\uFF0C\u53E6\u542B\u6587\u6863\u6574\u7406\u5C0F\u52A9\u624B.";
 var ABOUT_LINKS = [
-  { id: "update", label: "\u68C0\u67E5\u66F4\u65B0", icon: "refresh-cw", url: "" },
-  { id: "github", label: "GitHub \u4ED3\u5E93", icon: "git-branch", url: "" },
-  { id: "docs", label: "\u4F7F\u7528\u6587\u6863", icon: "book-open", url: "" },
-  { id: "feedback", label: "\u95EE\u9898\u53CD\u9988", icon: "message-circle", url: "" }
+  { id: "update", label: "\u68C0\u67E5\u66F4\u65B0", icon: "refresh-cw", url: "https://github.com/ozh3272674/obsidian-color-format/releases" },
+  { id: "github", label: "GitHub \u4ED3\u5E93", icon: "git-branch", url: "https://github.com/ozh3272674/obsidian-color-format" },
+  { id: "docs", label: "\u4F7F\u7528\u6587\u6863", icon: "book-open", url: "https://github.com/ozh3272674/obsidian-color-format#\u4F7F\u7528\u8BF4\u660E" },
+  { id: "feedback", label: "\u95EE\u9898\u53CD\u9988", icon: "message-circle", url: "https://github.com/ozh3272674/obsidian-color-format/issues" }
 ];
 var RISK_DETAIL = {
   dialogue: "\u6A21\u578B\u4F1A\u628A\u5BF9\u767D\u91CD\u65B0\u5F52\u4E00\u5230\u4E00\u79CD\u5F15\u53F7\u4F53\u7CFB\u3002\u591A\u5957\u5F15\u53F7\u6DF7\u7528\u7684\u7A3F\u5B50\u4F1A\u88AB\u7EDF\u4E00\uFF0C\u4F60\u539F\u6765\u7684\u5199\u6CD5\u4E0D\u4F1A\u4FDD\u7559\u3002",
@@ -5502,7 +5500,7 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
     }
     this.safe(containerEl, "\u9009\u9879\u5361\u5207\u6362", () => this.activate(nav, panels, this.activeTab));
     this.safe(containerEl, "\u9875\u811A", () => this.renderFoot(containerEl));
-    const view = typeof globalThis.getComputedStyle === "function" ? globalThis.getComputedStyle(containerEl) : null;
+    const view = typeof window !== "undefined" && typeof window.getComputedStyle === "function" ? window.getComputedStyle(containerEl) : null;
     diag("tab: display \u7ED3\u675F", {
       children: containerEl.children.length,
       controls: this.stats.controls,
@@ -6554,16 +6552,14 @@ var StatusProgress = class {
   mount(el) {
     this.el = el;
     el.addClass("cf-status");
+    el.addClass("cf-progress");
     el.setAttribute("aria-label", "AI \u4E00\u952E\u7F8E\u5316 \xB7 \u8FDB\u5EA6");
-    el.style.display = "none";
     this.labelEl = el.createSpan({ cls: "cf-status__label" });
     this.barEl = el.createSpan({ cls: "cf-status__bar" });
-    this.barEl.style.display = "none";
     this.fillEl = this.barEl.createSpan({ cls: "cf-status__fill" });
     this.stopEl = el.createSpan({ cls: "cf-status__stop", text: "\u505C\u6B62" });
     this.stopEl.setAttribute("role", "button");
     this.stopEl.setAttribute("aria-label", "\u505C\u6B62\u7F8E\u5316");
-    this.stopEl.style.display = "none";
     this.stopEl.addEventListener("click", (e) => {
       e.stopPropagation();
       this.requestStop();
@@ -6588,9 +6584,7 @@ var StatusProgress = class {
     this.total = Math.max(1, total);
     this.currentLabel = null;
     this.usage = { input: 0, cachedInput: 0, output: 0 };
-    if (this.el) this.el.style.display = "flex";
-    if (this.stopEl) this.stopEl.style.display = "";
-    if (this.barEl) this.barEl.style.display = "";
+    if (this.el) this.el.addClass("is-running");
     this.render();
   }
   /** 修正总段数（runPipeline 内部按实际块算出，可能与预估值不同） */
@@ -6629,10 +6623,8 @@ var StatusProgress = class {
   finish() {
     this.running = false;
     this.stopped = false;
-    if (this.el) this.el.style.display = "none";
-    if (this.barEl) this.barEl.style.display = "none";
-    if (this.stopEl) this.stopEl.style.display = "none";
-    if (this.fillEl) this.fillEl.style.width = "0%";
+    if (this.el) this.el.removeClass("is-running");
+    if (this.fillEl) this.fillEl.setCssProps({ "--cf-fill": "0%" });
   }
   /** 用户请求停止 */
   requestStop() {
@@ -6648,7 +6640,7 @@ var StatusProgress = class {
   render() {
     if (!this.running) return;
     const pct2 = this.total > 0 ? Math.min(100, Math.round(this.done / this.total * 100)) : 0;
-    if (this.fillEl) this.fillEl.style.width = `${pct2}%`;
+    if (this.fillEl) this.fillEl.setCssProps({ "--cf-fill": `${pct2}%` });
     if (this.labelEl) {
       const usageText = this.describeUsageShort();
       const base = `\u7F8E\u5316 ${this.done}/${this.total}`;
@@ -7629,7 +7621,7 @@ function preflightReport(prepared) {
   if (reasons.length > 0) {
     lines.push("");
     lines.push("\u4FDD\u62A4\u533A\u5B57\u7B26\u5206\u5E03\uFF1A");
-    for (const [k, n] of reasons) lines.push(`  ${k.padEnd(14, " ")} ${n}`);
+    for (const [k, n] of reasons) lines.push(`  ${String(k).padEnd(14, " ")} ${String(n)}`);
   }
   if (stats.chapterTitleLines.length > 0) {
     const total = stats.chapterTitleLines.length;
@@ -8166,7 +8158,7 @@ function reapplyPunctGaps(text, opts = {}) {
 }
 
 // src/ai/transport.ts
-var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+var sleep = (ms) => new Promise((r) => window.setTimeout(() => r(void 0), ms));
 function endpoint(baseUrl) {
   const base = baseUrl.replace(/\/+$/, "");
   return /\/chat\/completions$/.test(base) ? base : `${base}/chat/completions`;
@@ -8900,12 +8892,11 @@ var FloatingBehavior = class {
   install() {
     const modalEl = this.modal.modalEl;
     const containerEl = this.modal.containerEl;
-    containerEl.style.pointerEvents = "none";
-    modalEl.style.pointerEvents = "auto";
+    containerEl.addClass("cf-find-container");
+    modalEl.addClass("cf-find-dialog");
     const bg = containerEl.querySelector(".modal-bg");
     if (bg) {
-      bg.style.pointerEvents = "none";
-      bg.style.background = "transparent";
+      bg.addClass("cf-find-backdrop");
       const swallow = (e) => {
         e.stopPropagation();
         this.setDimmed(true);
@@ -8925,9 +8916,9 @@ var FloatingBehavior = class {
       }
       if (isEditorHit(e.target) || !inside) this.setDimmed(true);
     };
-    document.addEventListener("pointerdown", onDocPointerDown, true);
+    activeDocument.addEventListener("pointerdown", onDocPointerDown, true);
     this.cleanups.push(
-      () => document.removeEventListener("pointerdown", onDocPointerDown, true)
+      () => activeDocument.removeEventListener("pointerdown", onDocPointerDown, true)
     );
     const onBgDown = () => this.setDimmed(true);
     bg?.addEventListener("pointerdown", onBgDown);
@@ -8979,12 +8970,12 @@ var FloatingBehavior = class {
       this.opts.setPosition?.({ x: rect.left, y: rect.top });
     };
     handle.addEventListener("pointerdown", onDown);
-    document.addEventListener("pointermove", onMove);
-    document.addEventListener("pointerup", onUp);
+    activeDocument.addEventListener("pointermove", onMove);
+    activeDocument.addEventListener("pointerup", onUp);
     this.cleanups.push(() => {
       handle.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("pointermove", onMove);
-      document.removeEventListener("pointerup", onUp);
+      activeDocument.removeEventListener("pointermove", onMove);
+      activeDocument.removeEventListener("pointerup", onUp);
       handle.removeClass("cf-find__handle");
     });
   }
@@ -8996,12 +8987,12 @@ var FloatingBehavior = class {
     const rect = el.getBoundingClientRect();
     const clampedX = vw > 0 ? Math.max(0, Math.min(x, Math.max(0, vw - rect.width))) : Math.max(0, x);
     const clampedY = vh > 0 ? Math.max(0, Math.min(y, Math.max(0, vh - rect.height))) : Math.max(0, y);
-    el.style.position = "fixed";
-    el.style.left = `${clampedX}px`;
-    el.style.top = `${clampedY}px`;
-    el.style.margin = "0";
-    el.style.transform = "none";
-    el.style.maxHeight = `calc(100vh - ${clampedY + 8}px)`;
+    el.classList.add("is-placed");
+    el.setCssProps?.({
+      left: `${clampedX}px`,
+      top: `${clampedY}px`,
+      "max-height": `calc(100vh - ${clampedY + 8}px)`
+    });
   }
   // ---------------- 透明度 ----------------
   setDimmed(on) {
@@ -9010,11 +9001,11 @@ var FloatingBehavior = class {
     const t = clampPercent(this.opts.getOpacity());
     const el = this.modal.modalEl;
     if (!on || t === 0) {
-      el.style.opacity = "";
+      el.setCssProps?.({ opacity: "" });
       el.classList.remove("cf-find--dimmed");
       return;
     }
-    el.style.opacity = String(1 - t / 100);
+    el.setCssProps?.({ opacity: String(1 - t / 100) });
     el.classList.add("cf-find--dimmed");
   }
   /**
@@ -10151,7 +10142,7 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
       await created.setViewState({ type: VIEW_TYPE_PREVIEW, active: true });
       leaf = created;
     }
-    this.app.workspace.revealLeaf(leaf);
+    await this.app.workspace.revealLeaf(leaf);
     const file = this.app.workspace.getActiveFile();
     const view = leaf.view;
     if (file && file.extension === "md" && view instanceof PreviewView) {
@@ -10368,7 +10359,7 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
       await Promise.race([
         this.refreshBalance({ manual: false, source: "quit" }),
         new Promise((resolve) => {
-          timer = window.setTimeout(resolve, timeoutMs);
+          timer = window.setTimeout(() => resolve(void 0), timeoutMs);
         })
       ]);
     } catch (e) {

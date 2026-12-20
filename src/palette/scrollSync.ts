@@ -39,7 +39,7 @@ function registerScrollSync(editor: any, preview: any) {
   const schedule = (which: any) => {
     pending = which;
     if (frame !== null) return;
-    frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame(flush) : setTimeout(flush, 16);
+    frame = typeof window.requestAnimationFrame === "function" ? window.requestAnimationFrame(flush) : window.setTimeout(flush, 16);
   };
   const onEditor = () => {
     if (consume(editor.scrollTop, expectedEditor)) {
@@ -64,8 +64,8 @@ function registerScrollSync(editor: any, preview: any) {
       editor.removeEventListener("scroll", onEditor);
       preview.removeEventListener("scroll", onPreview);
       if (frame !== null) {
-        if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
-        else clearTimeout(frame);
+        if (typeof window.cancelAnimationFrame === "function") window.cancelAnimationFrame(frame);
+        else window.clearTimeout(frame);
         frame = null;
       }
       pending = null;

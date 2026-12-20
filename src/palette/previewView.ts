@@ -256,7 +256,7 @@ var PreviewView = class extends obsidian.ItemView {
     root.empty();
     root.addClass("cf-preview-view");
     root.addClass("cf-converter-container");
-    this.theme = document.body.classList.contains("theme-dark") ? "dark" : "light";
+    this.theme = activeDocument.body.classList.contains("theme-dark") ? "dark" : "light";
     this.settingsOpen = false;
     this.renderHeader(root);
     this.settingsEl = this.buildSettingsOverlay(root);
@@ -488,7 +488,7 @@ var PreviewView = class extends obsidian.ItemView {
       this.syncSettingsVisibility();
     });
     if (!usePhone) {
-      return { content: wrapper.createDiv({ cls: "cf-converter-preview markdown-rendered" }) };
+      return { content: wrapper.createDiv({ cls: "cf-converter-preview cf-preview-surface markdown-rendered" }) };
     }
     const frame = wrapper.createDiv({ cls: "cf-phone-frame" });
     const status = frame.createDiv({ cls: "cf-phone-status-bar" });
@@ -505,7 +505,7 @@ var PreviewView = class extends obsidian.ItemView {
     capsule.createSpan({ cls: "dots", text: "\xB7\xB7\xB7" });
     capsule.createDiv({ cls: "divider" });
     capsule.createDiv({ cls: "circle" });
-    const content = frame.createDiv({ cls: "cf-converter-preview markdown-rendered" });
+    const content = frame.createDiv({ cls: "cf-converter-preview cf-preview-surface markdown-rendered" });
     frame.createDiv({ cls: "cf-home-indicator" });
     return { content };
   }
@@ -590,10 +590,8 @@ var PreviewView = class extends obsidian.ItemView {
         cls: "cf-preview-empty",
         text: "\u5F53\u524D\u6CA1\u6709\u53EF\u9884\u89C8\u7684\u7B14\u8BB0\u3002\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0\uFF0C\u6216\u5728\u6B63\u6587\u53F3\u952E\u9009\u300C\u4E00\u952E\u7F8E\u5316\u300D\u3002"
       });
-      target.style.background = "var(--background-primary)";
       return;
     }
-    target.style.background = "var(--background-primary)";
     await this.ensureMathJax();
     await obsidian.MarkdownRenderer.render(this.app, markdown, target, this.file?.path ?? "", this);
     this.lastSourceFile = this.file;

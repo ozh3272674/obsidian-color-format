@@ -1,90 +1,117 @@
-# color-format（重建仓库 · 阶段二）
+# color-format
 
-Obsidian 插件 **AI 一键美化（`color-format`）** 的重建仓库。阶段一从部署产物 `main.js` 机械还原出 53 个分块；**阶段二（2026-12-19 完成）**已把它们合并为 54 个真实 ES 模块，补全 `import` / `export`，加入 `tsconfig.json` 严格类型检查与 esbuild 打包，并继续扩充回归测试。
+**AI 一键排版与上色** 的 Obsidian 插件：在正文里右键「一键美化」即可整理选中段落或整篇，支持配色板、正文上色、标题等级，另含文档整理小助手。
 
-- 原项目文档（权威）：`D:\文档\欧兆辉的OB文档\欧兆辉的OB文档\各种项目及AI相关\项目\obsidian文档美化插件\`
-- 归档快照（只读）：`D:\项目\成品\color-format-0.2.0\`
-- 本仓库：`D:\项目\草稿\color-format-rebuild\`
+![右栏上色预览](screenshots/右栏上色预览.png)
 
-> 当前构建：`main.js` **441,599 B**，sha256 `a3045adbcdfc6a62c62d7f5b5ba882375e42f9091c338c8efad3a73a847b7487`。已不再与原部署产物 325,022 B / `7b6eeeff9f53f147` 逐字节一致；阶段一逐字节还原仅作为历史记录保留在 `重建说明.md`。
+## 功能特性
 
-> 2026-12-19 新增「文档整理小助手」：左侧文件栏右键 .md 文件或文件夹显示「一键整理」，按《文档处理要求》拆分多章合集 / 规范化单章文件名，含预览确认、备份+回收站、校验失败整体回滚与手动勾选的 AI 标题辅助。
+- **排版（可审阅）**：正文右键「一键美化」，或在命令面板运行「美化选区 / 排版整篇」。
+  - 规则清理（不联网、不耗 token）：清理 HTML 残留、压缩空行、行首全角缩进、自动标注标题。
+  - AI 清洗（需配置模型）：合并硬换行、补标点、规范标点、语义分段、统一对话符号、修复乱码、还原屏蔽字、删除水印杂符与整行站宣。
+  - 写回前可先打开审阅窗，确认后再写入 `.md`。
+- **上色与右栏预览**：点击左侧 ribbon「深度美化小助手」打开右栏手机框预览；提供多套配色方案、色彩令牌、标题等级与章节编号设置，保存后把颜色标记写回 Markdown，不改文字内容。
+- **文档整理（仅桌面端）**：左侧文件栏右键 `.md` 文件或文件夹 →「一键整理」。支持多章合集按章节拆分、单章按标题规范文件名并同步 H1；执行前可预览，删除/覆盖前先备份到指定目录并移入回收站，校验失败整体回滚。
+- **模型与费用**：支持 DeepSeek 及兼容 OpenAI Chat Completions 的接口；API Key 存 Obsidian 系统密钥库；可查看今日/本月花费、账户余额，并可按余额差额估算用量。
+- **设置页**：概览 / 排版 / 上色 / 文档整理 / 模型与费用 / 关于，六个页签。
 
+## 界面预览
 
-## 现状
-
-| 项 | 状态 |
+| 排版 | 上色 |
 |---|---|
-| 可构建 | ✅ `npm run build` → 先 `tsc --noEmit`（strict 零错误）再 esbuild 打包 → `main.js` **441,599 B**（sha256 `a3045adbcdfc6a62`） |
-| 可装载 | ✅ 冒烟 + 行为 + 回归测试通过（**226 项**）：`onload` 完成、命令 15 条，核心结构/校验/清理/设置/配色/标题/管线/写回/主题覆盖均有回归覆盖 |
-| 模块结构 | ✅ **54 个真实 ES 模块**，位于 `src/` 下按原 `src/<path>` 路径组织，见 [模块地图](docs/模块地图.md)（导出统计覆盖 `export {}` / 导出声明 / `export default`）；阶段一 53 个分块中 4 个重复模块已合并 |
-| TypeScript 类型 | ✅ `tsconfig.json` 开启 `strict`、`moduleResolution: "Bundler"`、`isolatedModules`；使用 `obsidian` 与 `@codemirror/*` 实际类型；动态边界使用显式 `any` |
-| 原 `tests/` | ❌ 不可恢复（原 30 文件 / 569 项）；当前 226 项为重建回归测试 |
-| git 历史 | ❌ 不可恢复（原 26 次提交、标签 `0.1.0`、`release-2026-12-04`） |
+| ![排版设置](screenshots/排版.png) | ![上色设置](screenshots/上色.png) |
 
-## 目录
+| 文档整理 | 右栏上色预览 |
+|---|---|
+| ![文档整理设置](screenshots/文档整理.png) | ![右栏上色预览](screenshots/右栏上色预览.png) |
 
-```text
-color-format-rebuild/
-├── main.js                 构建产物（由 src/ 打包，已提交）
-├── manifest.json           插件清单（从部署目录原样复制）
-├── versions.json
-├── tsconfig.json           TypeScript 严格检查配置
-├── package.json            build / typecheck / test / docmap 脚本与 devDependencies
-├── src/
-│   ├── banner.txt          产物头部 banner（构建时注入）
-│   ├── main.ts             插件入口（export default ColorFormatPlugin）
-│   ├── organizer/          文档整理小助手（core/executor/ai/runtime）\n│   └── <path>.ts           54 个真实 ES 模块（ai/commands/debug/organizer/palette/pipeline/prompt/settings/struct/ui/validate）
-├── tools/
-│   ├── build.mjs           tsc 类型检查 → esbuild 打包 main.js → 生成 .build/test-exports.cjs
-│   └── docmap.mjs          扫描 src/ 生成 docs/模块地图.md
-├── tests/
-│   ├── _harness.mjs        加载 .build/test-exports.cjs 测试导出包
-│   ├── smoke.test.mjs      冒烟测试（直接装载 main.js / onload / 命令数）
-│   ├── behavior.test.mjs   行为验证（P2-9 / P2-10 / D-10 / 自动标注基线）
-│   ├── regression/         回归套件（core / cleanup-config / coverage / palette / pipeline）
-│   └── stubs/              obsidian 与 @codemirror 的极简桩
-└── docs/模块地图.md
-```
+## 系统要求
 
-## 常用命令
+- **Obsidian 桌面端 1.15.1 或更高版本**（当前 `isDesktopOnly: true`，仅支持桌面端）。
+- 使用 AI 功能需要一个兼容 OpenAI Chat Completions 的接口及 API Key（默认接口地址为 `https://api.deepseek.com`）。
+
+## 安装
+
+### 从社区插件市场安装
+
+在 Obsidian 中打开 **设置 → 第三方插件 → 社区插件市场**，搜索 `color-format` 并安装启用。（需待目录审核通过后可见；在此之前可手动安装或从源码构建。）
+
+### 手动安装
+
+1. 从 [Releases](https://github.com/ozh3272674/obsidian-color-format/releases) 下载最新版本的 `main.js`、`manifest.json`、`styles.css`。
+2. 在库目录下创建文件夹 `.obsidian/plugins/color-format/`，把三个文件放进去。
+3. 重载 Obsidian，在 **设置 → 第三方插件** 中启用 `color-format`。
+
+### 从源码构建
+
+需要 Node.js 20 或更高版本：
 
 ```bash
-npm install       # 首次安装 devDependencies：esbuild / typescript / obsidian 类型
-npm run typecheck # tsc --noEmit -p tsconfig.json（strict，零错误）
-npm run build     # 类型检查 + esbuild 打包 main.js + 生成测试导出包
-npm test          # pretest 自动构建；然后跑冒烟 + 行为 + 回归（226 项）
-npm run docmap    # 重新生成 docs/模块地图.md
+git clone https://github.com/ozh3272674/obsidian-color-format.git
+cd obsidian-color-format
+npm install
+npm run build
+npm test
 ```
 
-构建是可复现的：连续两次 `npm run build` 的 `main.js` 哈希相同。`main.js` 运行时只要求宿主提供 `obsidian` 与 `@codemirror/state`、`@codemirror/view`；桌面端编辑器写回前的只读预检会惰性使用 Node 内置 `fs`（移动端跳过）。
+构建产物为仓库根目录下的 `main.js` 与 `styles.css`。开发说明见 [docs/开发说明.md](docs/开发说明.md)。
 
-## 改代码的正确姿势（阶段二）
+## 快速开始
 
-1. 直接编辑 `src/` 下对应模块（可正常 `import` / `export`）；
-2. 运行 `npm run typecheck` 保持 strict 零错误；
-3. 运行 `npm test`（会先构建，再跑全部测试）；
-4. **不要**直接编辑 `main.js`（构建产物）；
-5. 模块新增/删除/依赖变化后运行 `npm run docmap` 更新 `docs/模块地图.md`。
+1. 打开 **设置 → color-format → 模型与费用**。
+2. 在「① 连接」填写接口地址、API Key 和模型名；点击「检测」验证 Key，点击「拉取模型」获取候选模型。
+3. 在「② 发送确认」勾选同意发送范围说明。
+4. 回到笔记正文：右键「一键美化」排版，或点击左侧 ribbon「深度美化小助手」打开右栏预览与配色。
 
-## 编辑器（VS Code / Winc）
+## 使用说明
 
-仓库内置配置，打开即生效，无需手动设置：
+### 排版
 
-| 文件 | 作用 |
-|---|---|
-| `.vscode/settings.json` | 强制 LF、关闭 `trimTrailingWhitespace` / `insertFinalNewline` / `formatOnSave`；`.build`、`main.js` 从搜索与资源管理器排除 |
-| `.vscode/extensions.json` | 推荐 `EditorConfig.EditorConfig`；把 **Prettier 标为不推荐**（它会重排格式，制造噪音） |
-| `.editorconfig` | 统一 UTF-8 + LF；`main.js` 明确禁止自动格式化 |
-| `.winc/config.json` | Winc 项目配置：关闭保存时格式化与修复、关闭裁剪行尾空白/补末行换行，并排除 `.build/**` |
+- 在正文编辑区右键选择「一键美化」；有选区时处理选区，没有选区时处理整篇。
+- 也可以在命令面板运行「美化选区」「排版整篇」或各项单独命令（如「清理 HTML 残留」「统一对话符号」）。
+- 默认开启「写回前先审阅」：AI 处理完成后先弹出审阅窗，确认后才写回。可在 **设置 → 排版 → 写回前审阅** 关闭。
+- 各功能行的三态下拉可选择：关闭 / 启用（不纳入一键美化）/ 启用并纳入一键美化。带「会改原文」标记的功能（如统一对话符号、修复乱码、还原屏蔽字、删除水印杂符、删除站宣、自动标注标题）请确认后再使用。
 
-Winc 的 TypeScript/JavaScript 语言服务器来自共用工具包 `D:\项目\共用工具包`（`typescript@6.0.3` + `typescript-language-server@6.1.0`，其 `node_modules\.bin` 已加入用户 PATH）；Winc 用户配置 `lsp.commands` 将 `typescript` / `javascript` 指向 `typescript-language-server --stdio`。Winc 不读取 `.vscode/`，以 `.winc/config.json` 为准。
+### 上色
 
-## 阶段二（2026-12-19 已完成）
+- 点击左侧栏「深度美化小助手」图标打开右栏预览。
+- 点击右栏预览顶部的设置图标调配色方案、色彩令牌、标题等级、分节标题和「引号与括号跨行匹配」。
+- 在设置页 **上色 → 上色规则** 中可开关「引号与括号跨行匹配」。
+- 具体配色写回后会在 Markdown 中写入颜色标记；原始文字内容不变。
 
-1. 按 `src/<path>` 合并重复块：`main.ts`、`settings/tab.ts`、`ui/reviewModal.ts`、`palette/previewView.ts` 各由两段合并为单文件；删除 `src/prelude.ts` 的 CJS 脚手架与重复 `require("obsidian")`。
-2. 按依赖图改为真正的 ES 模块，补全 `import` / `export`，`main.ts` 改为 `export default ColorFormatPlugin`。
-3. 补 `tsconfig.json` + esbuild 构建，`tsc --noEmit` 在 `strict: true` 下零错误；测试通过 `.build/test-exports.cjs` 导出包执行真实模块代码。
-4. 继续扩充测试覆盖：当前 226 项（冒烟 3 + 行为 22 + 回归 201：core 29 + cleanup-config 29 + coverage 27 + organizer 39 + palette 49 + pipeline 28）；补齐 V20j、M11 真只读模拟、V20i 失败后徽标/lastSourceText 不变、慢速 `vault.read` 竞态等缺口。
+### 文档整理（仅桌面端）
 
-阶段一的重建过程、原始基线校验与历史细节见 [重建说明](重建说明.md)。
+- 在左侧文件栏右键 `.md` 文件或文件夹，选择「一键整理」。
+- 可在 **设置 → 文档整理 → 执行选项** 调整「执行前先预览」「文件夹递归子目录」「备份目录」。
+- 多章合集按章节标记拆分；单章按标题规范文件名并同步 H1。正文内容原样保留；删除或覆盖前会先备份并移入回收站；校验失败时整体回滚。
+
+### 模型与费用 / 用量记录
+
+- 支持自定义接口地址，默认 `https://api.deepseek.com`；API Key 通过 Obsidian 系统密钥库保存，不写入 `data.json`。
+- 「花费与余额」展示本地记录估算的今日 / 本月 / 累计花费，以及官方接口返回的账户余额。
+- **设置 → 模型与费用 → 用量记录** 可开启「启动时查一次余额」「关闭时查一次余额」，并查看余额差额估算用量与最近余额记录。余额查询接口仅 DeepSeek 官方 API 支持；估算结果仅供参考。
+
+## 数据、网络与隐私
+
+- **网络请求**：插件只会连接你在设置中填写的接口地址（默认 `https://api.deepseek.com`）：
+  - 使用 AI 排版 / 上色 / 清洗功能时，将选中的文字或整篇笔记分块发送给该接口（`/chat/completions`）用于处理；
+  - 点击「检测」「拉取模型」时请求模型列表接口（`/models`）；
+  - 刷新余额或开启启动 / 关闭时查余额时请求余额接口（`/user/balance`）。
+  - 除此之外没有遥测、统计、广告或向作者服务器上传数据；不使用第三方 AI 时不会发起 AI 请求。
+- **费用与账号**：本插件本身免费且不包含内购；AI 接口的账号与费用由你与服务商自行结算。
+- **API Key**：通过 Obsidian 的 `app.secretStorage` 保存在系统密钥库中，不写入 `data.json`；若系统密钥库不可用，Key 只在本次运行内有效并会给出提示。
+- **本地文件**：
+  - 插件目录 `.obsidian/plugins/color-format/` 下会保存 `data.json`（设置，不含 API Key）与 `usage.json`（用量 / 余额历史）；诊断日志写入 `diag.log`。
+  - 文档整理会读取、写入、拆分库内的 Markdown 文件；删除 / 覆盖前会备份到你在设置中指定的「备份目录」（默认库内 `_backups/doc-organizer`）。若把备份目录设为绝对路径，备份会写入 Obsidian 库之外的位置。相关桌面文件操作仅用于本插件的文档整理与备份功能。
+
+## 故障排查
+
+- 日志位于 `.obsidian/plugins/color-format/diag.log`。
+- API Key 验证失败或模型拉取失败时，请检查接口地址、Key 与网络；余额查询仅支持提供 `/user/balance` 的接口（如 DeepSeek 官方接口）。
+- 遇到问题请在本仓库 [Issues](https://github.com/ozh3272674/obsidian-color-format/issues) 反馈，并附上 Obsidian 版本与相关日志片段。
+
+## 许可证与致谢
+
+- 本项目以 [Mozilla Public License 2.0](LICENSE)（MPL-2.0）发布。
+- 感谢 [ColorTxt（彩读）](https://github.com/ssnangua/ColorTxt)：本项目的配色方案、提示词组织、分段预算公式与保真校验等参考并部分改编自 ColorTxt（MPL-2.0）。
+- 感谢 Obsidian API、CodeMirror 及所有开源依赖的作者。

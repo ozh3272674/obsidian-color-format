@@ -92,7 +92,7 @@ function sanitizeLedger(raw: any) {
 function sanitizeEntries(raw: any) {
   if (!Array.isArray(raw)) return [];
   const out: any[] = [];
-  for (const item of raw as any[]) {
+  for (const item of raw) {
     if (!item || typeof item !== "object") continue;
     const o: any = item;
     const at = nonNeg(o.at);

@@ -226,7 +226,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       await created.setViewState({ type: VIEW_TYPE_PREVIEW, active: true });
       leaf = created;
     }
-    this.app.workspace.revealLeaf(leaf);
+    await this.app.workspace.revealLeaf(leaf);
     const file = this.app.workspace.getActiveFile();
     const view = leaf.view;
     if (file && file.extension === "md" && view instanceof PreviewView) {
@@ -453,7 +453,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       await Promise.race([
         this.refreshBalance({ manual: false, source: "quit" }),
         new Promise<void>((resolve: any) => {
-          timer = window.setTimeout(resolve, timeoutMs);
+          timer = window.setTimeout(() => resolve(void 0), timeoutMs);
         })
       ]);
     } catch (e: any) {

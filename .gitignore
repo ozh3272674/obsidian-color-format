@@ -2,3 +2,5 @@
 node_modules/
 *.log
 diag.log
+data.json
+usage.json

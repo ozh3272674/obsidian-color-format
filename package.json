@@ -1,9 +1,14 @@
 {
   "name": "color-format",
   "version": "0.2.0",
-  "description": "AI 一键美化（color-format）· Obsidian 插件 · 重建仓库（阶段二：真 ES 模块 + 严格类型检查）",
+  "description": "AI 一键排版与上色（color-format）· Obsidian 插件",
   "main": "main.js",
   "private": true,
+  "license": "MPL-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ozh3272674/obsidian-color-format.git"
+  },
   "scripts": {
     "build": "node tools/build.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",

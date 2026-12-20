@@ -96,7 +96,8 @@ test("设置页 layout: 「关于」独立为最后一个 tab，顶部为插件�
   assert.deepEqual(cf.ABOUT_LINKS.map((l) => l.label), ["检查更新", "GitHub 仓库", "使用文档", "问题反馈"]);
   assert.equal(cf.ABOUT_LINKS.some((l) => String(l.label).includes("浏览器")), false, "不要浏览器扩展入口");
   assert.ok(cf.ABOUT_LINKS.every((l) => typeof l.icon === "string" && l.icon.length > 0));
-  assert.ok(cf.ABOUT_LINKS.every((l) => typeof l.url === "string"), "链接字段先留空占位，后续填写");
+  assert.ok(cf.ABOUT_LINKS.every((l) => /^https:\/\/github\.com\/ozh3272674\/obsidian-color-format/.test(l.url)), "关于页链接指向已发布仓库");
+  assert.equal(cf.ABOUT_LINKS.find((l) => l.id === "update").url.endsWith("/releases"), true, "检查更新跳 Releases 页");
   const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
   assert.equal(cf.ABOUT_INTRO, manifest.description, "关于页介绍与 manifest 简介保持一致");
   const credits = about.sections.find((s) => s.id === "about-credits");

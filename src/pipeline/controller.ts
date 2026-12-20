@@ -161,7 +161,7 @@ function preflightReport(prepared: any) {
   if (reasons.length > 0) {
     lines.push("");
     lines.push("\u4FDD\u62A4\u533A\u5B57\u7B26\u5206\u5E03\uFF1A");
-    for (const [k, n] of reasons) lines.push(`  ${k.padEnd(14, " ")} ${n}`);
+    for (const [k, n] of reasons) lines.push(`  ${String(k).padEnd(14, " ")} ${String(n)}`);
   }
   if (stats.chapterTitleLines.length > 0) {
     const total = stats.chapterTitleLines.length;

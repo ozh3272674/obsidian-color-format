@@ -1,4 +1,4 @@
-var sleep = (ms: any) => new Promise((r: any) => setTimeout(r, ms));
+var sleep = (ms: any) => new Promise<void>((r: any) => window.setTimeout(() => r(void 0), ms));
 function endpoint(baseUrl: any) {
   const base = baseUrl.replace(/\/+$/, "");
   return /\/chat\/completions$/.test(base) ? base : `${base}/chat/completions`;

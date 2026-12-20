@@ -22,17 +22,17 @@ import { FEATURE_META } from "./data";
 var DEFAULT_TAB = "overview";
 
 /** 「关于」页顶部一句介绍（与 manifest.json 的 description 保持一致） */
-var ABOUT_INTRO = "AI 一键排版与上色：智能整理选中段落或整篇，支持配色板、正文上色、标题等级，另含文档整理小助手。";
+var ABOUT_INTRO = "AI 一键排版与上色：智能整理选中段落或整篇，支持配色板、正文上色、标题等级，另含文档整理小助手.";
 
 /**
  * 「关于」页顶部的快捷入口。
- * url 为空 = 先放元素占位（页面会标注「待补充」）；后续把链接填进来即可直接打开。
+ * url 为空时页面会标注「待补充」；当前均已填写，指向 GitHub 仓库。
  */
 var ABOUT_LINKS = [
-  { id: "update", label: "检查更新", icon: "refresh-cw", url: "" },
-  { id: "github", label: "GitHub 仓库", icon: "git-branch", url: "" },
-  { id: "docs", label: "使用文档", icon: "book-open", url: "" },
-  { id: "feedback", label: "问题反馈", icon: "message-circle", url: "" },
+  { id: "update", label: "检查更新", icon: "refresh-cw", url: "https://github.com/ozh3272674/obsidian-color-format/releases" },
+  { id: "github", label: "GitHub 仓库", icon: "git-branch", url: "https://github.com/ozh3272674/obsidian-color-format" },
+  { id: "docs", label: "使用文档", icon: "book-open", url: "https://github.com/ozh3272674/obsidian-color-format#使用说明" },
+  { id: "feedback", label: "问题反馈", icon: "message-circle", url: "https://github.com/ozh3272674/obsidian-color-format/issues" },
 ];
 
 var RISK_DETAIL: Record<string, string> = {

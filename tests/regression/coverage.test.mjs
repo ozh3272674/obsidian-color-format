@@ -395,11 +395,32 @@ test("B-41: 账本按天条数与总天数封顶", () => {
   assert.ok(Object.keys(days).length <= cf.MAX_LEDGER_DAYS);
 });
 
-test("B-06: minAppVersion 与使用 API 对齐为 1.11.4 并同步 versions.json", () => {
+test("B-06: minAppVersion 与最新稳定版对齐为 1.15.1 并同步 versions.json", () => {
   const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8").replace(/^\uFEFF/, ""));
   const versions = JSON.parse(fs.readFileSync("versions.json", "utf8").replace(/^\uFEFF/, ""));
-  assert.equal(manifest.minAppVersion, "1.11.4");
-  assert.equal(versions["0.2.0"], "1.11.4");
+  assert.equal(manifest.minAppVersion, "1.15.1");
+  assert.equal(versions["0.2.0"], "1.15.1");
+});
+
+test("发布就绪: manifest 必填/选填字段、LICENSE、README 与截图齐全", () => {
+  const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8").replace(/^\uFEFF/, ""));
+  assert.equal(manifest.id, "color-format");
+  assert.equal(manifest.name, "color-format");
+  assert.equal(manifest.version, "0.2.0");
+  assert.equal(manifest.author, "ozh3272674");
+  assert.equal(manifest.authorUrl, "https://github.com/ozh3272674");
+  assert.equal(manifest.helpUrl, "https://github.com/ozh3272674/obsidian-color-format#使用说明");
+  assert.equal(manifest.isDesktopOnly, true, "使用 Node fs/path，必须声明仅桌面端");
+  assert.equal("fundingUrl" in manifest, false, "无赞助链接时不要填 fundingUrl");
+  assert.ok(manifest.description.length >= 10 && manifest.description.length <= 250);
+  assert.match(manifest.description, /[.!?]$/, "description 必须以 . ! ? 结尾");
+  for (const f of ["LICENSE", "README.md", "screenshots/右栏上色预览.png", "screenshots/排版.png", "screenshots/上色.png", "screenshots/文档整理.png"]) {
+    assert.equal(fs.existsSync(f), true, `应存在 ${f}`);
+  }
+  const license = fs.readFileSync("LICENSE", "utf8");
+  assert.match(license, /Mozilla Public License Version 2\.0/);
+  assert.match(license, /Copyright \(c\) 2026 ozh3272674/);
+  assert.equal(license.includes("Dynalist Inc."), false);
 });
 
 test("B-07: number 输入按 step 决定精度，保留 0.28 / 0.07 单价", () => {

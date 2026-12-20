@@ -2203,10 +2203,19 @@ textarea.cf-prompt__box {
   overflow: hidden;
 }
 
+.cf-status.cf-progress.is-running {
+  display: flex;
+}
+
+.cf-status.cf-progress:not(.is-running) .cf-status__bar,
+.cf-status.cf-progress:not(.is-running) .cf-status__stop {
+  display: none;
+}
+
 .cf-status__fill {
   display: block;
   height: 100%;
-  width: 0;
+  width: var(--cf-fill, 0%);
   background: var(--interactive-accent);
   transition: width 120ms linear;
 }
@@ -4199,6 +4208,31 @@ textarea.cf-prompt__box {
 .cm-s-obsidian .cf-hl-mark {
   font-size: 0;
   letter-spacing: 0;
+}
+
+/* 预览内容区统一使用宿主背景色（原为内联样式，改由样式表控制） */
+.cf-converter-preview.cf-preview-surface {
+  background: var(--background-primary);
+}
+
+/* 浮动确认窗：外层透传指针事件，窗体本身可交互 */
+.cf-find-container {
+  pointer-events: none;
+}
+
+.cf-find-dialog {
+  pointer-events: auto;
+}
+
+.cf-find-backdrop {
+  pointer-events: none;
+  background: transparent;
+}
+
+.cf-find-dialog.is-placed {
+  position: fixed;
+  margin: 0;
+  transform: none;
 }
 
 /* ---- 吃掉 emoji：插件注入的装饰 span ---- */

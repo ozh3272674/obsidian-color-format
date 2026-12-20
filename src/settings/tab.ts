@@ -119,7 +119,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     }
     this.safe(containerEl, "\u9009\u9879\u5361\u5207\u6362", () => this.activate(nav, panels, this.activeTab));
     this.safe(containerEl, "\u9875\u811A", () => this.renderFoot(containerEl));
-    const view = typeof globalThis.getComputedStyle === "function" ? globalThis.getComputedStyle(containerEl) : null;
+    const view = typeof window !== "undefined" && typeof window.getComputedStyle === "function" ? window.getComputedStyle(containerEl) : null;
     diag("tab: display \u7ED3\u675F", {
       children: containerEl.children.length,
       controls: this.stats.controls,

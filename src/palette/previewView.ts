@@ -71,6 +71,115 @@ function editorWritePreflight(app: any, file: any) {
   const mode = nodeFs.constants && typeof nodeFs.constants.W_OK === "number" ? nodeFs.constants.W_OK : 2;
   nodeFs.accessSync(fullPath, mode);
 }
+function evaluateHeadingLevelOp(src: any, op: any) {
+  if (op.kind === "shift") {
+    const out = shiftHeadingLevels(src, op.delta);
+    if (out.blocked) {
+      return { ok: false, notice: "有标题已到 h1 或 h6，这次调整会越界，已取消（不做半截改动）" };
+    }
+    if (!out.changed) return { ok: false, notice: "没有可调整的标题" };
+    return {
+      ok: true,
+      next: out.markdown,
+      message: `已调整 ${out.count} 条标题，Ctrl+Z 可撤销`
+    };
+  }
+  const out = resetHeadingLevels(src);
+  if (out.blocked) {
+    return { ok: false, notice: "重置后会超出 h6，已取消（不做半截改动）" };
+  }
+  if (out.from === null) return { ok: false, notice: "正文里还没有标题，无从重置" };
+  if (!out.changed) {
+    return { ok: false, notice: "标题等级本来就从 h1 开始，未改动" };
+  }
+  return {
+    ok: true,
+    next: out.markdown,
+    message: out.from === 1
+      ? `标题跳级已排顺（共 ${out.count} 条），Ctrl+Z 可撤销`
+      : `标题已从 h1 重新起级（原为 h${out.from}，共 ${out.count} 条），Ctrl+Z 可撤销`
+  };
+}
+
+function mapSelectionOffsets(before: any, markdown: any, selections: any[], editor: any) {
+  const mappedOffsets: any[] = [];
+  if (before && selections.length > 0 && typeof editor.getCursor === "function" && typeof editor.posToOffset === "function" && typeof editor.offsetToPos === "function") {
+    // D-07：整篇替换后保留原多选/区间选区。用新旧文本的公共前后缀做偏移映射：
+    // 前缀/后缀内的位置不动，中段按比例映射；映射后夹在新文本范围内。
+    let prefix = 0;
+    const maxPrefix = Math.min(before.length, markdown.length);
+    while (prefix < maxPrefix && before[prefix] === markdown[prefix]) prefix += 1;
+    let suffix = 0;
+    const maxSuffix = Math.min(before.length - prefix, markdown.length - prefix);
+    while (suffix < maxSuffix && before[before.length - 1 - suffix] === markdown[markdown.length - 1 - suffix]) suffix += 1;
+    const mapOffset = (offset: any) => {
+      const oldLen = before.length;
+      const newLen = markdown.length;
+      if (offset <= prefix) return offset;
+      if (offset >= oldLen - suffix) return newLen - (oldLen - offset);
+      const oldMid = oldLen - suffix - prefix;
+      const newMid = newLen - suffix - prefix;
+      if (oldMid <= 0) return prefix;
+      const mapped = prefix + Math.round((offset - prefix) / oldMid * newMid);
+      return Math.max(prefix, Math.min(newLen - suffix, mapped));
+    };
+    for (const sel of selections) {
+      mappedOffsets.push({
+        anchor: mapOffset(editor.posToOffset(sel.anchor)),
+        head: mapOffset(editor.posToOffset(sel.head))
+      });
+    }
+  }
+  return mappedOffsets;
+}
+
+function writeThroughEditor(app: any, view: any, file: any, markdown: any) {
+  // D-04/M11：先确认磁盘文件可写，再改编辑器缓冲区，避免只读文件被事务改掉标题后才在保存阶段失败。
+  editorWritePreflight(app, file);
+  const { editor } = view;
+  const before = typeof editor.getValue === "function" ? editor.getValue() : "";
+  const selections = typeof editor.listSelections === "function" ? editor.listSelections() : [];
+  const mappedOffsets = mapSelectionOffsets(before, markdown, selections, editor);
+  const last = editor.lastLine();
+  const cursor = editor.getCursor();
+  editor.transaction({
+    changes: [
+      {
+        from: { line: 0, ch: 0 },
+        to: { line: last, ch: editor.getLine(last).length },
+        text: markdown
+      }
+    ]
+  });
+  if (mappedOffsets.length > 0 && typeof editor.setSelections === "function") {
+    // 偏移转行列必须在新文本已写入编辑器之后做，否则 offsetToPos 仍按旧文档计算。
+    editor.setSelections(mappedOffsets.map((r: any) => ({
+      anchor: editor.offsetToPos(r.anchor),
+      head: editor.offsetToPos(r.head)
+    })));
+    return { applied: true, markdown };
+  }
+  const line = Math.min(cursor.line, editor.lastLine());
+  editor.setCursor({ line, ch: Math.min(cursor.ch, editor.getLine(line).length) });
+  return { applied: true, markdown };
+}
+
+async function writeThroughVault(app: any, file: any, markdown: any, recompute: any) {
+  let outcome: any = null;
+  await app.vault.process(file, (data: any) => {
+    if (typeof recompute === "function") {
+      const recalculated = recompute(data);
+      outcome = recalculated;
+      if (recalculated && recalculated.applied === false) return data;
+      if (recalculated && typeof recalculated.markdown === "string") return recalculated.markdown;
+      return data;
+    }
+    return markdown;
+  });
+  if (outcome) return outcome;
+  return { applied: true, markdown };
+}
+
 var PreviewView = class extends obsidian.ItemView {
   plugin: any;
   /** 当前预览的源文件；由入口（ribbon / 文件切换 / 命令）写入 */
@@ -724,35 +833,7 @@ var PreviewView = class extends obsidian.ItemView {
     if (this.levelBusy) return;
     this.levelBusy = true;
     try {
-      const evaluate = (src: any) => {
-        if (op.kind === "shift") {
-          const out = shiftHeadingLevels(src, op.delta);
-          if (out.blocked) {
-            return { ok: false, notice: "有标题已到 h1 或 h6，这次调整会越界，已取消（不做半截改动）" };
-          }
-          if (!out.changed) return { ok: false, notice: "没有可调整的标题" };
-          return {
-            ok: true,
-            next: out.markdown,
-            message: `已调整 ${out.count} 条标题，Ctrl+Z 可撤销`
-          };
-        }
-        const out = resetHeadingLevels(src);
-        if (out.blocked) {
-          return { ok: false, notice: "重置后会超出 h6，已取消（不做半截改动）" };
-        }
-        if (out.from === null) return { ok: false, notice: "正文里还没有标题，无从重置" };
-        if (!out.changed) {
-          return { ok: false, notice: "标题等级本来就从 h1 开始，未改动" };
-        }
-        return {
-          ok: true,
-          next: out.markdown,
-          message: out.from === 1
-            ? `标题跳级已排顺（共 ${out.count} 条），Ctrl+Z 可撤销`
-            : `标题已从 h1 重新起级（原为 h${out.from}，共 ${out.count} 条），Ctrl+Z 可撤销`
-        };
-      };
+      const evaluate = (src: any) => evaluateHeadingLevelOp(src, op);
       const source = await this.readSource(file);
       const first = evaluate(source);
       if (!first.ok) {
@@ -815,76 +896,8 @@ var PreviewView = class extends obsidian.ItemView {
    */
   async writeMarkdown(file: any, markdown: any, recompute: any = null) {
     const view = this.findEditorView(file);
-    if (view) {
-      // D-04/M11：先确认磁盘文件可写，再改编辑器缓冲区，避免只读文件被事务改掉标题后才在保存阶段失败。
-      editorWritePreflight(this.app, file);
-      const { editor } = view;
-      const before = typeof editor.getValue === "function" ? editor.getValue() : "";
-      const selections = typeof editor.listSelections === "function" ? editor.listSelections() : [];
-      const mappedOffsets: any[] = [];
-      if (before && selections.length > 0 && typeof editor.getCursor === "function" && typeof editor.posToOffset === "function" && typeof editor.offsetToPos === "function") {
-        // D-07：整篇替换后保留原多选/区间选区。用新旧文本的公共前后缀做偏移映射：
-        // 前缀/后缀内的位置不动，中段按比例映射；映射后夹在新文本范围内。
-        let prefix = 0;
-        const maxPrefix = Math.min(before.length, markdown.length);
-        while (prefix < maxPrefix && before[prefix] === markdown[prefix]) prefix += 1;
-        let suffix = 0;
-        const maxSuffix = Math.min(before.length - prefix, markdown.length - prefix);
-        while (suffix < maxSuffix && before[before.length - 1 - suffix] === markdown[markdown.length - 1 - suffix]) suffix += 1;
-        const mapOffset = (offset: any) => {
-          const oldLen = before.length;
-          const newLen = markdown.length;
-          if (offset <= prefix) return offset;
-          if (offset >= oldLen - suffix) return newLen - (oldLen - offset);
-          const oldMid = oldLen - suffix - prefix;
-          const newMid = newLen - suffix - prefix;
-          if (oldMid <= 0) return prefix;
-          const mapped = prefix + Math.round((offset - prefix) / oldMid * newMid);
-          return Math.max(prefix, Math.min(newLen - suffix, mapped));
-        };
-        for (const sel of selections) {
-          mappedOffsets.push({
-            anchor: mapOffset(editor.posToOffset(sel.anchor)),
-            head: mapOffset(editor.posToOffset(sel.head))
-          });
-        }
-      }
-      const last = editor.lastLine();
-      const cursor = editor.getCursor();
-      editor.transaction({
-        changes: [
-          {
-            from: { line: 0, ch: 0 },
-            to: { line: last, ch: editor.getLine(last).length },
-            text: markdown
-          }
-        ]
-      });
-      if (mappedOffsets.length > 0 && typeof editor.setSelections === "function") {
-        // 偏移转行列必须在新文本已写入编辑器之后做，否则 offsetToPos 仍按旧文档计算。
-        editor.setSelections(mappedOffsets.map((r: any) => ({
-          anchor: editor.offsetToPos(r.anchor),
-          head: editor.offsetToPos(r.head)
-        })));
-        return { applied: true, markdown };
-      }
-      const line = Math.min(cursor.line, editor.lastLine());
-      editor.setCursor({ line, ch: Math.min(cursor.ch, editor.getLine(line).length) });
-      return { applied: true, markdown };
-    }
-    let outcome: any = null;
-    await this.app.vault.process(file, (data: any) => {
-      if (typeof recompute === "function") {
-        const recalculated = recompute(data);
-        outcome = recalculated;
-        if (recalculated && recalculated.applied === false) return data;
-        if (recalculated && typeof recalculated.markdown === "string") return recalculated.markdown;
-        return data;
-      }
-      return markdown;
-    });
-    if (outcome) return outcome;
-    return { applied: true, markdown };
+    if (view) return writeThroughEditor(this.app, view, file, markdown);
+    return writeThroughVault(this.app, file, markdown, recompute);
   }
   /**
    * 小节：照参考项目 createSection —— `<label class="apple-setting-label">`

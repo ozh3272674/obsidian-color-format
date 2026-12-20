@@ -3196,6 +3196,105 @@ function editorWritePreflight(app, file) {
   const mode = nodeFs2.constants && typeof nodeFs2.constants.W_OK === "number" ? nodeFs2.constants.W_OK : 2;
   nodeFs2.accessSync(fullPath, mode);
 }
+function evaluateHeadingLevelOp(src, op) {
+  if (op.kind === "shift") {
+    const out2 = shiftHeadingLevels(src, op.delta);
+    if (out2.blocked) {
+      return { ok: false, notice: "\u6709\u6807\u9898\u5DF2\u5230 h1 \u6216 h6\uFF0C\u8FD9\u6B21\u8C03\u6574\u4F1A\u8D8A\u754C\uFF0C\u5DF2\u53D6\u6D88\uFF08\u4E0D\u505A\u534A\u622A\u6539\u52A8\uFF09" };
+    }
+    if (!out2.changed) return { ok: false, notice: "\u6CA1\u6709\u53EF\u8C03\u6574\u7684\u6807\u9898" };
+    return {
+      ok: true,
+      next: out2.markdown,
+      message: `\u5DF2\u8C03\u6574 ${out2.count} \u6761\u6807\u9898\uFF0CCtrl+Z \u53EF\u64A4\u9500`
+    };
+  }
+  const out = resetHeadingLevels(src);
+  if (out.blocked) {
+    return { ok: false, notice: "\u91CD\u7F6E\u540E\u4F1A\u8D85\u51FA h6\uFF0C\u5DF2\u53D6\u6D88\uFF08\u4E0D\u505A\u534A\u622A\u6539\u52A8\uFF09" };
+  }
+  if (out.from === null) return { ok: false, notice: "\u6B63\u6587\u91CC\u8FD8\u6CA1\u6709\u6807\u9898\uFF0C\u65E0\u4ECE\u91CD\u7F6E" };
+  if (!out.changed) {
+    return { ok: false, notice: "\u6807\u9898\u7B49\u7EA7\u672C\u6765\u5C31\u4ECE h1 \u5F00\u59CB\uFF0C\u672A\u6539\u52A8" };
+  }
+  return {
+    ok: true,
+    next: out.markdown,
+    message: out.from === 1 ? `\u6807\u9898\u8DF3\u7EA7\u5DF2\u6392\u987A\uFF08\u5171 ${out.count} \u6761\uFF09\uFF0CCtrl+Z \u53EF\u64A4\u9500` : `\u6807\u9898\u5DF2\u4ECE h1 \u91CD\u65B0\u8D77\u7EA7\uFF08\u539F\u4E3A h${out.from}\uFF0C\u5171 ${out.count} \u6761\uFF09\uFF0CCtrl+Z \u53EF\u64A4\u9500`
+  };
+}
+function mapSelectionOffsets(before, markdown, selections, editor) {
+  const mappedOffsets = [];
+  if (before && selections.length > 0 && typeof editor.getCursor === "function" && typeof editor.posToOffset === "function" && typeof editor.offsetToPos === "function") {
+    let prefix = 0;
+    const maxPrefix = Math.min(before.length, markdown.length);
+    while (prefix < maxPrefix && before[prefix] === markdown[prefix]) prefix += 1;
+    let suffix = 0;
+    const maxSuffix = Math.min(before.length - prefix, markdown.length - prefix);
+    while (suffix < maxSuffix && before[before.length - 1 - suffix] === markdown[markdown.length - 1 - suffix]) suffix += 1;
+    const mapOffset = (offset) => {
+      const oldLen = before.length;
+      const newLen = markdown.length;
+      if (offset <= prefix) return offset;
+      if (offset >= oldLen - suffix) return newLen - (oldLen - offset);
+      const oldMid = oldLen - suffix - prefix;
+      const newMid = newLen - suffix - prefix;
+      if (oldMid <= 0) return prefix;
+      const mapped = prefix + Math.round((offset - prefix) / oldMid * newMid);
+      return Math.max(prefix, Math.min(newLen - suffix, mapped));
+    };
+    for (const sel of selections) {
+      mappedOffsets.push({
+        anchor: mapOffset(editor.posToOffset(sel.anchor)),
+        head: mapOffset(editor.posToOffset(sel.head))
+      });
+    }
+  }
+  return mappedOffsets;
+}
+function writeThroughEditor(app, view, file, markdown) {
+  editorWritePreflight(app, file);
+  const { editor } = view;
+  const before = typeof editor.getValue === "function" ? editor.getValue() : "";
+  const selections = typeof editor.listSelections === "function" ? editor.listSelections() : [];
+  const mappedOffsets = mapSelectionOffsets(before, markdown, selections, editor);
+  const last = editor.lastLine();
+  const cursor = editor.getCursor();
+  editor.transaction({
+    changes: [
+      {
+        from: { line: 0, ch: 0 },
+        to: { line: last, ch: editor.getLine(last).length },
+        text: markdown
+      }
+    ]
+  });
+  if (mappedOffsets.length > 0 && typeof editor.setSelections === "function") {
+    editor.setSelections(mappedOffsets.map((r) => ({
+      anchor: editor.offsetToPos(r.anchor),
+      head: editor.offsetToPos(r.head)
+    })));
+    return { applied: true, markdown };
+  }
+  const line = Math.min(cursor.line, editor.lastLine());
+  editor.setCursor({ line, ch: Math.min(cursor.ch, editor.getLine(line).length) });
+  return { applied: true, markdown };
+}
+async function writeThroughVault(app, file, markdown, recompute) {
+  let outcome = null;
+  await app.vault.process(file, (data) => {
+    if (typeof recompute === "function") {
+      const recalculated = recompute(data);
+      outcome = recalculated;
+      if (recalculated && recalculated.applied === false) return data;
+      if (recalculated && typeof recalculated.markdown === "string") return recalculated.markdown;
+      return data;
+    }
+    return markdown;
+  });
+  if (outcome) return outcome;
+  return { applied: true, markdown };
+}
 var PreviewView = class extends obsidian.ItemView {
   plugin;
   /** 当前预览的源文件；由入口（ribbon / 文件切换 / 命令）写入 */
@@ -3849,33 +3948,7 @@ var PreviewView = class extends obsidian.ItemView {
     if (this.levelBusy) return;
     this.levelBusy = true;
     try {
-      const evaluate = (src) => {
-        if (op.kind === "shift") {
-          const out2 = shiftHeadingLevels(src, op.delta);
-          if (out2.blocked) {
-            return { ok: false, notice: "\u6709\u6807\u9898\u5DF2\u5230 h1 \u6216 h6\uFF0C\u8FD9\u6B21\u8C03\u6574\u4F1A\u8D8A\u754C\uFF0C\u5DF2\u53D6\u6D88\uFF08\u4E0D\u505A\u534A\u622A\u6539\u52A8\uFF09" };
-          }
-          if (!out2.changed) return { ok: false, notice: "\u6CA1\u6709\u53EF\u8C03\u6574\u7684\u6807\u9898" };
-          return {
-            ok: true,
-            next: out2.markdown,
-            message: `\u5DF2\u8C03\u6574 ${out2.count} \u6761\u6807\u9898\uFF0CCtrl+Z \u53EF\u64A4\u9500`
-          };
-        }
-        const out = resetHeadingLevels(src);
-        if (out.blocked) {
-          return { ok: false, notice: "\u91CD\u7F6E\u540E\u4F1A\u8D85\u51FA h6\uFF0C\u5DF2\u53D6\u6D88\uFF08\u4E0D\u505A\u534A\u622A\u6539\u52A8\uFF09" };
-        }
-        if (out.from === null) return { ok: false, notice: "\u6B63\u6587\u91CC\u8FD8\u6CA1\u6709\u6807\u9898\uFF0C\u65E0\u4ECE\u91CD\u7F6E" };
-        if (!out.changed) {
-          return { ok: false, notice: "\u6807\u9898\u7B49\u7EA7\u672C\u6765\u5C31\u4ECE h1 \u5F00\u59CB\uFF0C\u672A\u6539\u52A8" };
-        }
-        return {
-          ok: true,
-          next: out.markdown,
-          message: out.from === 1 ? `\u6807\u9898\u8DF3\u7EA7\u5DF2\u6392\u987A\uFF08\u5171 ${out.count} \u6761\uFF09\uFF0CCtrl+Z \u53EF\u64A4\u9500` : `\u6807\u9898\u5DF2\u4ECE h1 \u91CD\u65B0\u8D77\u7EA7\uFF08\u539F\u4E3A h${out.from}\uFF0C\u5171 ${out.count} \u6761\uFF09\uFF0CCtrl+Z \u53EF\u64A4\u9500`
-        };
-      };
+      const evaluate = (src) => evaluateHeadingLevelOp(src, op);
       const source = await this.readSource(file);
       const first = evaluate(source);
       if (!first.ok) {
@@ -3936,72 +4009,8 @@ var PreviewView = class extends obsidian.ItemView {
    */
   async writeMarkdown(file, markdown, recompute = null) {
     const view = this.findEditorView(file);
-    if (view) {
-      editorWritePreflight(this.app, file);
-      const { editor } = view;
-      const before = typeof editor.getValue === "function" ? editor.getValue() : "";
-      const selections = typeof editor.listSelections === "function" ? editor.listSelections() : [];
-      const mappedOffsets = [];
-      if (before && selections.length > 0 && typeof editor.getCursor === "function" && typeof editor.posToOffset === "function" && typeof editor.offsetToPos === "function") {
-        let prefix = 0;
-        const maxPrefix = Math.min(before.length, markdown.length);
-        while (prefix < maxPrefix && before[prefix] === markdown[prefix]) prefix += 1;
-        let suffix = 0;
-        const maxSuffix = Math.min(before.length - prefix, markdown.length - prefix);
-        while (suffix < maxSuffix && before[before.length - 1 - suffix] === markdown[markdown.length - 1 - suffix]) suffix += 1;
-        const mapOffset = (offset) => {
-          const oldLen = before.length;
-          const newLen = markdown.length;
-          if (offset <= prefix) return offset;
-          if (offset >= oldLen - suffix) return newLen - (oldLen - offset);
-          const oldMid = oldLen - suffix - prefix;
-          const newMid = newLen - suffix - prefix;
-          if (oldMid <= 0) return prefix;
-          const mapped = prefix + Math.round((offset - prefix) / oldMid * newMid);
-          return Math.max(prefix, Math.min(newLen - suffix, mapped));
-        };
-        for (const sel of selections) {
-          mappedOffsets.push({
-            anchor: mapOffset(editor.posToOffset(sel.anchor)),
-            head: mapOffset(editor.posToOffset(sel.head))
-          });
-        }
-      }
-      const last = editor.lastLine();
-      const cursor = editor.getCursor();
-      editor.transaction({
-        changes: [
-          {
-            from: { line: 0, ch: 0 },
-            to: { line: last, ch: editor.getLine(last).length },
-            text: markdown
-          }
-        ]
-      });
-      if (mappedOffsets.length > 0 && typeof editor.setSelections === "function") {
-        editor.setSelections(mappedOffsets.map((r) => ({
-          anchor: editor.offsetToPos(r.anchor),
-          head: editor.offsetToPos(r.head)
-        })));
-        return { applied: true, markdown };
-      }
-      const line = Math.min(cursor.line, editor.lastLine());
-      editor.setCursor({ line, ch: Math.min(cursor.ch, editor.getLine(line).length) });
-      return { applied: true, markdown };
-    }
-    let outcome = null;
-    await this.app.vault.process(file, (data) => {
-      if (typeof recompute === "function") {
-        const recalculated = recompute(data);
-        outcome = recalculated;
-        if (recalculated && recalculated.applied === false) return data;
-        if (recalculated && typeof recalculated.markdown === "string") return recalculated.markdown;
-        return data;
-      }
-      return markdown;
-    });
-    if (outcome) return outcome;
-    return { applied: true, markdown };
+    if (view) return writeThroughEditor(this.app, view, file, markdown);
+    return writeThroughVault(this.app, file, markdown, recompute);
   }
   /**
    * 小节：照参考项目 createSection —— `<label class="apple-setting-label">`

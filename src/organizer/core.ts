@@ -1,6 +1,7 @@
 // 文档整理小助手 · 核心规则（纯函数，可脱离 Obsidian 测试）
 
-export var DEFAULT_ORGANIZER_BACKUP_DIR = ".obsidian/plugins/color-format/backups/doc-organizer";
+export var DEFAULT_ORGANIZER_BACKUP_DIR = "_backups/doc-organizer";
+export var ORGANIZER_BACKUP_MANIFEST_NAME = "backup-manifest.json";
 
 export function createEmptyCleanup() {
   return {

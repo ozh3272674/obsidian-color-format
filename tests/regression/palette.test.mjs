@@ -700,3 +700,85 @@ test("P2-10/D-04: 慢速 vault.read 未返回时连点只读取一次并保持�
   assert.equal(ctx.lastSourceText, "# 一\n");
   assert.equal(ctx.levelBusy, false);
 });
+
+test("B-02: 配色保存按编辑器缓冲区计算、先只读预检；失败不覆盖缓冲区不报成功", async () => {
+  const file = { extension: "md", path: "save-test.md" };
+  const palette = cf.pickPalette(null, "light");
+  let current = "正文 123。\n";
+  let tx = 0;
+  let processCalls = 0;
+  let setValueCalls = 0;
+  let selections = [];
+  const editor = {
+    getValue: () => current,
+    lastLine: () => current.split("\n").length - 1,
+    getLine: (n) => current.split("\n")[n] ?? "",
+    getCursor: () => ({ line: 0, ch: 0 }),
+    listSelections: () => [{ anchor: { line: 0, ch: 0 }, head: { line: 0, ch: 0 } }],
+    posToOffset: (pos) => pos.ch,
+    offsetToPos: (off) => ({ line: 0, ch: off }),
+    transaction: (obj) => { tx += 1; current = obj.changes[0].text; },
+    setSelections: (ranges) => { selections = ranges; },
+    setCursor: () => {},
+    setValue: () => { setValueCalls += 1; },
+  };
+  const ctx = {
+    file,
+    theme: "light",
+    app: {
+      workspace: { getActiveFile: () => file },
+      vault: {
+        adapter: { getFullPath: (p) => `C:/vault/${p}` },
+        process: async () => { processCalls += 1; throw new Error("不应走磁盘旧内容"); },
+      },
+    },
+    plugin: { paletteState: { light: palette, dark: cf.pickPalette(null, "dark"), switches: {}, crossLine: true, headingStyle: "digit" } },
+    findEditorView: () => ({ editor }),
+    renderPreview: async () => {},
+    setViewData() {},
+  };
+  ctx.writeMarkdown = cf.PreviewView.prototype.writeMarkdown;
+  const notices = obsidianStub.Notice.instances;
+  const oldAccess = fs.accessSync;
+  let accesses = 0;
+  fs.accessSync = () => { accesses += 1; };
+  const before = notices.length;
+  try {
+    await cf.PreviewView.prototype.save.call(ctx);
+    const msgs = notices.slice(before).map((n) => String(n.message));
+    assert.equal(processCalls, 0);
+    assert.equal(accesses, 1);
+    assert.equal(tx, 1);
+    assert.equal(setValueCalls, 0);
+    assert.notEqual(current, "正文 123。\n");
+    assert.ok(selections.length > 0);
+    assert.ok(msgs.some((m) => m.includes("已写入配色") && m.includes("Ctrl+Z")));
+  } finally {
+    fs.accessSync = oldAccess;
+  }
+
+  // 只读文件：提示写入失败、原文未改；不改缓冲区、不弹成功
+  let tx2 = 0;
+  let setValue2 = 0;
+  const editor2 = {
+    ...editor,
+    getValue: () => "正文 123。\n",
+    transaction: () => { tx2 += 1; },
+    setSelections: () => {},
+    setValue: () => { setValue2 += 1; },
+  };
+  ctx.findEditorView = () => ({ editor: editor2 });
+  const oldAccess2 = fs.accessSync;
+  fs.accessSync = () => { const e = new Error("EPERM"); e.code = "EPERM"; throw e; };
+  const before2 = notices.length;
+  try {
+    await cf.PreviewView.prototype.save.call(ctx);
+    const msgs2 = notices.slice(before2).map((n) => String(n.message));
+    assert.equal(tx2, 0);
+    assert.equal(setValue2, 0);
+    assert.ok(msgs2.some((m) => m.includes("写入失败，原文未改")), msgs2.join(" | "));
+    assert.equal(msgs2.some((m) => m.includes("已写入配色")), false);
+  } finally {
+    fs.accessSync = oldAccess2;
+  }
+});

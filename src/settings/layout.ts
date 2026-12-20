@@ -214,8 +214,8 @@ function buildLayout() {
               kind: "text",
               path: "docOrganizer.backupDir",
               name: "备份目录",
-              desc: "删除或覆盖前先把源文件与将被覆盖的目标备份到该目录（相对库根路径，或绝对路径）；默认在插件目录下。",
-              placeholder: ".obsidian/plugins/color-format/backups/doc-organizer",
+              desc: "删除或覆盖前先把源文件与将被覆盖的目标备份到该目录（相对库根路径，或绝对路径）；默认在库根 _backups/doc-organizer（不在插件目录内）。",
+              placeholder: "_backups/doc-organizer",
               after: "save"
             }
           ]

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadMain } from "../_harness.mjs";
+import fs from "node:fs";
+import { loadMain, obsidianStub } from "../_harness.mjs";
 
 const cf = loadMain();
 
@@ -69,8 +70,74 @@ test("S37 / D6: 自动标注默认开启，旧配置缺键按开处理，Key 不
 
   const raw = { model: { apiKey: "sk-old" } };
   const merged = cf.mergeSettings(raw);
-  assert.equal(merged._legacyPlaintextKeyRemoved, true);
+  assert.equal("_legacyPlaintextKeyRemoved" in merged, false);
   assert.equal("apiKey" in raw.model, false);
+});
+
+test("B-04: loadSettings 在 mergeSettings 清理明文 apiKey 前捕获迁移判据并保存/提示", async () => {
+  const raw = { model: { apiKey: "sk-old", baseUrl: "https://api.example/v1", model: "m" } };
+  let saves = 0;
+  let hydrated = 0;
+  const ctx = {
+    settings: null,
+    async loadData() { return raw; },
+    async saveSettings() { saves += 1; this.saved = this.settings; },
+    hydrateApiKey() { hydrated += 1; },
+  };
+  const before = obsidianStub.Notice.instances.length;
+  await cf.ColorFormatPlugin.prototype.loadSettings.call(ctx);
+  assert.equal(saves, 1);
+  assert.equal(hydrated, 1);
+  assert.equal(ctx.settings.model.apiKey, "");
+  assert.ok(obsidianStub.Notice.instances.slice(before).some((n) => String(n.message).includes("已从 data.json 移除明文保存的 API Key")));
+});
+
+test("B-01: 选区 + HTML 清理会改变文本长度时中止，不带着错位偏移继续写回", async () => {
+  const selection = "<b>你好</b>世界";
+  let tx = 0;
+  const editor = {
+    getCursor: (which) => which === "from" ? { line: 0, ch: 0 } : { line: 0, ch: selection.length },
+    posToOffset: (p) => p.ch,
+    getRange: () => selection,
+    getValue: () => selection,
+    listSelections: () => [{}],
+    transaction: () => { tx += 1; },
+    offsetToPos: (o) => ({ line: 0, ch: o }),
+  };
+  const view = { editor };
+  const notices = obsidianStub.Notice.instances;
+  const before = notices.length;
+  const ctx = {
+    settings: {
+      ...cf.DEFAULT_SETTINGS,
+      autoNumberHeadings: false,
+      consentAccepted: true,
+      features: { ...cf.DEFAULT_SETTINGS.features, htmlClean: true },
+      model: { ...cf.DEFAULT_SETTINGS.model, apiKey: "sk-test" },
+    },
+    app: { workspace: { getActiveViewOfType: () => view } },
+    resolveApiKey: () => "sk-test",
+    openSettings() {},
+    statusProgress: { begin() {}, finish() {}, setTotal() {}, step() {}, note() {} },
+  };
+  await cf.ColorFormatPlugin.prototype.runFormatOnce.call(ctx, "selection");
+  const msgs = notices.slice(before).map((n) => String(n.message));
+  assert.equal(tx, 0);
+  assert.ok(msgs.some((m) => m.includes("预处理")), msgs.join(" | "));
+});
+
+test("B-03: 编辑器写回公共入口先做只读预检，失败时不触碰缓冲区", () => {
+  let tx = 0;
+  const editor = { offsetToPos: (o) => ({ line: 0, ch: o }), transaction: () => { tx += 1; } };
+  const app = { vault: { adapter: { getFullPath: (p) => `C:/vault/${p}` } } };
+  const old = fs.accessSync;
+  fs.accessSync = () => { const e = new Error("EPERM"); e.code = "EPERM"; throw e; };
+  try {
+    assert.throws(() => cf.applyChangesWithPreflight(app, { path: "readonly.md" }, editor, [{ from: 0, to: 1, text: "x" }], 0));
+    assert.equal(tx, 0);
+  } finally {
+    fs.accessSync = old;
+  }
 });
 
 test("highlightRender: scanHighlights 解析多个六色高亮与码点偏移", () => {

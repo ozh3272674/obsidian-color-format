@@ -2,7 +2,7 @@ import { DEFAULT_SETTINGS, mergeSettings, toDiskShape } from "./settings/data";
 import { DEFAULT_PALETTE_STATE, PaletteStore } from "./palette/paletteStore";
 import { diag, errText } from "./debug/diag";
 import { highlightEditorExtension, highlightPostProcessor } from "./palette/highlightRender";
-import { PreviewView, VIEW_TYPE_PREVIEW } from "./palette/previewView";
+import { PreviewView, VIEW_TYPE_PREVIEW, editorWritePreflight } from "./palette/previewView";
 import { MAX_STAGE, availableCommands } from "./commands/index";
 import { FormatSettingTab } from "./settings/tab";
 import { StatusProgress } from "./ui/statusProgress";
@@ -206,9 +206,11 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
   }
   async loadSettings() {
     const raw = await this.loadData();
+    // B-04：mergeSettings 会从 raw.model 删除 apiKey（兼容旧测试/旧数据清理），
+    // 因此迁移判据必须在 mergeSettings 之前捕获，否则保存+提示分支永不执行。
+    const hadPlaintextKey = Boolean(raw?.model && Object.prototype.hasOwnProperty.call(raw.model, "apiKey"));
     this.settings = mergeSettings(raw);
-    const rawModel = raw?.model;
-    if (rawModel && "apiKey" in rawModel) {
+    if (hadPlaintextKey) {
       await this.saveSettings();
       new obsidian.Notice("\u5DF2\u4ECE data.json \u79FB\u9664\u660E\u6587\u4FDD\u5B58\u7684 API Key\uFF0C\u8BF7\u5728\u8BBE\u7F6E\u9875\u91CD\u65B0\u586B\u5199");
       diag("plugin: \u5DF2\u79FB\u9664\u65E7\u7248\u660E\u6587 apiKey", {});
@@ -557,7 +559,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       return;
     }
     if (isLocalOnlyPreset(preset)) {
-      await runLocalFormat(this, preset, editor, hasSelection, selection, selFrom);
+      await runLocalFormat(this, preset, editor, hasSelection, selection, selFrom, view.file ?? null);
       return;
     }
     const apiKey = this.resolveApiKey();
@@ -613,8 +615,10 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       }
     }
     const cleanedText = preProcess(sourceText, { cleanHtml: features.htmlClean });
-    if (cleanedText !== sourceText && !hasSelection) {
-      new obsidian.Notice("\u6574\u7BC7\u9884\u5904\u7406\u4F1A\u6539\u53D8\u884C\u6570\uFF0C\u672C\u7248\u672C\u8BF7\u5148\u9009\u4E2D\u8981\u6E05\u7406\u7684\u6BB5\u843D\u518D\u6267\u884C");
+    if (cleanedText !== sourceText) {
+      // B-01：选区与整篇都必须在预处理改变文本长度/行数时中止。
+      // changes 在 cleanedText 坐标系计算；若选区路径继续，baseOffset 叠加会错位损坏正文。
+      new obsidian.Notice("预处理会改变文本长度或行数，已中止；请关闭 HTML 清理，或先手动清理后再试", 8e3);
       return;
     }
     const prepared = prepare(cleanedText, {
@@ -738,7 +742,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
         return;
       }
       try {
-        const written = applyChanges(editor, changes, baseOffset);
+        const written = applyChangesWithPreflight(this.app, view.file ?? null, editor, changes, baseOffset);
         diag("format: 应用完成", { written, changes: changes.length });
         new obsidian.Notice(
           `\u5DF2\u5199\u5165 ${written} \u5904\u4FEE\u6539${usageText ? `\uFF1B${usageText}` : ""}\uFF0C\u6309 Ctrl+Z \u53EF\u6574\u4F53\u64A4\u9500`
@@ -788,7 +792,12 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
     setting?.openTabById("color-format");
   }
 };
-async function runLocalFormat(plugin: any, preset: any, editor: any, hasSelection: any, selection: any, selFrom: any) {
+function applyChangesWithPreflight(app: any, file: any, editor: any, changes: any, baseOffset: any = 0) {
+  editorWritePreflight(app, file);
+  return applyChanges(editor, changes, baseOffset);
+}
+
+async function runLocalFormat(plugin: any, preset: any, editor: any, hasSelection: any, selection: any, selFrom: any, file: any = null) {
   const sourceText = hasSelection ? selection : editor.getValue();
   const baseOffset = hasSelection ? selFrom : 0;
   const docBefore = editor.getValue();
@@ -820,7 +829,8 @@ async function runLocalFormat(plugin: any, preset: any, editor: any, hasSelectio
     return;
   }
   try {
-    const written = applyChanges(editor, changes, baseOffset);
+    const targetFile = file ?? plugin.app?.workspace?.getActiveFile?.() ?? null;
+    const written = applyChangesWithPreflight(plugin.app, targetFile, editor, changes, baseOffset);
     new obsidian.Notice(`\u5DF2\u5199\u5165 ${written} \u5904\u4FEE\u6539\uFF08\u672C\u5730\u89C4\u5219\uFF0C\u672A\u6D88\u8017 Token\uFF09\uFF0C\u6309 Ctrl+Z \u53EF\u6574\u4F53\u64A4\u9500`);
   } catch (e: any) {
     new obsidian.Notice(`\u5199\u56DE\u5931\u8D25\uFF0C\u6B63\u6587\u672A\u6539\u52A8\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
@@ -861,6 +871,6 @@ function rejectSummary(rejected: any, skipped: any = [], locate: any) {
   return lines.join("\n");
 }
 
-export { PRESET_OF, presetOf, ColorFormatPlugin, runLocalFormat, KIND_ADVICE, rejectSummary };
+export { PRESET_OF, presetOf, ColorFormatPlugin, runLocalFormat, applyChangesWithPreflight, KIND_ADVICE, rejectSummary };
 
 export default ColorFormatPlugin;

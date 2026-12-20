@@ -5,6 +5,7 @@ import { ReportModal } from "../ui/reportModal";
 import { OrganizerPreviewModal } from "../ui/organizerModal";
 import {
   DEFAULT_ORGANIZER_BACKUP_DIR,
+  ORGANIZER_BACKUP_MANIFEST_NAME,
   formatOrganizerReport,
   isFileExplorerMenuSource,
   planOrganizer,
@@ -122,7 +123,11 @@ function createVaultOrganizerIO(plugin: any) {
   const path = nodePath();
   const basePath = typeof app.vault.adapter?.getBasePath === "function" ? app.vault.adapter.getBasePath() : "";
   const organizerSettings = defaultOrganizerSettings(plugin);
-  const backupSetting = String(organizerSettings.backupDir || DEFAULT_ORGANIZER_BACKUP_DIR).trim() || DEFAULT_ORGANIZER_BACKUP_DIR;
+  const rawBackupSetting = String(organizerSettings.backupDir || DEFAULT_ORGANIZER_BACKUP_DIR).trim() || DEFAULT_ORGANIZER_BACKUP_DIR;
+  // 双保险：即使绕过设置合并直接调用运行时，也不把备份写进 .obsidian/plugins。
+  const backupSetting = /(^|\/)\.obsidian\/plugins(\/|$)/i.test(rawBackupSetting.replace(/\\/g, "/"))
+    ? DEFAULT_ORGANIZER_BACKUP_DIR
+    : rawBackupSetting;
 
   function resolveBackupRoot() {
     if (!fs || !path) throw new Error("桌面文件系统模块不可用");
@@ -131,7 +136,8 @@ function createVaultOrganizerIO(plugin: any) {
   }
   function resolveTempRoot() {
     if (!fs || !path) throw new Error("桌面文件系统模块不可用");
-    return path.join(basePath || ".", ".obsidian", "plugins", "color-format", ".tmp");
+    // 临时目录也迁出插件目录（与备份同属 _backups/doc-organizer/.tmp）
+    return path.join(basePath || ".", "_backups", "doc-organizer", ".tmp");
   }
   function toBytes(input: any) {
     if (input instanceof Uint8Array) return input;
@@ -223,7 +229,7 @@ function createVaultOrganizerIO(plugin: any) {
         fs.writeFileSync(dest, bytes);
         manifest.push({ path: rel, bytes: bytes.byteLength });
       }
-      fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ createdAt: new Date().toISOString(), files: manifest }, null, 2), "utf8");
+      fs.writeFileSync(path.join(dir, ORGANIZER_BACKUP_MANIFEST_NAME), JSON.stringify({ createdAt: new Date().toISOString(), files: manifest }, null, 2), "utf8");
       return dir;
     },
     async stageFiles(entries: any[]) {
@@ -274,6 +280,7 @@ async function executeOrganizerFinal(plugin: any, plan: any) {
   return report;
 }
 
+export { createVaultOrganizerIO };
 export async function runOrganizerForTarget(plugin: any, target: any) {
   try {
     diag("organizer: 开始", { target: target?.path || "", isFolder: isFolderTarget(target) });

@@ -60,15 +60,14 @@ var DEFAULT_SETTINGS = {
 function mergeSettings(raw: any) {
   const s = raw ?? {};
   const legacyModel = s.model;
-  const legacyKey = typeof legacyModel?.apiKey === "string" ? legacyModel.apiKey : "";
   if (legacyModel && "apiKey" in legacyModel) {
+    // 兼容旧数据清理：仅删除入参中的明文 apiKey（迁移判据须由调用方在调用前捕获，见 main.loadSettings）
     delete legacyModel.apiKey;
   }
   return {
     ...DEFAULT_SETTINGS,
     ...s,
     model: pickModel(s.model),
-    ...legacyKey ? { _legacyPlaintextKeyRemoved: true } : {},
     features: { ...DEFAULT_FEATURES, ...s.features ?? {} },
     // 只保留合法的 key，丢弃已删除的功能名（老配置可能残留）
     oneClickPicks: Array.isArray(s.oneClickPicks) ? [...new Set(s.oneClickPicks.filter((k: any) => typeof k === "string"))].filter(
@@ -99,8 +98,16 @@ function pickDocOrganizer(raw: any) {
   return {
     previewBeforeApply: o.previewBeforeApply !== false,
     recursive: o.recursive !== false,
-    backupDir: dir || DEFAULT_ORGANIZER_BACKUP_DIR
+    backupDir: safeOrganizerBackupDir(dir)
   };
+}
+function safeOrganizerBackupDir(dir: any) {
+  const s = String(dir ?? "").trim();
+  if (!s) return DEFAULT_ORGANIZER_BACKUP_DIR;
+  const normalized = s.replace(/\\/g, "/").replace(/^\.\//, "");
+  // 禁止把备份/类似清单写进插件扫描目录；旧默认路径也自动迁移到库根安全目录。
+  if (/(^|\/)\.obsidian\/plugins(\/|$)/i.test(normalized)) return DEFAULT_ORGANIZER_BACKUP_DIR;
+  return s;
 }
 function pickModel(raw: any) {
   const m = raw ?? {};

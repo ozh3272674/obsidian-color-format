@@ -38,6 +38,7 @@ __export(main_exports, {
   ColorFormatPlugin: () => ColorFormatPlugin,
   KIND_ADVICE: () => KIND_ADVICE,
   PRESET_OF: () => PRESET_OF,
+  applyChangesWithPreflight: () => applyChangesWithPreflight,
   default: () => main_default,
   presetOf: () => presetOf,
   rejectSummary: () => rejectSummary,
@@ -209,7 +210,8 @@ function rangeLabel(range2) {
 }
 
 // src/organizer/core.ts
-var DEFAULT_ORGANIZER_BACKUP_DIR = ".obsidian/plugins/color-format/backups/doc-organizer";
+var DEFAULT_ORGANIZER_BACKUP_DIR = "_backups/doc-organizer";
+var ORGANIZER_BACKUP_MANIFEST_NAME = "backup-manifest.json";
 function createEmptyCleanup() {
   return {
     isolatedNumbers: 0,
@@ -1649,7 +1651,6 @@ var DEFAULT_SETTINGS = {
 function mergeSettings(raw) {
   const s = raw ?? {};
   const legacyModel = s.model;
-  const legacyKey = typeof legacyModel?.apiKey === "string" ? legacyModel.apiKey : "";
   if (legacyModel && "apiKey" in legacyModel) {
     delete legacyModel.apiKey;
   }
@@ -1657,7 +1658,6 @@ function mergeSettings(raw) {
     ...DEFAULT_SETTINGS,
     ...s,
     model: pickModel(s.model),
-    ...legacyKey ? { _legacyPlaintextKeyRemoved: true } : {},
     features: { ...DEFAULT_FEATURES, ...s.features ?? {} },
     // 只保留合法的 key，丢弃已删除的功能名（老配置可能残留）
     oneClickPicks: Array.isArray(s.oneClickPicks) ? [...new Set(s.oneClickPicks.filter((k) => typeof k === "string"))].filter(
@@ -1688,8 +1688,15 @@ function pickDocOrganizer(raw) {
   return {
     previewBeforeApply: o.previewBeforeApply !== false,
     recursive: o.recursive !== false,
-    backupDir: dir || DEFAULT_ORGANIZER_BACKUP_DIR
+    backupDir: safeOrganizerBackupDir(dir)
   };
+}
+function safeOrganizerBackupDir(dir) {
+  const s = String(dir ?? "").trim();
+  if (!s) return DEFAULT_ORGANIZER_BACKUP_DIR;
+  const normalized = s.replace(/\\/g, "/").replace(/^\.\//, "");
+  if (/(^|\/)\.obsidian\/plugins(\/|$)/i.test(normalized)) return DEFAULT_ORGANIZER_BACKUP_DIR;
+  return s;
 }
 function pickModel(raw) {
   const m = raw ?? {};
@@ -3912,7 +3919,7 @@ var PreviewView = class extends obsidian.ItemView {
    * 为什么不用 `setValue`：它清空整个缓冲区、且**不进撤销栈**，
    * 用户改错只能去文件恢复里找。`process` 在「读到最新 → 写回」之间是原子的。
    */
-  async writeMarkdown(file, markdown, recompute) {
+  async writeMarkdown(file, markdown, recompute = null) {
     const view = this.findEditorView(file);
     if (view) {
       editorWritePreflight(this.app, file);
@@ -4034,24 +4041,49 @@ var PreviewView = class extends obsidian.ItemView {
     }
     const state = this.plugin.paletteState;
     const palette = resolveEffectivePalette(state[this.theme], state.switches);
+    const options = {
+      background: true,
+      crossLine: state.crossLine !== false,
+      headingStyle: state.headingStyle ?? "digit"
+    };
     let changed = false;
-    let out = { markdown: "", changed: false };
-    await this.app.vault.process(file, (data) => {
-      out = applyPaletteToMarkdown(data, palette, {
-        background: true,
-        crossLine: state.crossLine !== false,
-        headingStyle: state.headingStyle ?? "digit"
-      });
-      changed = out.changed && out.markdown !== data;
-      return out.markdown;
-    });
-    if (!changed) {
+    let applied = false;
+    let fromEditor = false;
+    try {
+      const view = this.findEditorView(file);
+      if (view) {
+        fromEditor = true;
+        const source = typeof view.editor.getValue === "function" ? view.editor.getValue() : "";
+        const out = applyPaletteToMarkdown(source, palette, options);
+        changed = out.changed && out.markdown !== source;
+        if (!changed) {
+          new obsidian.Notice("\u6CA1\u6709\u53EF\u5199\u5165\u7684\u5185\u5BB9\uFF08\u6574\u7BC7\u90FD\u5728\u4EE3\u7801\u5757\u6216\u5DF2\u662F\u6700\u65B0\uFF09");
+          return;
+        }
+        const res = await this.writeMarkdown(file, out.markdown);
+        applied = res?.applied !== false;
+      } else {
+        const res = await this.writeMarkdown(file, "", (data) => {
+          const out = applyPaletteToMarkdown(data, palette, options);
+          changed = out.changed && out.markdown !== data;
+          return changed ? { applied: true, markdown: out.markdown } : { applied: false };
+        });
+        applied = res?.applied !== false;
+      }
+    } catch (e) {
+      diag("palette: \u914D\u8272\u4FDD\u5B58\u5931\u8D25", { error: errText(e) });
+      new obsidian.Notice(`\u5199\u5165\u5931\u8D25\uFF0C\u539F\u6587\u672A\u6539\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
+      return;
+    }
+    if (!applied || !changed) {
       new obsidian.Notice("\u6CA1\u6709\u53EF\u5199\u5165\u7684\u5185\u5BB9\uFF08\u6574\u7BC7\u90FD\u5728\u4EE3\u7801\u5757\u6216\u5DF2\u662F\u6700\u65B0\uFF09");
       return;
     }
-    const view = this.findEditorView(file);
-    if (view) view.editor.setValue(out.markdown);
-    new obsidian.Notice("\u5DF2\u5199\u5165\u914D\u8272\uFF0CCtrl+Z \u53EF\u64A4\u9500\uFF08\u4E5F\u53EF\u5728\u6587\u4EF6\u6062\u590D\u91CC\u627E\u56DE\u65E7\u7248\u672C\uFF09");
+    if (fromEditor) {
+      new obsidian.Notice("\u5DF2\u5199\u5165\u914D\u8272\uFF0CCtrl+Z \u53EF\u64A4\u9500\uFF08\u4E5F\u53EF\u5728\u6587\u4EF6\u6062\u590D\u91CC\u627E\u56DE\u65E7\u7248\u672C\uFF09");
+    } else {
+      new obsidian.Notice("\u5DF2\u5199\u5165\u914D\u8272\uFF08\u53EF\u5728\u6587\u4EF6\u6062\u590D\u91CC\u627E\u56DE\u65E7\u7248\u672C\uFF09");
+    }
     await this.renderPreview();
   }
 };
@@ -4308,8 +4340,8 @@ function buildLayout() {
               kind: "text",
               path: "docOrganizer.backupDir",
               name: "\u5907\u4EFD\u76EE\u5F55",
-              desc: "\u5220\u9664\u6216\u8986\u76D6\u524D\u5148\u628A\u6E90\u6587\u4EF6\u4E0E\u5C06\u88AB\u8986\u76D6\u7684\u76EE\u6807\u5907\u4EFD\u5230\u8BE5\u76EE\u5F55\uFF08\u76F8\u5BF9\u5E93\u6839\u8DEF\u5F84\uFF0C\u6216\u7EDD\u5BF9\u8DEF\u5F84\uFF09\uFF1B\u9ED8\u8BA4\u5728\u63D2\u4EF6\u76EE\u5F55\u4E0B\u3002",
-              placeholder: ".obsidian/plugins/color-format/backups/doc-organizer",
+              desc: "\u5220\u9664\u6216\u8986\u76D6\u524D\u5148\u628A\u6E90\u6587\u4EF6\u4E0E\u5C06\u88AB\u8986\u76D6\u7684\u76EE\u6807\u5907\u4EFD\u5230\u8BE5\u76EE\u5F55\uFF08\u76F8\u5BF9\u5E93\u6839\u8DEF\u5F84\uFF0C\u6216\u7EDD\u5BF9\u8DEF\u5F84\uFF09\uFF1B\u9ED8\u8BA4\u5728\u5E93\u6839 _backups/doc-organizer\uFF08\u4E0D\u5728\u63D2\u4EF6\u76EE\u5F55\u5185\uFF09\u3002",
+              placeholder: "_backups/doc-organizer",
               after: "save"
             }
           ]
@@ -9173,7 +9205,8 @@ function createVaultOrganizerIO(plugin) {
   const path = nodePath();
   const basePath = typeof app.vault.adapter?.getBasePath === "function" ? app.vault.adapter.getBasePath() : "";
   const organizerSettings = defaultOrganizerSettings(plugin);
-  const backupSetting = String(organizerSettings.backupDir || DEFAULT_ORGANIZER_BACKUP_DIR).trim() || DEFAULT_ORGANIZER_BACKUP_DIR;
+  const rawBackupSetting = String(organizerSettings.backupDir || DEFAULT_ORGANIZER_BACKUP_DIR).trim() || DEFAULT_ORGANIZER_BACKUP_DIR;
+  const backupSetting = /(^|\/)\.obsidian\/plugins(\/|$)/i.test(rawBackupSetting.replace(/\\/g, "/")) ? DEFAULT_ORGANIZER_BACKUP_DIR : rawBackupSetting;
   function resolveBackupRoot() {
     if (!fs || !path) throw new Error("\u684C\u9762\u6587\u4EF6\u7CFB\u7EDF\u6A21\u5757\u4E0D\u53EF\u7528");
     if (path.isAbsolute(backupSetting)) return backupSetting;
@@ -9181,7 +9214,7 @@ function createVaultOrganizerIO(plugin) {
   }
   function resolveTempRoot() {
     if (!fs || !path) throw new Error("\u684C\u9762\u6587\u4EF6\u7CFB\u7EDF\u6A21\u5757\u4E0D\u53EF\u7528");
-    return path.join(basePath || ".", ".obsidian", "plugins", "color-format", ".tmp");
+    return path.join(basePath || ".", "_backups", "doc-organizer", ".tmp");
   }
   function toBytes2(input) {
     if (input instanceof Uint8Array) return input;
@@ -9273,7 +9306,7 @@ function createVaultOrganizerIO(plugin) {
         fs.writeFileSync(dest, bytes);
         manifest.push({ path: rel, bytes: bytes.byteLength });
       }
-      fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({ createdAt: (/* @__PURE__ */ new Date()).toISOString(), files: manifest }, null, 2), "utf8");
+      fs.writeFileSync(path.join(dir, ORGANIZER_BACKUP_MANIFEST_NAME), JSON.stringify({ createdAt: (/* @__PURE__ */ new Date()).toISOString(), files: manifest }, null, 2), "utf8");
       return dir;
     },
     async stageFiles(entries) {
@@ -9567,9 +9600,9 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
   }
   async loadSettings() {
     const raw = await this.loadData();
+    const hadPlaintextKey = Boolean(raw?.model && Object.prototype.hasOwnProperty.call(raw.model, "apiKey"));
     this.settings = mergeSettings(raw);
-    const rawModel = raw?.model;
-    if (rawModel && "apiKey" in rawModel) {
+    if (hadPlaintextKey) {
       await this.saveSettings();
       new obsidian9.Notice("\u5DF2\u4ECE data.json \u79FB\u9664\u660E\u6587\u4FDD\u5B58\u7684 API Key\uFF0C\u8BF7\u5728\u8BBE\u7F6E\u9875\u91CD\u65B0\u586B\u5199");
       diag("plugin: \u5DF2\u79FB\u9664\u65E7\u7248\u660E\u6587 apiKey", {});
@@ -9918,7 +9951,7 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
       return;
     }
     if (isLocalOnlyPreset(preset)) {
-      await runLocalFormat(this, preset, editor, hasSelection, selection, selFrom);
+      await runLocalFormat(this, preset, editor, hasSelection, selection, selFrom, view.file ?? null);
       return;
     }
     const apiKey = this.resolveApiKey();
@@ -9972,8 +10005,8 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
       }
     }
     const cleanedText = preProcess(sourceText, { cleanHtml: features.htmlClean });
-    if (cleanedText !== sourceText && !hasSelection) {
-      new obsidian9.Notice("\u6574\u7BC7\u9884\u5904\u7406\u4F1A\u6539\u53D8\u884C\u6570\uFF0C\u672C\u7248\u672C\u8BF7\u5148\u9009\u4E2D\u8981\u6E05\u7406\u7684\u6BB5\u843D\u518D\u6267\u884C");
+    if (cleanedText !== sourceText) {
+      new obsidian9.Notice("\u9884\u5904\u7406\u4F1A\u6539\u53D8\u6587\u672C\u957F\u5EA6\u6216\u884C\u6570\uFF0C\u5DF2\u4E2D\u6B62\uFF1B\u8BF7\u5173\u95ED HTML \u6E05\u7406\uFF0C\u6216\u5148\u624B\u52A8\u6E05\u7406\u540E\u518D\u8BD5", 8e3);
       return;
     }
     const prepared = prepare(cleanedText, {
@@ -10097,7 +10130,7 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
         return;
       }
       try {
-        const written = applyChanges(editor, changes, baseOffset);
+        const written = applyChangesWithPreflight(this.app, view.file ?? null, editor, changes, baseOffset);
         diag("format: \u5E94\u7528\u5B8C\u6210", { written, changes: changes.length });
         new obsidian9.Notice(
           `\u5DF2\u5199\u5165 ${written} \u5904\u4FEE\u6539${usageText ? `\uFF1B${usageText}` : ""}\uFF0C\u6309 Ctrl+Z \u53EF\u6574\u4F53\u64A4\u9500`
@@ -10147,7 +10180,11 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
     setting?.openTabById("color-format");
   }
 };
-async function runLocalFormat(plugin, preset, editor, hasSelection, selection, selFrom) {
+function applyChangesWithPreflight(app, file, editor, changes, baseOffset = 0) {
+  editorWritePreflight(app, file);
+  return applyChanges(editor, changes, baseOffset);
+}
+async function runLocalFormat(plugin, preset, editor, hasSelection, selection, selFrom, file = null) {
   const sourceText = hasSelection ? selection : editor.getValue();
   const baseOffset = hasSelection ? selFrom : 0;
   const docBefore = editor.getValue();
@@ -10179,7 +10216,8 @@ async function runLocalFormat(plugin, preset, editor, hasSelection, selection, s
     return;
   }
   try {
-    const written = applyChanges(editor, changes, baseOffset);
+    const targetFile = file ?? plugin.app?.workspace?.getActiveFile?.() ?? null;
+    const written = applyChangesWithPreflight(plugin.app, targetFile, editor, changes, baseOffset);
     new obsidian9.Notice(`\u5DF2\u5199\u5165 ${written} \u5904\u4FEE\u6539\uFF08\u672C\u5730\u89C4\u5219\uFF0C\u672A\u6D88\u8017 Token\uFF09\uFF0C\u6309 Ctrl+Z \u53EF\u6574\u4F53\u64A4\u9500`);
   } catch (e) {
     new obsidian9.Notice(`\u5199\u56DE\u5931\u8D25\uFF0C\u6B63\u6587\u672A\u6539\u52A8\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);

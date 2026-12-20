@@ -1,11 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { loadMain, obsidianStub } from "../_harness.mjs";
 
 const cf = loadMain();
 const enc = new TextEncoder();
 const bytesOf = (s) => enc.encode(s);
-const settings = { previewBeforeApply: true, recursive: true, backupDir: ".obsidian/plugins/color-format/backups/doc-organizer" };
+const settings = { previewBeforeApply: true, recursive: true, backupDir: "_backups/doc-organizer" };
 
 function planSingle(path, text, existingPaths = []) {
   return cf.planOrganizer({
@@ -661,9 +664,13 @@ test("organizer: 作者的话分隔线变体与多章合并（正文开始/正�
 test("organizer: 设置默认值、旧配置兼容与设置页新 tab", () => {
   assert.equal(cf.DEFAULT_SETTINGS.docOrganizer.previewBeforeApply, true);
   assert.equal(cf.DEFAULT_SETTINGS.docOrganizer.recursive, true);
-  assert.ok(cf.DEFAULT_SETTINGS.docOrganizer.backupDir.includes("backups/doc-organizer"));
+  assert.equal(cf.DEFAULT_SETTINGS.docOrganizer.backupDir, "_backups/doc-organizer");
   const merged = cf.mergeSettings({});
   assert.deepEqual(merged.docOrganizer, cf.DEFAULT_SETTINGS.docOrganizer);
+  const migrated = cf.mergeSettings({ docOrganizer: { backupDir: ".obsidian/plugins/color-format/backups/doc-organizer" } });
+  assert.equal(migrated.docOrganizer.backupDir, "_backups/doc-organizer");
+  const dangerous = cf.mergeSettings({ docOrganizer: { backupDir: "D:/vault/.obsidian/plugins/foo/backups" } });
+  assert.equal(dangerous.docOrganizer.backupDir, "_backups/doc-organizer");
   const custom = cf.mergeSettings({ docOrganizer: { previewBeforeApply: false, recursive: false, backupDir: " 我的备份 " } });
   assert.equal(custom.docOrganizer.previewBeforeApply, false);
   assert.equal(custom.docOrganizer.recursive, false);
@@ -678,6 +685,28 @@ test("organizer: 设置默认值、旧配置兼容与设置页新 tab", () => {
   assert.equal(cf.isFileExplorerMenuSource("file-explorer-context-menu"), true);
   assert.equal(cf.isFileExplorerMenuSource("file-explorer"), true);
   assert.equal(cf.isFileExplorerMenuSource("editor-menu"), false);
+});
+
+test("organizer: 默认备份/临时目录迁出插件目录，备份清单改名 backup-manifest.json", async () => {
+  assert.equal(cf.DEFAULT_ORGANIZER_BACKUP_DIR, "_backups/doc-organizer");
+  assert.equal(cf.ORGANIZER_BACKUP_MANIFEST_NAME, "backup-manifest.json");
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "color-format-organizer-"));
+  try {
+    const plugin = {
+      app: { vault: { adapter: { getBasePath: () => temp } } },
+      settings: { docOrganizer: { backupDir: cf.DEFAULT_ORGANIZER_BACKUP_DIR } },
+    };
+    const io = cf.createVaultOrganizerIO(plugin);
+    const backupDir = await io.backupFiles([{ path: "作品/第1章.md", bytes: bytesOf("正文") }]);
+    assert.ok(backupDir.startsWith(path.join(temp, "_backups", "doc-organizer")));
+    assert.deepEqual(fs.readdirSync(backupDir).sort(), ["backup-manifest.json", "作品"]);
+    assert.equal(fs.existsSync(path.join(backupDir, "manifest.json")), false);
+    const stageDir = await io.stageFiles([{ path: "作品/第1章.md", bytes: bytesOf("正文") }]);
+    assert.ok(stageDir.includes(path.join("_backups", "doc-organizer", ".tmp")));
+    assert.equal(stageDir.includes(path.join(".obsidian", "plugins")), false);
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
 });
 
 test("organizer: 文件栏右键菜单注册——仅 .md/文件夹显示「一键整理」", () => {

@@ -822,7 +822,7 @@ var PreviewView = class extends obsidian.ItemView {
    * 为什么不用 `setValue`：它清空整个缓冲区、且**不进撤销栈**，
    * 用户改错只能去文件恢复里找。`process` 在「读到最新 → 写回」之间是原子的。
    */
-  async writeMarkdown(file: any, markdown: any, recompute: any) {
+  async writeMarkdown(file: any, markdown: any, recompute: any = null) {
     const view = this.findEditorView(file);
     if (view) {
       // D-04/M11：先确认磁盘文件可写，再改编辑器缓冲区，避免只读文件被事务改掉标题后才在保存阶段失败。
@@ -948,24 +948,51 @@ var PreviewView = class extends obsidian.ItemView {
     }
     const state = this.plugin.paletteState;
     const palette = resolveEffectivePalette(state[this.theme], state.switches);
+    const options = {
+      background: true,
+      crossLine: state.crossLine !== false,
+      headingStyle: state.headingStyle ?? "digit"
+    };
     let changed = false;
-    let out = { markdown: "", changed: false };
-    await this.app.vault.process(file, (data: any) => {
-      out = applyPaletteToMarkdown(data, palette, {
-        background: true,
-        crossLine: state.crossLine !== false,
-        headingStyle: state.headingStyle ?? "digit"
-      });
-      changed = out.changed && out.markdown !== data;
-      return out.markdown;
-    });
-    if (!changed) {
+    let applied = false;
+    let fromEditor = false;
+    try {
+      const view = this.findEditorView(file);
+      if (view) {
+        // B-02：编辑器开着时按缓冲区计算，走 writeMarkdown 的只读预检 + editor.transaction，
+        // 不读磁盘旧内容、不 setValue 覆盖未保存改动，并可 Ctrl+Z 撤销。
+        fromEditor = true;
+        const source = typeof view.editor.getValue === "function" ? view.editor.getValue() : "";
+        const out = applyPaletteToMarkdown(source, palette, options);
+        changed = out.changed && out.markdown !== source;
+        if (!changed) {
+          new obsidian.Notice("\u6CA1\u6709\u53EF\u5199\u5165\u7684\u5185\u5BB9\uFF08\u6574\u7BC7\u90FD\u5728\u4EE3\u7801\u5757\u6216\u5DF2\u662F\u6700\u65B0\uFF09");
+          return;
+        }
+        const res = await this.writeMarkdown(file, out.markdown);
+        applied = res?.applied !== false;
+      } else {
+        const res = await this.writeMarkdown(file, "", (data: any) => {
+          const out = applyPaletteToMarkdown(data, palette, options);
+          changed = out.changed && out.markdown !== data;
+          return changed ? { applied: true, markdown: out.markdown } : { applied: false };
+        });
+        applied = res?.applied !== false;
+      }
+    } catch (e: any) {
+      diag("palette: \u914D\u8272\u4FDD\u5B58\u5931\u8D25", { error: errText(e) });
+      new obsidian.Notice(`\u5199\u5165\u5931\u8D25\uFF0C\u539F\u6587\u672A\u6539\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
+      return;
+    }
+    if (!applied || !changed) {
       new obsidian.Notice("\u6CA1\u6709\u53EF\u5199\u5165\u7684\u5185\u5BB9\uFF08\u6574\u7BC7\u90FD\u5728\u4EE3\u7801\u5757\u6216\u5DF2\u662F\u6700\u65B0\uFF09");
       return;
     }
-    const view = this.findEditorView(file);
-    if (view) view.editor.setValue(out.markdown);
-    new obsidian.Notice("\u5DF2\u5199\u5165\u914D\u8272\uFF0CCtrl+Z \u53EF\u64A4\u9500\uFF08\u4E5F\u53EF\u5728\u6587\u4EF6\u6062\u590D\u91CC\u627E\u56DE\u65E7\u7248\u672C\uFF09");
+    if (fromEditor) {
+      new obsidian.Notice("\u5DF2\u5199\u5165\u914D\u8272\uFF0CCtrl+Z \u53EF\u64A4\u9500\uFF08\u4E5F\u53EF\u5728\u6587\u4EF6\u6062\u590D\u91CC\u627E\u56DE\u65E7\u7248\u672C\uFF09");
+    } else {
+      new obsidian.Notice("\u5DF2\u5199\u5165\u914D\u8272\uFF08\u53EF\u5728\u6587\u4EF6\u6062\u590D\u91CC\u627E\u56DE\u65E7\u7248\u672C\uFF09");
+    }
     await this.renderPreview();
   }
 };

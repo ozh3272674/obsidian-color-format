@@ -1,4 +1,105 @@
 import { redactKey } from "./keyActions";
+import { localDay } from "../pipeline/usageLedger";
+/**
+ * 余额记录与「余额推算用量」（2026-12-20 新增）。
+ *
+ * 用途：把每次成功查到余额的数字按时间记下来（打开时 / 关闭时 / 手动刷新），
+ * 相邻两条相比，余额减少的差额计为用量（增加视为充值或调整，记 0）。
+ * 这只是估算：充值、赠送额度、多设备共用、计费延迟等都会让结果偏离真实用量。
+ */
+var MAX_BALANCE_HISTORY = 300;
+var BALANCE_SOURCE_LABELS: Record<string, string> = {
+  start: "打开时",
+  quit: "关闭时",
+  manual: "手动刷新",
+  auto: "自动刷新",
+};
+function balanceSourceLabel(source: any) {
+  return BALANCE_SOURCE_LABELS[String(source)] ?? "查询";
+}
+function roundMoney(v: any) {
+  return Math.round(Number(v) * 100) / 100;
+}
+/** 清洗余额历史：去掉非法项、按时间升序、最多保留最近 max 条 */
+function sanitizeBalanceHistory(raw: any, max: any = MAX_BALANCE_HISTORY) {
+  if (!Array.isArray(raw)) return [];
+  const out: any[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const o: any = item;
+    const atMs = Date.parse(String(o.at ?? ""));
+    if (!Number.isFinite(atMs)) continue;
+    const source = typeof o.source === "string" && o.source ? o.source : "auto";
+    const totalsRaw = o.totals && typeof o.totals === "object" ? o.totals : {};
+    const totals: any = {};
+    for (const [cur, v] of Object.entries(totalsRaw as Record<string, any>)) {
+      const curKey = String(cur).trim().toUpperCase();
+      if (!curKey) continue;
+      const n = typeof v === "number" ? v : Number(v);
+      if (!Number.isFinite(n)) continue;
+      totals[curKey] = roundMoney(n);
+    }
+    if (Object.keys(totals).length === 0) continue;
+    out.push({ at: new Date(atMs).toISOString(), source, totals });
+  }
+  out.sort((a: any, b: any) => Date.parse(a.at) - Date.parse(b.at));
+  return out.slice(-max);
+}
+function balanceRecordOf(snapshot: any, source: any, atOverride?: any) {
+  const at = String(atOverride || snapshot?.updatedAt || (/* @__PURE__ */ new Date()).toISOString());
+  const totals: any = {};
+  for (const info of snapshot?.infos ?? []) {
+    if (!info || typeof info.currency !== "string" || !info.currency) continue;
+    const n = Number(info.total);
+    if (!Number.isFinite(n)) continue;
+    totals[info.currency.toUpperCase()] = roundMoney(n);
+  }
+  return { at, source: typeof source === "string" && source ? source : "auto", totals };
+}
+function appendBalanceRecord(history: any, snapshot: any, source: any, max: any = MAX_BALANCE_HISTORY) {
+  const clean = sanitizeBalanceHistory(history, max);
+  const rec = balanceRecordOf(snapshot, source);
+  if (Object.keys(rec.totals).length === 0) return clean;
+  return [...clean, rec].slice(-max);
+}
+/**
+ * 余额推算用量：相邻两条记录的差额（仅当后一条更少时计为用量）。
+ * 差额归属到后一次记录所在的本地日期与月份。
+ */
+function computeBalanceUsage(history: any, now: any = /* @__PURE__ */ new Date()) {
+  const list = sanitizeBalanceHistory(history);
+  const today = localDay(now);
+  const month = today.slice(0, 7);
+  const seen = new Set<string>();
+  for (const r of list) for (const c of Object.keys(r.totals)) seen.add(c);
+  const agg = new Map<string, any>();
+  for (const c of seen) agg.set(c, { currency: c, today: 0, month: 0, total: 0 });
+  const intervals: any[] = [];
+  for (let i = 1; i < list.length; i++) {
+    const prev = list[i - 1];
+    const cur = list[i];
+    for (const c of Object.keys(cur.totals)) {
+      if (!(c in prev.totals)) continue;
+      const a = prev.totals[c];
+      const b = cur.totals[c];
+      if (!(a > b)) continue;
+      const amount = roundMoney(a - b);
+      if (!(amount > 0)) continue;
+      const day = localDay(new Date(cur.at));
+      const x = agg.get(c);
+      x.total = roundMoney(x.total + amount);
+      if (day === today) x.today = roundMoney(x.today + amount);
+      if (day.slice(0, 7) === month) x.month = roundMoney(x.month + amount);
+      intervals.push({ currency: c, at: cur.at, day, from: a, to: b, amount });
+    }
+  }
+  return {
+    currencies: [...agg.values()],
+    intervals,
+    records: list.length,
+    lastAt: list.length ? list[list.length - 1].at : "",
+  };
+}
 function balanceUrl(baseUrl: any) {
   let base = baseUrl.trim().replace(/\/+$/, "");
   if (/\/user\/balance$/.test(base)) return base;
@@ -90,4 +191,18 @@ function formatUpdatedAt(iso: any) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-export { balanceUrl, fetchBalance, parseBalance, numOr02, currencySymbol, formatBalance, formatUpdatedAt };
+export {
+  balanceUrl,
+  fetchBalance,
+  parseBalance,
+  numOr02,
+  currencySymbol,
+  formatBalance,
+  formatUpdatedAt,
+  MAX_BALANCE_HISTORY,
+  balanceSourceLabel,
+  sanitizeBalanceHistory,
+  balanceRecordOf,
+  appendBalanceRecord,
+  computeBalanceUsage,
+};

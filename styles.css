@@ -987,6 +987,99 @@ textarea.cf-prompt__box {
   order: 3;
 }
 
+/* 概览花费卡里的「余额推算用量」一行 */
+.cf-cost__usage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: transparent;
+}
+
+.cf-cost__usage-item {
+  font-size: var(--cf-font-sm);
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 「模型与费用 › 用量记录」里的余额推算用量与最近记录 */
+.cf-usage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cf-space-2);
+  margin: 4px 0 10px;
+}
+
+.cf-usage__empty {
+  font-size: var(--cf-font-sm);
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.cf-usage__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cf-space-2);
+}
+
+.cf-usage__cell {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+}
+
+.cf-usage__values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: var(--cf-font-md);
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-usage__records {
+  padding: 8px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: transparent;
+}
+
+.cf-usage__records-title {
+  margin-bottom: 4px;
+  font-size: var(--cf-font-xs);
+  color: var(--text-muted);
+}
+
+.cf-usage__record {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 3px 0;
+  font-size: var(--cf-font-sm);
+  color: var(--text-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-usage__time {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.cf-usage__source {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.cf-usage__totals {
+  color: var(--text-normal);
+}
+
 /* ---------- 报错块 ---------- */
 .cf-settings__error {
   margin: 0 0 var(--cf-space-3);

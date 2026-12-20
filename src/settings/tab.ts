@@ -13,7 +13,7 @@ import { diag, errText } from "../debug/diag";
 import { currentBand, describePricing, resolvePrice, summarizeCost } from "../ai/cost";
 import { formatCost } from "../pipeline/segment";
 import { describeTier } from "../ai/pricingTable";
-import { formatBalance, formatUpdatedAt } from "./balance";
+import { balanceSourceLabel, computeBalanceUsage, formatBalance, formatUpdatedAt } from "./balance";
 import { MAX_SKILL_CHARS } from "../prompt/assemble";
 import { TASK_SECTIONS, resolveTaskSection } from "../prompt/tasks";
 import * as obsidian from "obsidian";
@@ -277,6 +277,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     for (const panel2 of section.panels ?? []) {
       this.safe(bodyEl, `\u9762\u677F\u300C${panel2}\u300D`, () => {
         if (panel2 === "cost-balance") this.renderCostPanel(bodyEl);
+        else if (panel2 === "balance-usage") this.renderBalanceUsage(bodyEl);
       });
     }
     const controls = section.controls ?? [];
@@ -460,6 +461,56 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     refresh.title = "向官方接口查询一次账户余额";
     if (this.balanceBusy) refresh.disabled = true;
     else refresh.addEventListener("click", () => void this.onRefreshBalance());
+    // 余额推算用量（仅本地估算，详情与原理见「模型与费用 › 用量记录」）
+    const usage = computeBalanceUsage(this.plugin.balanceHistory ?? [], new Date());
+    if (usage.currencies.length > 0) {
+      const line = wrap.createDiv({ cls: "cf-cost__usage" });
+      line.createSpan({ cls: "cf-cost__label", text: "余额推算用量（仅供参考）" });
+      for (const cur of usage.currencies) {
+        line.createSpan({
+          cls: "cf-cost__usage-item",
+          text: `${cur.currency} 今日 ${formatBalance(cur.today, cur.currency)} · 本月 ${formatBalance(cur.month, cur.currency)}`,
+        });
+      }
+    }
+  }
+  /** 「模型与费用 › 用量记录」里的动态区块：余额推算用量 + 最近余额记录 */
+  renderBalanceUsage(parent: any) {
+    const history = this.plugin.balanceHistory ?? [];
+    const usage = computeBalanceUsage(history, new Date());
+    const wrap = parent.createDiv({ cls: "cf-usage" });
+    if (!history.length) {
+      wrap.createDiv({
+        cls: "cf-usage__empty",
+        text: "还没有余额记录。开启启动 / 关闭时查询，或点「刷新余额」后会自动记录。",
+      });
+      return;
+    }
+    if (usage.currencies.length === 0) {
+      wrap.createDiv({ cls: "cf-usage__empty", text: "记录里没有可用的余额数字。" });
+      return;
+    }
+    const stats = wrap.createDiv({ cls: "cf-usage__stats" });
+    for (const cur of usage.currencies) {
+      const box = stats.createDiv({ cls: "cf-usage__cell" });
+      box.createDiv({ cls: "cf-cost__label", text: `${cur.currency} · 余额推算用量` });
+      const vals = box.createDiv({ cls: "cf-usage__values" });
+      vals.createSpan({ text: `今日 ${formatBalance(cur.today, cur.currency)}` });
+      vals.createSpan({ text: `本月 ${formatBalance(cur.month, cur.currency)}` });
+      vals.createSpan({ text: `累计 ${formatBalance(cur.total, cur.currency)}` });
+    }
+    const recent = history.slice(-6).reverse();
+    const list = wrap.createDiv({ cls: "cf-usage__records" });
+    list.createDiv({ cls: "cf-usage__records-title", text: `最近余额记录（共 ${history.length} 条）` });
+    for (const rec of recent) {
+      const row = list.createDiv({ cls: "cf-usage__record" });
+      row.createSpan({ cls: "cf-usage__time", text: formatUpdatedAt(rec.at) });
+      row.createSpan({ cls: "cf-usage__source", text: balanceSourceLabel(rec.source) });
+      const totals = Object.keys(rec.totals ?? {})
+        .map((c: string) => formatBalance(rec.totals[c], c))
+        .join(" · ");
+      row.createSpan({ cls: "cf-usage__totals", text: totals });
+    }
   }
   renderOverviewShortcuts(parent: any) {
     const row = parent.createDiv({ cls: "cf-shortcuts" });
@@ -988,14 +1039,11 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    */
   applyAfter(spec: any) {
     if (spec.path === "balanceRefreshMinutes") {
-      this.plugin.applyBalanceTimer();
+      this.plugin.applyBalanceTimer?.();
       return;
     }
-    if (spec.path === "balanceRefreshOnStart") {
-      if (this.plugin.settings.balanceRefreshOnStart) {
-        void this.plugin.refreshBalance({ manual: false });
-      }
-    }
+    // 2026-12-20：启动 / 关闭时查余额由插件在对应时机触发；
+    // 「用量记录」的两个开关保存后没有即时副作用（下一次启动 / 退出才生效）。
   }
   // ---------------- 页脚 ----------------
   /**

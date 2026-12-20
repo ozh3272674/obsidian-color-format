@@ -45,6 +45,7 @@ var DEFAULT_SETTINGS = {
   tokenPrice: { inputMiss: 0, inputHit: 0, output: 0 },
   balanceRefreshMinutes: 30,
   balanceRefreshOnStart: false,
+  balanceRefreshOnQuit: false,
   skillSmartFormat: "",
   taskPrompts: {},
   sectionCollapsed: [],
@@ -85,6 +86,7 @@ function mergeSettings(raw: any) {
     // 自动刷新间隔：只接受 0（关）或 1..1440 分钟；非法值回落到默认 30
     balanceRefreshMinutes: pickRefreshMinutes(s.balanceRefreshMinutes),
     balanceRefreshOnStart: s.balanceRefreshOnStart === true,
+    balanceRefreshOnQuit: s.balanceRefreshOnQuit === true,
     // 自动标注标题：只有显式写 false 才关（老 data.json 里没有这个键 = 保持默认开）
     autoNumberHeadings: s.autoNumberHeadings !== false,
     // 技能提示词超长时截断而不是整篇丢弃——丢掉的后果是「用户改了但没生效」

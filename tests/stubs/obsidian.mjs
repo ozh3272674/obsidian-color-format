@@ -289,7 +289,7 @@ export function requestUrl() {
 export const ICON_IDS = [
   "gauge", "info", "align-left", "palette", "folder-tree", "key-round", "wallet", "compass",
   "chevron-right", "chevron-down", "zap", "alert-triangle", "refresh-cw", "check", "download",
-  "pencil", "file-text", "rotate-ccw", "external-link", "send", "settings",
+  "pencil", "file-text", "rotate-ccw", "external-link", "send", "settings", "history",
 ];
 export function setIcon(el, iconId) {
   setIcon.calls.push({ el, iconId });

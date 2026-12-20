@@ -8,7 +8,7 @@ import { FormatSettingTab } from "./settings/tab";
 import { StatusProgress } from "./ui/statusProgress";
 import { readStoredKey, writeStoredKey } from "./settings/secretStore";
 import { addToLedger, localMonth, sanitizeLedger } from "./pipeline/usageLedger";
-import { fetchBalance } from "./settings/balance";
+import { appendBalanceRecord, fetchBalance, sanitizeBalanceHistory } from "./settings/balance";
 import { REQUEST_TIMEOUT_MS, obsidianFetcher } from "./ai/obsidianFetcher";
 import { preflightReport, prepare, selfCheck } from "./pipeline/controller";
 import { ReportModal } from "./ui/reportModal";
@@ -62,6 +62,8 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
   usageLedger: any = {};
   /** 上次成功查询的余额；null 表示从未成功过（不是「余额为 0」） */
   lastBalance: any = null;
+  /** 余额历史记录（打开时 / 关闭时 / 手动刷新）；用于按余额差额估算用量，落盘在 usage.json */
+  balanceHistory: any[] = [];
   /** 余额查询进行中的闸门：按钮与定时器可能同时触发，只放行一个 */
   balanceInFlight: any = false;
   /** 自动刷新定时器 id；null = 没开 */
@@ -154,10 +156,20 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       this.statusProgress.mount(el);
       this.register(() => this.statusProgress?.finish());
       diag("plugin: \u72B6\u6001\u680F\u8FDB\u5EA6\u5DF2\u6302\u8F7D", {});
-      this.applyBalanceTimer();
+      // 2026-12-20：自动定时刷新已从设置页移除（配置项删除）；只保留启动 / 关闭 / 手动三种查询。
       this.scheduleStartupBalance();
     } catch (e: any) {
       diag("plugin: \u72B6\u6001\u680F\u6302\u8F7D\u5931\u8D25\uFF08\u6392\u7248\u4ECD\u53EF\u7528\uFF09", { error: errText(e) });
+    }
+    try {
+      // 关闭 Obsidian 前再查一次余额（尽力而为：Obsidian 用 Tasks 等待；超时 8 秒后放行退出）。
+      // 官方 API：'quit' 事件在 Workspace 上（obsidian.d.ts: Workspace.on('quit', (tasks: Tasks) => any)）。
+      const ws = (this.app as any)?.workspace;
+      if (ws && typeof ws.on === "function") {
+        this.registerEvent(ws.on("quit", (tasks: any) => this.handleAppQuit(tasks)));
+      }
+    } catch (e: any) {
+      diag("plugin: 退出余额查询事件注册失败", { error: errText(e) });
     }
   }
   onunload() {
@@ -305,10 +317,12 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       this.usageLedger = sanitizeLedger(parsed?.ledger);
       const b = parsed?.balance;
       this.lastBalance = b && Array.isArray(b.infos) ? b : null;
+      this.balanceHistory = sanitizeBalanceHistory(parsed?.history);
     } catch (e: any) {
       diag("usage: \u8D26\u672C\u8BFB\u53D6\u5931\u8D25\uFF0C\u6309\u7A7A\u8D26\u672C\u7EE7\u7EED", { err: errText(e) });
       this.usageLedger = {};
       this.lastBalance = null;
+      this.balanceHistory = [];
     }
   }
   /** 写账本（失败只记日志：账本是辅助信息，不能挡住主流程） */
@@ -316,7 +330,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
     try {
       await this.app.vault.adapter.write(
         this.usagePath(),
-        JSON.stringify({ ledger: this.usageLedger, balance: this.lastBalance }, null, 2)
+        JSON.stringify({ ledger: this.usageLedger, balance: this.lastBalance, history: this.balanceHistory }, null, 2)
       );
     } catch (e: any) {
       diag("usage: \u8D26\u672C\u5199\u5165\u5931\u8D25", { err: errText(e) });
@@ -342,6 +356,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
    */
   async refreshBalance(opts: any = {}) {
     const manual = opts.manual !== false;
+    const source = typeof opts.source === "string" && opts.source ? opts.source : manual ? "manual" : "auto";
     if (this.balanceInFlight) return { ok: false, message: "\u4F59\u989D\u6B63\u5728\u5237\u65B0\uFF0C\u8BF7\u7A0D\u5019" };
     this.balanceInFlight = true;
     try {
@@ -352,14 +367,20 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       });
       if (!res.ok || !res.snapshot) {
         const message = res.message ?? "\u4F59\u989D\u67E5\u8BE2\u5931\u8D25";
-        diag("balance: \u67E5\u8BE2\u5931\u8D25", { manual, message });
+        diag("balance: \u67E5\u8BE2\u5931\u8D25", { manual, source, message });
         return { ok: false, message };
       }
       const snapshot = res.snapshot;
       this.lastBalance = snapshot;
+      // 记录余额历史（打开时 / 关闭时 / 手动刷新）→ 供「用量记录」按差额估算用量
+      try {
+        this.balanceHistory = appendBalanceRecord(this.balanceHistory ?? [], snapshot, source);
+      } catch {
+      }
       await this.persistUsage();
       diag("balance: \u5DF2\u66F4\u65B0", {
         manual,
+        source,
         updatedAt: snapshot.updatedAt,
         infos: snapshot.infos.map((i: any) => `${i.currency} total=${i.total} granted=${i.granted} topped=${i.toppedUp}`)
       });
@@ -371,9 +392,8 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
   /**
    * 起停自动刷新定时器。
    *
-   * 间隔取值：0 关闭；否则按分钟。设置页改完会调它重排，
-   * 插件 unload 时必须 stop —— 不 clearInterval 的定时器在 Obsidian 里
-   * 会在插件禁用后继续跑，对着已卸载的实例调接口。
+   * 2026-12-20：设置页已删除「余额自动刷新间隔」控件，onload 不再调用本方法；
+   * 方法保留仅为兼容既有调用与测试。只在显式调用时生效。
    */
   applyBalanceTimer() {
     if (this.balanceTimer !== null) {
@@ -383,7 +403,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
     const minutes = this.settings.balanceRefreshMinutes;
     if (!(minutes > 0)) return;
     this.balanceTimer = window.setInterval(() => {
-      void this.refreshBalance({ manual: false });
+      void this.refreshBalance({ manual: false, source: "auto" });
     }, minutes * 6e4);
   }
   /** 启动时查一次（设置项开启时）——延迟 8 秒，别和 Obsidian 自己的启动抢带宽 */
@@ -396,8 +416,39 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
     if (!this.settings.model.apiKey.trim()) return;
     this.startupBalanceTimer = window.setTimeout(() => {
       this.startupBalanceTimer = null;
-      void this.refreshBalance({ manual: false });
+      void this.refreshBalance({ manual: false, source: "start" });
     }, 8e3);
+  }
+  /**
+   * Obsidian 退出前（app 'quit' 事件，带 Tasks）：若开启「关闭时查一次余额」，把查询登记为退出任务，
+   * 让 Obsidian 等它完成再退出。官方文档注明 quit 回调仅作 best-effort，不保证一定执行。
+   */
+  handleAppQuit(tasks: any) {
+    try {
+      if (!this.settings.balanceRefreshOnQuit) return;
+      if (!String(this.settings.model?.apiKey ?? "").trim()) return;
+      const run = () => this.refreshBalanceOnQuit(8e3);
+      if (tasks && typeof tasks.add === "function") tasks.add(run);
+      else void run();
+    } catch (e: any) {
+      diag("balance: quit \u5904\u7406\u5931\u8D25", { err: errText(e) });
+    }
+  }
+  /** 退出时查询余额：最多等 timeoutMs 毫秒，超时放行退出（查询仍可能已在路上，但结果可能来不及落盘） */
+  async refreshBalanceOnQuit(timeoutMs: any = 8e3) {
+    let timer: any;
+    try {
+      await Promise.race([
+        this.refreshBalance({ manual: false, source: "quit" }),
+        new Promise<void>((resolve: any) => {
+          timer = window.setTimeout(resolve, timeoutMs);
+        })
+      ]);
+    } catch (e: any) {
+      diag("balance: quit \u67E5\u8BE2\u5931\u8D25", { err: errText(e) });
+    } finally {
+      if (timer !== void 0) window.clearTimeout(timer);
+    }
   }
   /** 本月键（设置页展示用，测试也读它） */
   currentMonth() {

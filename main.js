@@ -1616,6 +1616,7 @@ var DEFAULT_SETTINGS = {
   tokenPrice: { inputMiss: 0, inputHit: 0, output: 0 },
   balanceRefreshMinutes: 30,
   balanceRefreshOnStart: false,
+  balanceRefreshOnQuit: false,
   skillSmartFormat: "",
   taskPrompts: {},
   sectionCollapsed: [],
@@ -1655,6 +1656,7 @@ function mergeSettings(raw) {
     // 自动刷新间隔：只接受 0（关）或 1..1440 分钟；非法值回落到默认 30
     balanceRefreshMinutes: pickRefreshMinutes(s.balanceRefreshMinutes),
     balanceRefreshOnStart: s.balanceRefreshOnStart === true,
+    balanceRefreshOnQuit: s.balanceRefreshOnQuit === true,
     // 自动标注标题：只有显式写 false 才关（老 data.json 里没有这个键 = 保持默认开）
     autoNumberHeadings: s.autoNumberHeadings !== false,
     // 技能提示词超长时截断而不是整篇丢弃——丢掉的后果是「用户改了但没生效」
@@ -4282,26 +4284,6 @@ function buildLayout() {
               link: { label: "GitHub", url: "https://github.com/ssnangua/ColorTxt" }
             },
             {
-              name: "obsidian-editing-toolbar",
-              desc: "\u4EC5\u53C2\u8003\u8BBE\u8BA1\u8303\u5F0F\uFF08\u547D\u4EE4\u5373\u539F\u5B50\u64CD\u4F5C\u3001\u63CF\u8FF0\u5373\u6570\u636E\u3001\u6E32\u67D3\u6309 id \u5206\u53D1\uFF09",
-              link: { label: "GitHub", url: "https://github.com/PKM-er/obsidian-editing-toolbar" }
-            },
-            {
-              name: "easy-typing-obsidian",
-              desc: "\u53C2\u8003\u5176\u8BBE\u7F6E\u9875\u7684\u7248\u5F0F\u7EC4\u7EC7\uFF1Ahero \u533A \u2192 tab \u6761 \u2192 \u5361\u7247\u5F0F\u5206\u8282",
-              link: { label: "GitHub", url: "https://github.com/obsidian-community/easy-typing-obsidian" }
-            },
-            {
-              name: "find-replace-regex",
-              desc: "\u67E5\u627E\u66FF\u6362\u529F\u80FD\u7684\u5339\u914D\u5668 API \u5F62\u6001\u66FE\u53C2\u8003\u6B64\u9879\u76EE\uFF08\u529F\u80FD\u5DF2\u79FB\u9664\uFF09",
-              link: { label: "GitHub", url: "https://github.com/thejusticeman/obsidian-find-replace-regex" }
-            },
-            {
-              name: "OpenCC\uFF08opencc-js\uFF09",
-              desc: "\u7B80\u7E41\u8F6C\u6362\u7684\u8BCD\u8868\u4E0E\u987A\u5E8F\u66FE\u53C2\u8003 OpenCC\uFF08\u529F\u80FD\u5DF2\u79FB\u9664\uFF09",
-              link: { label: "GitHub", url: "https://github.com/BYVoid/OpenCC" }
-            },
-            {
               name: "\u4F5C\u8005",
               desc: "GitHub\uFF1A@ozh3272674",
               link: { label: "GitHub", url: "https://github.com/ozh3272674" }
@@ -4536,59 +4518,37 @@ function buildLayout() {
           controls: []
         },
         {
-          id: "ai-price-advanced",
-          title: "\u9AD8\u7EA7 \xB7 \u5355\u4EF7\u4E0E\u5237\u65B0",
-          icon: "settings",
+          id: "ai-usage-log",
+          title: "\u7528\u91CF\u8BB0\u5F55",
+          icon: "history",
           collapsible: true,
           defaultCollapsed: true,
-          summary: "\u624B\u5DE5\u5355\u4EF7 \xB7 \u5237\u65B0\u95F4\u9694",
+          summary: "\u6253\u5F00 / \u5173\u95ED / \u624B\u52A8\u5237\u65B0\u65F6\u8BB0\u5F55\u4F59\u989D",
+          panels: ["balance-usage"],
           controls: [
-            {
-              kind: "number",
-              path: "tokenPrice.output",
-              name: "\u8F93\u51FA\u4EF7\uFF08\u624B\u5DE5\u8986\u76D6\uFF09",
-              desc: "\u7559 0 \u5373\u6309\u6A21\u578B\u81EA\u52A8\u5339\u914D\uFF1B\u5355\u4F4D\uFF1A\u5143 / \u767E\u4E07 Token\u3002",
-              min: 0,
-              max: 1e5,
-              step: 0.01,
-              after: "save"
-            },
-            {
-              kind: "number",
-              path: "tokenPrice.inputMiss",
-              name: "\u8F93\u5165\u4EF7\uFF08\u672A\u547D\u4E2D\u7F13\u5B58\uFF0C\u624B\u5DE5\u8986\u76D6\uFF09",
-              desc: "\u7559 0 \u5373\u81EA\u52A8\uFF1B\u624B\u586B\u540E\u4E0D\u533A\u5206\u9AD8\u5CF0 / \u7A7A\u95F2\u65F6\u6BB5\u3002",
-              min: 0,
-              max: 1e5,
-              step: 0.01,
-              after: "save"
-            },
-            {
-              kind: "number",
-              path: "tokenPrice.inputHit",
-              name: "\u8F93\u5165\u4EF7\uFF08\u547D\u4E2D\u7F13\u5B58\uFF0C\u624B\u5DE5\u8986\u76D6\uFF09",
-              desc: "\u7559 0 \u5373\u81EA\u52A8\u3002",
-              min: 0,
-              max: 1e5,
-              step: 0.01,
-              after: "save"
-            },
-            {
-              kind: "number",
-              path: "balanceRefreshMinutes",
-              name: "\u4F59\u989D\u81EA\u52A8\u5237\u65B0\u95F4\u9694",
-              desc: "\u5355\u4F4D\u5206\u949F\uFF0C0 \u8868\u793A\u4E0D\u81EA\u52A8\u5237\u65B0\uFF1B\u9ED8\u8BA4 30\u3002",
-              min: 0,
-              max: 1440,
-              step: 5,
-              after: "save"
-            },
             {
               kind: "toggle",
               path: "balanceRefreshOnStart",
               name: "\u542F\u52A8\u65F6\u67E5\u4E00\u6B21\u4F59\u989D",
-              desc: "Obsidian \u542F\u52A8\u540E\u5411\u5B98\u65B9\u63A5\u53E3\u8981\u4E00\u6B21\u4F59\u989D\u3002",
+              desc: "Obsidian \u542F\u52A8\u540E\u8BB0\u5F55\u4E00\u6B21\u4F59\u989D\u3002",
               after: "save"
+            },
+            {
+              kind: "toggle",
+              path: "balanceRefreshOnQuit",
+              name: "\u5173\u95ED\u65F6\u67E5\u4E00\u6B21\u4F59\u989D",
+              desc: "\u5173\u95ED Obsidian \u524D\u518D\u8BB0\u5F55\u4E00\u6B21\u4F59\u989D\uFF08\u9000\u51FA\u65F6\u5C3D\u529B\u6267\u884C\uFF09\u3002",
+              after: "save"
+            }
+          ],
+          info: [
+            {
+              name: "\u8BA1\u7B97\u539F\u7406",
+              desc: "\u76F8\u90BB\u4E24\u6761\u4F59\u989D\u8BB0\u5F55\u76F8\u6BD4\uFF0C\u4F59\u989D\u51CF\u5C11\u7684\u5DEE\u989D\u8BA1\u4E3A\u7528\u91CF\uFF08\u589E\u52A0\u89C6\u4E3A\u5145\u503C\u6216\u8C03\u6574\uFF0C\u8BB0 0\uFF09\uFF1B\u6253\u5F00\u65F6\u3001\u5173\u95ED\u65F6\u3001\u624B\u52A8\u5237\u65B0\u540E\u7684\u4F59\u989D\u90FD\u4F1A\u8BB0\u5165\uFF0C\u5DEE\u989D\u5F52\u5230\u540E\u4E00\u6B21\u8BB0\u5F55\u6240\u5728\u65E5\u671F\u3002"
+            },
+            {
+              name: "\u53EF\u80FD\u4E0D\u51C6\u786E",
+              desc: "\u5145\u503C\u3001\u8D60\u9001\u989D\u5EA6\u53D8\u5316\u3001\u591A\u8BBE\u5907\u540C\u65F6\u4F7F\u7528\u3001\u8BA1\u8D39\u5EF6\u8FDF\u6216\u67E5\u8BE2\u5931\u8D25\u90FD\u4F1A\u8BA9\u5DEE\u989D\u504F\u79BB\u771F\u5B9E\u7528\u91CF\uFF0C\u7ED3\u679C\u4EC5\u4F9B\u53C2\u8003\u3002"
             }
           ]
         },
@@ -5249,6 +5209,94 @@ function modelsUrl(baseUrl) {
 }
 
 // src/settings/balance.ts
+var MAX_BALANCE_HISTORY = 300;
+var BALANCE_SOURCE_LABELS = {
+  start: "\u6253\u5F00\u65F6",
+  quit: "\u5173\u95ED\u65F6",
+  manual: "\u624B\u52A8\u5237\u65B0",
+  auto: "\u81EA\u52A8\u5237\u65B0"
+};
+function balanceSourceLabel(source) {
+  return BALANCE_SOURCE_LABELS[String(source)] ?? "\u67E5\u8BE2";
+}
+function roundMoney(v) {
+  return Math.round(Number(v) * 100) / 100;
+}
+function sanitizeBalanceHistory(raw, max = MAX_BALANCE_HISTORY) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const o = item;
+    const atMs = Date.parse(String(o.at ?? ""));
+    if (!Number.isFinite(atMs)) continue;
+    const source = typeof o.source === "string" && o.source ? o.source : "auto";
+    const totalsRaw = o.totals && typeof o.totals === "object" ? o.totals : {};
+    const totals = {};
+    for (const [cur, v] of Object.entries(totalsRaw)) {
+      const curKey = String(cur).trim().toUpperCase();
+      if (!curKey) continue;
+      const n = typeof v === "number" ? v : Number(v);
+      if (!Number.isFinite(n)) continue;
+      totals[curKey] = roundMoney(n);
+    }
+    if (Object.keys(totals).length === 0) continue;
+    out.push({ at: new Date(atMs).toISOString(), source, totals });
+  }
+  out.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  return out.slice(-max);
+}
+function balanceRecordOf(snapshot, source, atOverride) {
+  const at = String(atOverride || snapshot?.updatedAt || (/* @__PURE__ */ new Date()).toISOString());
+  const totals = {};
+  for (const info of snapshot?.infos ?? []) {
+    if (!info || typeof info.currency !== "string" || !info.currency) continue;
+    const n = Number(info.total);
+    if (!Number.isFinite(n)) continue;
+    totals[info.currency.toUpperCase()] = roundMoney(n);
+  }
+  return { at, source: typeof source === "string" && source ? source : "auto", totals };
+}
+function appendBalanceRecord(history, snapshot, source, max = MAX_BALANCE_HISTORY) {
+  const clean = sanitizeBalanceHistory(history, max);
+  const rec = balanceRecordOf(snapshot, source);
+  if (Object.keys(rec.totals).length === 0) return clean;
+  return [...clean, rec].slice(-max);
+}
+function computeBalanceUsage(history, now = /* @__PURE__ */ new Date()) {
+  const list = sanitizeBalanceHistory(history);
+  const today = localDay(now);
+  const month = today.slice(0, 7);
+  const seen = /* @__PURE__ */ new Set();
+  for (const r of list) for (const c of Object.keys(r.totals)) seen.add(c);
+  const agg = /* @__PURE__ */ new Map();
+  for (const c of seen) agg.set(c, { currency: c, today: 0, month: 0, total: 0 });
+  const intervals = [];
+  for (let i = 1; i < list.length; i++) {
+    const prev = list[i - 1];
+    const cur = list[i];
+    for (const c of Object.keys(cur.totals)) {
+      if (!(c in prev.totals)) continue;
+      const a = prev.totals[c];
+      const b = cur.totals[c];
+      if (!(a > b)) continue;
+      const amount = roundMoney(a - b);
+      if (!(amount > 0)) continue;
+      const day = localDay(new Date(cur.at));
+      const x = agg.get(c);
+      x.total = roundMoney(x.total + amount);
+      if (day === today) x.today = roundMoney(x.today + amount);
+      if (day.slice(0, 7) === month) x.month = roundMoney(x.month + amount);
+      intervals.push({ currency: c, at: cur.at, day, from: a, to: b, amount });
+    }
+  }
+  return {
+    currencies: [...agg.values()],
+    intervals,
+    records: list.length,
+    lastAt: list.length ? list[list.length - 1].at : ""
+  };
+}
 function balanceUrl(baseUrl) {
   let base = baseUrl.trim().replace(/\/+$/, "");
   if (/\/user\/balance$/.test(base)) return base;
@@ -5598,6 +5646,7 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
     for (const panel2 of section.panels ?? []) {
       this.safe(bodyEl, `\u9762\u677F\u300C${panel2}\u300D`, () => {
         if (panel2 === "cost-balance") this.renderCostPanel(bodyEl);
+        else if (panel2 === "balance-usage") this.renderBalanceUsage(bodyEl);
       });
     }
     const controls = section.controls ?? [];
@@ -5773,6 +5822,53 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
     refresh.title = "\u5411\u5B98\u65B9\u63A5\u53E3\u67E5\u8BE2\u4E00\u6B21\u8D26\u6237\u4F59\u989D";
     if (this.balanceBusy) refresh.disabled = true;
     else refresh.addEventListener("click", () => void this.onRefreshBalance());
+    const usage = computeBalanceUsage(this.plugin.balanceHistory ?? [], /* @__PURE__ */ new Date());
+    if (usage.currencies.length > 0) {
+      const line = wrap.createDiv({ cls: "cf-cost__usage" });
+      line.createSpan({ cls: "cf-cost__label", text: "\u4F59\u989D\u63A8\u7B97\u7528\u91CF\uFF08\u4EC5\u4F9B\u53C2\u8003\uFF09" });
+      for (const cur of usage.currencies) {
+        line.createSpan({
+          cls: "cf-cost__usage-item",
+          text: `${cur.currency} \u4ECA\u65E5 ${formatBalance(cur.today, cur.currency)} \xB7 \u672C\u6708 ${formatBalance(cur.month, cur.currency)}`
+        });
+      }
+    }
+  }
+  /** 「模型与费用 › 用量记录」里的动态区块：余额推算用量 + 最近余额记录 */
+  renderBalanceUsage(parent) {
+    const history = this.plugin.balanceHistory ?? [];
+    const usage = computeBalanceUsage(history, /* @__PURE__ */ new Date());
+    const wrap = parent.createDiv({ cls: "cf-usage" });
+    if (!history.length) {
+      wrap.createDiv({
+        cls: "cf-usage__empty",
+        text: "\u8FD8\u6CA1\u6709\u4F59\u989D\u8BB0\u5F55\u3002\u5F00\u542F\u542F\u52A8 / \u5173\u95ED\u65F6\u67E5\u8BE2\uFF0C\u6216\u70B9\u300C\u5237\u65B0\u4F59\u989D\u300D\u540E\u4F1A\u81EA\u52A8\u8BB0\u5F55\u3002"
+      });
+      return;
+    }
+    if (usage.currencies.length === 0) {
+      wrap.createDiv({ cls: "cf-usage__empty", text: "\u8BB0\u5F55\u91CC\u6CA1\u6709\u53EF\u7528\u7684\u4F59\u989D\u6570\u5B57\u3002" });
+      return;
+    }
+    const stats = wrap.createDiv({ cls: "cf-usage__stats" });
+    for (const cur of usage.currencies) {
+      const box = stats.createDiv({ cls: "cf-usage__cell" });
+      box.createDiv({ cls: "cf-cost__label", text: `${cur.currency} \xB7 \u4F59\u989D\u63A8\u7B97\u7528\u91CF` });
+      const vals = box.createDiv({ cls: "cf-usage__values" });
+      vals.createSpan({ text: `\u4ECA\u65E5 ${formatBalance(cur.today, cur.currency)}` });
+      vals.createSpan({ text: `\u672C\u6708 ${formatBalance(cur.month, cur.currency)}` });
+      vals.createSpan({ text: `\u7D2F\u8BA1 ${formatBalance(cur.total, cur.currency)}` });
+    }
+    const recent = history.slice(-6).reverse();
+    const list = wrap.createDiv({ cls: "cf-usage__records" });
+    list.createDiv({ cls: "cf-usage__records-title", text: `\u6700\u8FD1\u4F59\u989D\u8BB0\u5F55\uFF08\u5171 ${history.length} \u6761\uFF09` });
+    for (const rec of recent) {
+      const row = list.createDiv({ cls: "cf-usage__record" });
+      row.createSpan({ cls: "cf-usage__time", text: formatUpdatedAt(rec.at) });
+      row.createSpan({ cls: "cf-usage__source", text: balanceSourceLabel(rec.source) });
+      const totals = Object.keys(rec.totals ?? {}).map((c) => formatBalance(rec.totals[c], c)).join(" \xB7 ");
+      row.createSpan({ cls: "cf-usage__totals", text: totals });
+    }
   }
   renderOverviewShortcuts(parent) {
     const row = parent.createDiv({ cls: "cf-shortcuts" });
@@ -6301,13 +6397,8 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
    */
   applyAfter(spec) {
     if (spec.path === "balanceRefreshMinutes") {
-      this.plugin.applyBalanceTimer();
+      this.plugin.applyBalanceTimer?.();
       return;
-    }
-    if (spec.path === "balanceRefreshOnStart") {
-      if (this.plugin.settings.balanceRefreshOnStart) {
-        void this.plugin.refreshBalance({ manual: false });
-      }
     }
   }
   // ---------------- 页脚 ----------------
@@ -9814,6 +9905,8 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
   usageLedger = {};
   /** 上次成功查询的余额；null 表示从未成功过（不是「余额为 0」） */
   lastBalance = null;
+  /** 余额历史记录（打开时 / 关闭时 / 手动刷新）；用于按余额差额估算用量，落盘在 usage.json */
+  balanceHistory = [];
   /** 余额查询进行中的闸门：按钮与定时器可能同时触发，只放行一个 */
   balanceInFlight = false;
   /** 自动刷新定时器 id；null = 没开 */
@@ -9906,10 +9999,17 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
       this.statusProgress.mount(el);
       this.register(() => this.statusProgress?.finish());
       diag("plugin: \u72B6\u6001\u680F\u8FDB\u5EA6\u5DF2\u6302\u8F7D", {});
-      this.applyBalanceTimer();
       this.scheduleStartupBalance();
     } catch (e) {
       diag("plugin: \u72B6\u6001\u680F\u6302\u8F7D\u5931\u8D25\uFF08\u6392\u7248\u4ECD\u53EF\u7528\uFF09", { error: errText(e) });
+    }
+    try {
+      const ws = this.app?.workspace;
+      if (ws && typeof ws.on === "function") {
+        this.registerEvent(ws.on("quit", (tasks) => this.handleAppQuit(tasks)));
+      }
+    } catch (e) {
+      diag("plugin: \u9000\u51FA\u4F59\u989D\u67E5\u8BE2\u4E8B\u4EF6\u6CE8\u518C\u5931\u8D25", { error: errText(e) });
     }
   }
   onunload() {
@@ -10054,10 +10154,12 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
       this.usageLedger = sanitizeLedger(parsed?.ledger);
       const b = parsed?.balance;
       this.lastBalance = b && Array.isArray(b.infos) ? b : null;
+      this.balanceHistory = sanitizeBalanceHistory(parsed?.history);
     } catch (e) {
       diag("usage: \u8D26\u672C\u8BFB\u53D6\u5931\u8D25\uFF0C\u6309\u7A7A\u8D26\u672C\u7EE7\u7EED", { err: errText(e) });
       this.usageLedger = {};
       this.lastBalance = null;
+      this.balanceHistory = [];
     }
   }
   /** 写账本（失败只记日志：账本是辅助信息，不能挡住主流程） */
@@ -10065,7 +10167,7 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
     try {
       await this.app.vault.adapter.write(
         this.usagePath(),
-        JSON.stringify({ ledger: this.usageLedger, balance: this.lastBalance }, null, 2)
+        JSON.stringify({ ledger: this.usageLedger, balance: this.lastBalance, history: this.balanceHistory }, null, 2)
       );
     } catch (e) {
       diag("usage: \u8D26\u672C\u5199\u5165\u5931\u8D25", { err: errText(e) });
@@ -10091,6 +10193,7 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
    */
   async refreshBalance(opts = {}) {
     const manual = opts.manual !== false;
+    const source = typeof opts.source === "string" && opts.source ? opts.source : manual ? "manual" : "auto";
     if (this.balanceInFlight) return { ok: false, message: "\u4F59\u989D\u6B63\u5728\u5237\u65B0\uFF0C\u8BF7\u7A0D\u5019" };
     this.balanceInFlight = true;
     try {
@@ -10101,14 +10204,19 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
       });
       if (!res.ok || !res.snapshot) {
         const message = res.message ?? "\u4F59\u989D\u67E5\u8BE2\u5931\u8D25";
-        diag("balance: \u67E5\u8BE2\u5931\u8D25", { manual, message });
+        diag("balance: \u67E5\u8BE2\u5931\u8D25", { manual, source, message });
         return { ok: false, message };
       }
       const snapshot = res.snapshot;
       this.lastBalance = snapshot;
+      try {
+        this.balanceHistory = appendBalanceRecord(this.balanceHistory ?? [], snapshot, source);
+      } catch {
+      }
       await this.persistUsage();
       diag("balance: \u5DF2\u66F4\u65B0", {
         manual,
+        source,
         updatedAt: snapshot.updatedAt,
         infos: snapshot.infos.map((i) => `${i.currency} total=${i.total} granted=${i.granted} topped=${i.toppedUp}`)
       });
@@ -10120,9 +10228,8 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
   /**
    * 起停自动刷新定时器。
    *
-   * 间隔取值：0 关闭；否则按分钟。设置页改完会调它重排，
-   * 插件 unload 时必须 stop —— 不 clearInterval 的定时器在 Obsidian 里
-   * 会在插件禁用后继续跑，对着已卸载的实例调接口。
+   * 2026-12-20：设置页已删除「余额自动刷新间隔」控件，onload 不再调用本方法；
+   * 方法保留仅为兼容既有调用与测试。只在显式调用时生效。
    */
   applyBalanceTimer() {
     if (this.balanceTimer !== null) {
@@ -10132,7 +10239,7 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
     const minutes = this.settings.balanceRefreshMinutes;
     if (!(minutes > 0)) return;
     this.balanceTimer = window.setInterval(() => {
-      void this.refreshBalance({ manual: false });
+      void this.refreshBalance({ manual: false, source: "auto" });
     }, minutes * 6e4);
   }
   /** 启动时查一次（设置项开启时）——延迟 8 秒，别和 Obsidian 自己的启动抢带宽 */
@@ -10145,8 +10252,39 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
     if (!this.settings.model.apiKey.trim()) return;
     this.startupBalanceTimer = window.setTimeout(() => {
       this.startupBalanceTimer = null;
-      void this.refreshBalance({ manual: false });
+      void this.refreshBalance({ manual: false, source: "start" });
     }, 8e3);
+  }
+  /**
+   * Obsidian 退出前（app 'quit' 事件，带 Tasks）：若开启「关闭时查一次余额」，把查询登记为退出任务，
+   * 让 Obsidian 等它完成再退出。官方文档注明 quit 回调仅作 best-effort，不保证一定执行。
+   */
+  handleAppQuit(tasks) {
+    try {
+      if (!this.settings.balanceRefreshOnQuit) return;
+      if (!String(this.settings.model?.apiKey ?? "").trim()) return;
+      const run = () => this.refreshBalanceOnQuit(8e3);
+      if (tasks && typeof tasks.add === "function") tasks.add(run);
+      else void run();
+    } catch (e) {
+      diag("balance: quit \u5904\u7406\u5931\u8D25", { err: errText(e) });
+    }
+  }
+  /** 退出时查询余额：最多等 timeoutMs 毫秒，超时放行退出（查询仍可能已在路上，但结果可能来不及落盘） */
+  async refreshBalanceOnQuit(timeoutMs = 8e3) {
+    let timer;
+    try {
+      await Promise.race([
+        this.refreshBalance({ manual: false, source: "quit" }),
+        new Promise((resolve) => {
+          timer = window.setTimeout(resolve, timeoutMs);
+        })
+      ]);
+    } catch (e) {
+      diag("balance: quit \u67E5\u8BE2\u5931\u8D25", { err: errText(e) });
+    } finally {
+      if (timer !== void 0) window.clearTimeout(timer);
+    }
   }
   /** 本月键（设置页展示用，测试也读它） */
   currentMonth() {

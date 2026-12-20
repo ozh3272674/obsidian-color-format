@@ -14,6 +14,7 @@ function fakePlugin(overrides = {}) {
     paletteState: cf.pickPaletteState({}),
     usageLedger: {},
     lastBalance: null,
+    balanceHistory: [],
     isKeyVerified: () => false,
     async saveSettings() {},
     async savePaletteState() {},
@@ -69,6 +70,24 @@ test("设置页 controls: 12 个功能渲染为三态下拉（off/on/included）
     .filter((d) => d.options && Object.keys(d.options).join(",") === "off,on,included");
   assert.equal(stateDropdowns.length, 12, "12 个功能各一个三态下拉");
   assert.ok(stateDropdowns.every((d) => ["off", "on", "included"].includes(d.value)));
+});
+
+test("设置页 display(): 展开用量记录后有余额历史也不报错（概览用量摘要 + 折叠区明细）", () => {
+  const plugin = fakePlugin();
+  const at = (h) => new Date(2026, 11, 19, h, 0, 0).toISOString();
+  plugin.balanceHistory = [
+    cf.balanceRecordOf({ updatedAt: at(8), infos: [{ currency: "CNY", total: 10 }] }, "start"),
+    cf.balanceRecordOf({ updatedAt: at(9), infos: [{ currency: "CNY", total: 9.5 }] }, "manual"),
+    cf.balanceRecordOf({ updatedAt: at(10), infos: [{ currency: "CNY", total: 9 }] }, "quit"),
+  ];
+  plugin.lastBalance = { available: true, infos: [{ currency: "CNY", total: 9 }], updatedAt: at(10) };
+  const tab = new cf.FormatSettingTab({}, plugin);
+  tab.containerEl = obs.elementStub();
+  tab.sectionExplicit.add("ai-usage-log");
+  plugin.settings.sectionCollapsed = [];
+  tab.display();
+  assert.equal(tab.stats.failures, 0);
+  assert.equal(obs.setIcon.unknown.length, 0);
 });
 
 test("设置页 controls: 三态下拉 on/off/included 切换写回 features 与 oneClickPicks", async () => {

@@ -839,41 +839,31 @@ function resolvePages(rawPages: any, sourcePath: any, cleanup: any, baseKey: any
   return resolved;
 }
 
-function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: any) {
-  let decoded: any;
-  if (typeof file.text === "string") {
-    decoded = { text: file.text.replace(/^\uFEFF/, ""), encoding: "UTF-8", hadBom: false };
-  } else {
-    decoded = decodeSourceBytes(file.bytes);
-  }
-  const hadBom = Boolean(decoded.hadBom);
-  const normalized = normalizeLineEndings(decoded.text);
-  const hadCr = /\r/.test(decoded.text);
-  cleanup.frontmatterLines = cleanup.frontmatterLines || 0;
-  const lines = normalized.split("\n");
-  const nonBlankLines = lines.filter((l: any) => l.trim() !== "");
-  const trailingTwoCount = nonBlankLines.filter((l: any) => / {2,}$/.test(l)).length;
-  const uniformTrailingSpaces = nonBlankLines.length >= 3 && trailingTwoCount / nonBlankLines.length >= 0.8;
-  let detectLines = lines;
-  let detectOffset = 0;
+function findFrontmatterEnd(lines: any) {
   if (lines.length > 0 && lines[0].trim() === "---") {
     for (let i = 1; i < lines.length; i += 1) {
-      if (lines[i].trim() === "---" || lines[i].trim() === "...") {
-        detectLines = lines.slice(i + 1);
-        detectOffset = i + 1;
-        break;
-      }
+      if (lines[i].trim() === "---" || lines[i].trim() === "...") return i;
     }
   }
-  const detectedNote = detectAuthorNotePrefix(detectLines);
-  const authorNotePrefix = detectedNote
-    ? { markerLineIndex: detectedNote.markerLineIndex + detectOffset, marker: detectedNote.marker }
-    : null;
-  const rawPages = splitRawPages(lines, cleanup);
-  const markerPages = rawPages.filter((p: any) => p.kind !== "untitled");
-  const hasAuthorNoteOpening = Boolean(authorNotePrefix && markerPages.length >= 1);
+  return -1;
+}
+
+function skipResult(sourcePath: any, common: any, cleanup: any, reason: any): any {
+  return {
+    mode: "skip",
+    sourcePath: normalizePath(sourcePath),
+    encoding: common.encoding,
+    hadBom: common.hadBom,
+    hadCr: common.hadCr,
+    reason,
+    anomalies: [],
+    cleanup: { ...cleanup },
+    sourceText: common.sourceText
+  };
+}
+
+function resolveSourceNameInfo(sourcePath: any, folderName: any) {
   const sourceStem = stripMdExt(basename(sourcePath));
-  const folderName = basename(dirname(sourcePath));
   let nameInfo: any = parseHeadingTitleText(sourceStem);
   const folderSpecial = !nameInfo ? parseFolderSpecialTitle(sourceStem, folderName) : null;
   const folderOrdinal = !nameInfo && !folderSpecial ? parseFolderOrdinalTitle(sourceStem, folderName) : null;
@@ -883,77 +873,13 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
       kind: "cn",
       number: folderOrdinal.number,
       prefaceKind: "",
-      titleText: folderOrdinal.titleText,
+      titleText: folderOrdinal.titleText
     };
   }
-  const firstRaw = rawPages[0];
-  let hasRealOpening = false;
-  if (firstRaw && firstRaw.kind === "untitled") {
-    const tmpClean = createEmptyCleanup();
-    hasRealOpening = buildParagraphs(firstRaw.bodyLines, tmpClean, true).length > 0;
-  }
-  const needRename = !(markerPages.length >= 2 || (markerPages.length >= 1 && hasRealOpening && !hasAuthorNoteOpening));
-  if (!needRename) {
-    const pages = resolvePages(rawPages, sourcePath, cleanup, `${sourcePath}:split`, suggestions, uniformTrailingSpaces, hasAuthorNoteOpening);
-    // 来源元数据 + 异常
-    const anomalies: string[] = [];
-    const cleanupCounts = { ...cleanup };
-    const numbers: any[] = [];
-    for (const p of pages) {
-      if (p.kind === "cn" || p.kind === "en") {
-        if (p.number && p.number > 0) numbers.push(p.number);
-        if (p.needsAiTitle) anomalies.push(`第${p.number}章缺少标题文字，已保留「${p.baseTitle}」（可在预览中勾选 AI 辅助补全）`);
-      }
-    }
-    // 重复章号
-    const counts: any = {};
-    for (const n of numbers) counts[n] = (counts[n] || 0) + 1;
-    const dupNums = Object.keys(counts).filter((k: any) => counts[k] > 1).map(Number).sort((a, b) => a - b);
-    if (dupNums.length > 0) anomalies.push(`重复章号：${dupNums.map((n) => n).join("、")}（已按出现顺序全部保留）`);
-    // 缺号（按数值范围检查）
-    if (numbers.length > 0) {
-      const uniq = [...new Set(numbers)].sort((a, b) => a - b);
-      const missing: number[] = [];
-      const min = uniq[0];
-      const max = uniq[uniq.length - 1];
-      for (let n = min; n <= max; n += 1) if (!uniq.includes(n)) missing.push(n);
-      if (missing.length > 0) anomalies.push(`缺号：${missing.join("、")}（未擅自增补）`);
-    }
-    const expectedBodyChars = pages.map((p: any) => p.paragraphs.join("\n\n")).join("\n\n").replace(/\s+/g, "");
-    const sourceComparableText = normalized.replace(/\s+/g, "");
-    return {
-      mode: "split",
-      sourcePath: normalizePath(sourcePath),
-      encoding: decoded.encoding,
-      hadBom,
-      hadCr,
-      pages,
-      anomalies,
-      cleanup: cleanupCounts,
-      sourceComparableText,
-      expectedBodyChars,
-      sourceText: normalized,
-      rawTitleTasks: pages
-        .filter((p: any) => p.needsAiTitle)
-        .map((p: any) => ({
-          id: p.taskId,
-          sourcePath: normalizePath(sourcePath),
-          pageIndex: p.rawIndex,
-          kind: "title",
-          number: p.number,
-          marker: p.kind === "en" ? `Chapter ${p.number}` : `第${p.number}章`,
-          snippet: p.paragraphs.slice(0, 2).join("\n").slice(0, 1200),
-        })),
-    };
-  }
+  return { sourceStem, nameInfo, folderSpecial, folderOrdinal };
+}
 
-  // 命名规范化模式：仅检查文件名 / H1 标题
-  const frontmatterEnd = (() => {
-    if (lines.length > 0 && lines[0].trim() === "---") {
-      for (let i = 1; i < lines.length; i += 1) if (lines[i].trim() === "---" || lines[i].trim() === "...") return i;
-    }
-    return -1;
-  })();
+function detectRenameHeading(lines: any, frontmatterEnd: any, folderSpecial: any, folderOrdinal: any) {
   let h1Index = -1;
   let h1Info: any = null;
   let firstContentIndex = -1;
@@ -986,6 +912,105 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
       }
     }
   }
+  return { h1Index, h1Info };
+}
+
+function analyzeSplitSource(sourcePath: any, common: any, cleanup: any, rawPages: any, suggestions: any, uniformTrailingSpaces: any, hasAuthorNoteOpening: any): any {
+  const pages = resolvePages(rawPages, sourcePath, cleanup, `${sourcePath}:split`, suggestions, uniformTrailingSpaces, hasAuthorNoteOpening);
+  // 来源元数据 + 异常
+  const anomalies: string[] = [];
+  const cleanupCounts = { ...cleanup };
+  const numbers: any[] = [];
+  for (const p of pages) {
+    if (p.kind === "cn" || p.kind === "en") {
+      if (p.number && p.number > 0) numbers.push(p.number);
+      if (p.needsAiTitle) anomalies.push(`第${p.number}章缺少标题文字，已保留「${p.baseTitle}」（可在预览中勾选 AI 辅助补全）`);
+    }
+  }
+  // 重复章号
+  const counts: any = {};
+  for (const n of numbers) counts[n] = (counts[n] || 0) + 1;
+  const dupNums = Object.keys(counts).filter((k: any) => counts[k] > 1).map(Number).sort((a, b) => a - b);
+  if (dupNums.length > 0) anomalies.push(`重复章号：${dupNums.map((n) => n).join("、")}（已按出现顺序全部保留）`);
+  // 缺号（按数值范围检查）
+  if (numbers.length > 0) {
+    const uniq = [...new Set(numbers)].sort((a, b) => a - b);
+    const missing: number[] = [];
+    const min = uniq[0];
+    const max = uniq[uniq.length - 1];
+    for (let n = min; n <= max; n += 1) if (!uniq.includes(n)) missing.push(n);
+    if (missing.length > 0) anomalies.push(`缺号：${missing.join("、")}（未擅自增补）`);
+  }
+  const expectedBodyChars = pages.map((p: any) => p.paragraphs.join("\n\n")).join("\n\n").replace(/\s+/g, "");
+  const sourceComparableText = common.sourceText.replace(/\s+/g, "");
+  return {
+    mode: "split",
+    sourcePath: normalizePath(sourcePath),
+    encoding: common.encoding,
+    hadBom: common.hadBom,
+    hadCr: common.hadCr,
+    pages,
+    anomalies,
+    cleanup: cleanupCounts,
+    sourceComparableText,
+    expectedBodyChars,
+    sourceText: common.sourceText,
+    rawTitleTasks: pages
+      .filter((p: any) => p.needsAiTitle)
+      .map((p: any) => ({
+        id: p.taskId,
+        sourcePath: normalizePath(sourcePath),
+        pageIndex: p.rawIndex,
+        kind: "title",
+        number: p.number,
+        marker: p.kind === "en" ? `Chapter ${p.number}` : `第${p.number}章`,
+        snippet: p.paragraphs.slice(0, 2).join("\n").slice(0, 1200)
+      }))
+  };
+}
+
+function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: any): any {
+  let decoded: any;
+  if (typeof file.text === "string") {
+    decoded = { text: file.text.replace(/^\uFEFF/, ""), encoding: "UTF-8", hadBom: false };
+  } else {
+    decoded = decodeSourceBytes(file.bytes);
+  }
+  const hadBom = Boolean(decoded.hadBom);
+  const normalized = normalizeLineEndings(decoded.text);
+  const hadCr = /\r/.test(decoded.text);
+  const common = { encoding: decoded.encoding, hadBom, hadCr, sourceText: normalized };
+  cleanup.frontmatterLines = cleanup.frontmatterLines || 0;
+  const lines = normalized.split("\n");
+  const nonBlankLines = lines.filter((l: any) => l.trim() !== "");
+  const trailingTwoCount = nonBlankLines.filter((l: any) => / {2,}$/.test(l)).length;
+  const uniformTrailingSpaces = nonBlankLines.length >= 3 && trailingTwoCount / nonBlankLines.length >= 0.8;
+  const fmClose = findFrontmatterEnd(lines);
+  const detectLines = fmClose >= 0 ? lines.slice(fmClose + 1) : lines;
+  const detectOffset = fmClose >= 0 ? fmClose + 1 : 0;
+  const detectedNote = detectAuthorNotePrefix(detectLines);
+  const authorNotePrefix = detectedNote
+    ? { markerLineIndex: detectedNote.markerLineIndex + detectOffset, marker: detectedNote.marker }
+    : null;
+  const rawPages = splitRawPages(lines, cleanup);
+  const markerPages = rawPages.filter((p: any) => p.kind !== "untitled");
+  const hasAuthorNoteOpening = Boolean(authorNotePrefix && markerPages.length >= 1);
+  const folderName = basename(dirname(sourcePath));
+  const { sourceStem, nameInfo, folderSpecial, folderOrdinal } = resolveSourceNameInfo(sourcePath, folderName);
+  const firstRaw = rawPages[0];
+  let hasRealOpening = false;
+  if (firstRaw && firstRaw.kind === "untitled") {
+    const tmpClean = createEmptyCleanup();
+    hasRealOpening = buildParagraphs(firstRaw.bodyLines, tmpClean, true).length > 0;
+  }
+  const needRename = !(markerPages.length >= 2 || (markerPages.length >= 1 && hasRealOpening && !hasAuthorNoteOpening));
+  if (!needRename) {
+    return analyzeSplitSource(sourcePath, common, cleanup, rawPages, suggestions, uniformTrailingSpaces, hasAuthorNoteOpening);
+  }
+
+  // 命名规范化模式：仅检查文件名 / H1 标题
+  const frontmatterEnd = findFrontmatterEnd(lines);
+  let { h1Index, h1Info } = detectRenameHeading(lines, frontmatterEnd, folderSpecial, folderOrdinal);
   let authorNoteTitleIndex = -1;
   if (h1Index < 0 && authorNotePrefix && markerPages.length === 1) {
     // 标题前为作者的话 + 正文分界线：单章文档按标题行重构为 H1 + 作者话 + 正文，不拆第0章。
@@ -993,47 +1018,17 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
     if (!h1Info) h1Info = authorNotePrefix.marker;
   }
   if (hasRangeBatchTitle(sourceStem) && !nameInfo) {
-    return {
-      mode: "skip",
-      sourcePath: normalizePath(sourcePath),
-      encoding: decoded.encoding,
-      hadBom,
-      hadCr,
-      reason: "章节区间批量文件（如 571-575 / 第1-3章），保持原名不动",
-      anomalies: [],
-      cleanup: { ...cleanup },
-      sourceText: normalized,
-    };
+    return skipResult(sourcePath, common, cleanup, "章节区间批量文件（如 571-575 / 第1-3章），保持原名不动");
   }
   if (!h1Info && !nameInfo && markerPages.length === 0) {
-    return {
-      mode: "skip",
-      sourcePath: normalizePath(sourcePath),
-      encoding: decoded.encoding,
-      hadBom,
-      hadCr,
-      reason: "未识别到章节标题（不是按章独立文档），保持原名不动",
-      anomalies: [],
-      cleanup: { ...cleanup },
-      sourceText: normalized,
-    };
+    return skipResult(sourcePath, common, cleanup, "未识别到章节标题（不是按章独立文档），保持原名不动");
   }
   if (markerPages.length === 1 && !h1Info && !nameInfo) {
     h1Info = markerPages[0].marker;
   }
   let marker: any = h1Info || nameInfo;
   if (!marker) {
-    return {
-      mode: "skip",
-      sourcePath: normalizePath(sourcePath),
-      encoding: decoded.encoding,
-      hadBom,
-      hadCr,
-      reason: "未识别到章节标题，保持原名不动",
-      anomalies: [],
-      cleanup: { ...cleanup },
-      sourceText: normalized,
-    };
+    return skipResult(sourcePath, common, cleanup, "未识别到章节标题，保持原名不动");
   }
   let titleText = String(marker.titleText ?? "").trim();
   if (!titleText && h1Info && nameInfo && sameIdentity(h1Info, nameInfo) && String(nameInfo.titleText ?? "").trim()) {
@@ -1045,17 +1040,7 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
     titleText = nameInfo.titleText;
   }
   if (!h1Info && !nameInfo) {
-    return {
-      mode: "skip",
-      sourcePath: normalizePath(sourcePath),
-      encoding: decoded.encoding,
-      hadBom,
-      hadCr,
-      reason: "无法确定章节标题，保持原名不动",
-      anomalies: [],
-      cleanup: { ...cleanup },
-      sourceText: normalized,
-    };
+    return skipResult(sourcePath, common, cleanup, "无法确定章节标题，保持原名不动");
   }
   const baseTitle = formatTitle(marker, titleText, "");
   const bodyStartLine = frontmatterEnd + 1;
@@ -1070,9 +1055,9 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
   return {
     mode: "rename",
     sourcePath: normalizePath(sourcePath),
-    encoding: decoded.encoding,
-    hadBom,
-    hadCr,
+    encoding: common.encoding,
+    hadBom: common.hadBom,
+    hadCr: common.hadCr,
     baseTitle,
     titleText,
     marker,
@@ -1082,9 +1067,9 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
     lines: linesCopy,
     anomalies: [],
     cleanup: { ...cleanup },
-    sourceText: normalized,
-    sourceComparableText: normalized.replace(/\s+/g, ""),
-    buildContent: null,
+    sourceText: common.sourceText,
+    sourceComparableText: common.sourceText.replace(/\s+/g, ""),
+    buildContent: null
   };
 }
 

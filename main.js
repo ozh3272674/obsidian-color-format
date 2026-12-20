@@ -985,39 +985,29 @@ function resolvePages(rawPages, sourcePath, cleanup, baseKey, suggestions, noHar
   }
   return resolved;
 }
-function analyzeSource(sourcePath, file, suggestions, cleanup) {
-  let decoded;
-  if (typeof file.text === "string") {
-    decoded = { text: file.text.replace(/^\uFEFF/, ""), encoding: "UTF-8", hadBom: false };
-  } else {
-    decoded = decodeSourceBytes(file.bytes);
-  }
-  const hadBom = Boolean(decoded.hadBom);
-  const normalized = normalizeLineEndings(decoded.text);
-  const hadCr = /\r/.test(decoded.text);
-  cleanup.frontmatterLines = cleanup.frontmatterLines || 0;
-  const lines = normalized.split("\n");
-  const nonBlankLines = lines.filter((l) => l.trim() !== "");
-  const trailingTwoCount = nonBlankLines.filter((l) => / {2,}$/.test(l)).length;
-  const uniformTrailingSpaces = nonBlankLines.length >= 3 && trailingTwoCount / nonBlankLines.length >= 0.8;
-  let detectLines = lines;
-  let detectOffset = 0;
+function findFrontmatterEnd(lines) {
   if (lines.length > 0 && lines[0].trim() === "---") {
     for (let i = 1; i < lines.length; i += 1) {
-      if (lines[i].trim() === "---" || lines[i].trim() === "...") {
-        detectLines = lines.slice(i + 1);
-        detectOffset = i + 1;
-        break;
-      }
+      if (lines[i].trim() === "---" || lines[i].trim() === "...") return i;
     }
   }
-  const detectedNote = detectAuthorNotePrefix(detectLines);
-  const authorNotePrefix = detectedNote ? { markerLineIndex: detectedNote.markerLineIndex + detectOffset, marker: detectedNote.marker } : null;
-  const rawPages = splitRawPages(lines, cleanup);
-  const markerPages = rawPages.filter((p) => p.kind !== "untitled");
-  const hasAuthorNoteOpening = Boolean(authorNotePrefix && markerPages.length >= 1);
+  return -1;
+}
+function skipResult(sourcePath, common, cleanup, reason) {
+  return {
+    mode: "skip",
+    sourcePath: normalizePath(sourcePath),
+    encoding: common.encoding,
+    hadBom: common.hadBom,
+    hadCr: common.hadCr,
+    reason,
+    anomalies: [],
+    cleanup: { ...cleanup },
+    sourceText: common.sourceText
+  };
+}
+function resolveSourceNameInfo(sourcePath, folderName) {
   const sourceStem = stripMdExt(basename(sourcePath));
-  const folderName = basename(dirname(sourcePath));
   let nameInfo = parseHeadingTitleText(sourceStem);
   const folderSpecial = !nameInfo ? parseFolderSpecialTitle(sourceStem, folderName) : null;
   const folderOrdinal = !nameInfo && !folderSpecial ? parseFolderOrdinalTitle(sourceStem, folderName) : null;
@@ -1030,67 +1020,9 @@ function analyzeSource(sourcePath, file, suggestions, cleanup) {
       titleText: folderOrdinal.titleText
     };
   }
-  const firstRaw = rawPages[0];
-  let hasRealOpening = false;
-  if (firstRaw && firstRaw.kind === "untitled") {
-    const tmpClean = createEmptyCleanup();
-    hasRealOpening = buildParagraphs(firstRaw.bodyLines, tmpClean, true).length > 0;
-  }
-  const needRename = !(markerPages.length >= 2 || markerPages.length >= 1 && hasRealOpening && !hasAuthorNoteOpening);
-  if (!needRename) {
-    const pages = resolvePages(rawPages, sourcePath, cleanup, `${sourcePath}:split`, suggestions, uniformTrailingSpaces, hasAuthorNoteOpening);
-    const anomalies = [];
-    const cleanupCounts = { ...cleanup };
-    const numbers = [];
-    for (const p of pages) {
-      if (p.kind === "cn" || p.kind === "en") {
-        if (p.number && p.number > 0) numbers.push(p.number);
-        if (p.needsAiTitle) anomalies.push(`\u7B2C${p.number}\u7AE0\u7F3A\u5C11\u6807\u9898\u6587\u5B57\uFF0C\u5DF2\u4FDD\u7559\u300C${p.baseTitle}\u300D\uFF08\u53EF\u5728\u9884\u89C8\u4E2D\u52FE\u9009 AI \u8F85\u52A9\u8865\u5168\uFF09`);
-      }
-    }
-    const counts = {};
-    for (const n of numbers) counts[n] = (counts[n] || 0) + 1;
-    const dupNums = Object.keys(counts).filter((k) => counts[k] > 1).map(Number).sort((a, b) => a - b);
-    if (dupNums.length > 0) anomalies.push(`\u91CD\u590D\u7AE0\u53F7\uFF1A${dupNums.map((n) => n).join("\u3001")}\uFF08\u5DF2\u6309\u51FA\u73B0\u987A\u5E8F\u5168\u90E8\u4FDD\u7559\uFF09`);
-    if (numbers.length > 0) {
-      const uniq = [...new Set(numbers)].sort((a, b) => a - b);
-      const missing = [];
-      const min = uniq[0];
-      const max = uniq[uniq.length - 1];
-      for (let n = min; n <= max; n += 1) if (!uniq.includes(n)) missing.push(n);
-      if (missing.length > 0) anomalies.push(`\u7F3A\u53F7\uFF1A${missing.join("\u3001")}\uFF08\u672A\u64C5\u81EA\u589E\u8865\uFF09`);
-    }
-    const expectedBodyChars = pages.map((p) => p.paragraphs.join("\n\n")).join("\n\n").replace(/\s+/g, "");
-    const sourceComparableText = normalized.replace(/\s+/g, "");
-    return {
-      mode: "split",
-      sourcePath: normalizePath(sourcePath),
-      encoding: decoded.encoding,
-      hadBom,
-      hadCr,
-      pages,
-      anomalies,
-      cleanup: cleanupCounts,
-      sourceComparableText,
-      expectedBodyChars,
-      sourceText: normalized,
-      rawTitleTasks: pages.filter((p) => p.needsAiTitle).map((p) => ({
-        id: p.taskId,
-        sourcePath: normalizePath(sourcePath),
-        pageIndex: p.rawIndex,
-        kind: "title",
-        number: p.number,
-        marker: p.kind === "en" ? `Chapter ${p.number}` : `\u7B2C${p.number}\u7AE0`,
-        snippet: p.paragraphs.slice(0, 2).join("\n").slice(0, 1200)
-      }))
-    };
-  }
-  const frontmatterEnd = (() => {
-    if (lines.length > 0 && lines[0].trim() === "---") {
-      for (let i = 1; i < lines.length; i += 1) if (lines[i].trim() === "---" || lines[i].trim() === "...") return i;
-    }
-    return -1;
-  })();
+  return { sourceStem, nameInfo, folderSpecial, folderOrdinal };
+}
+function detectRenameHeading(lines, frontmatterEnd, folderSpecial, folderOrdinal) {
   let h1Index = -1;
   let h1Info = null;
   let firstContentIndex = -1;
@@ -1120,53 +1052,111 @@ function analyzeSource(sourcePath, file, suggestions, cleanup) {
       }
     }
   }
+  return { h1Index, h1Info };
+}
+function analyzeSplitSource(sourcePath, common, cleanup, rawPages, suggestions, uniformTrailingSpaces, hasAuthorNoteOpening) {
+  const pages = resolvePages(rawPages, sourcePath, cleanup, `${sourcePath}:split`, suggestions, uniformTrailingSpaces, hasAuthorNoteOpening);
+  const anomalies = [];
+  const cleanupCounts = { ...cleanup };
+  const numbers = [];
+  for (const p of pages) {
+    if (p.kind === "cn" || p.kind === "en") {
+      if (p.number && p.number > 0) numbers.push(p.number);
+      if (p.needsAiTitle) anomalies.push(`\u7B2C${p.number}\u7AE0\u7F3A\u5C11\u6807\u9898\u6587\u5B57\uFF0C\u5DF2\u4FDD\u7559\u300C${p.baseTitle}\u300D\uFF08\u53EF\u5728\u9884\u89C8\u4E2D\u52FE\u9009 AI \u8F85\u52A9\u8865\u5168\uFF09`);
+    }
+  }
+  const counts = {};
+  for (const n of numbers) counts[n] = (counts[n] || 0) + 1;
+  const dupNums = Object.keys(counts).filter((k) => counts[k] > 1).map(Number).sort((a, b) => a - b);
+  if (dupNums.length > 0) anomalies.push(`\u91CD\u590D\u7AE0\u53F7\uFF1A${dupNums.map((n) => n).join("\u3001")}\uFF08\u5DF2\u6309\u51FA\u73B0\u987A\u5E8F\u5168\u90E8\u4FDD\u7559\uFF09`);
+  if (numbers.length > 0) {
+    const uniq = [...new Set(numbers)].sort((a, b) => a - b);
+    const missing = [];
+    const min = uniq[0];
+    const max = uniq[uniq.length - 1];
+    for (let n = min; n <= max; n += 1) if (!uniq.includes(n)) missing.push(n);
+    if (missing.length > 0) anomalies.push(`\u7F3A\u53F7\uFF1A${missing.join("\u3001")}\uFF08\u672A\u64C5\u81EA\u589E\u8865\uFF09`);
+  }
+  const expectedBodyChars = pages.map((p) => p.paragraphs.join("\n\n")).join("\n\n").replace(/\s+/g, "");
+  const sourceComparableText = common.sourceText.replace(/\s+/g, "");
+  return {
+    mode: "split",
+    sourcePath: normalizePath(sourcePath),
+    encoding: common.encoding,
+    hadBom: common.hadBom,
+    hadCr: common.hadCr,
+    pages,
+    anomalies,
+    cleanup: cleanupCounts,
+    sourceComparableText,
+    expectedBodyChars,
+    sourceText: common.sourceText,
+    rawTitleTasks: pages.filter((p) => p.needsAiTitle).map((p) => ({
+      id: p.taskId,
+      sourcePath: normalizePath(sourcePath),
+      pageIndex: p.rawIndex,
+      kind: "title",
+      number: p.number,
+      marker: p.kind === "en" ? `Chapter ${p.number}` : `\u7B2C${p.number}\u7AE0`,
+      snippet: p.paragraphs.slice(0, 2).join("\n").slice(0, 1200)
+    }))
+  };
+}
+function analyzeSource(sourcePath, file, suggestions, cleanup) {
+  let decoded;
+  if (typeof file.text === "string") {
+    decoded = { text: file.text.replace(/^\uFEFF/, ""), encoding: "UTF-8", hadBom: false };
+  } else {
+    decoded = decodeSourceBytes(file.bytes);
+  }
+  const hadBom = Boolean(decoded.hadBom);
+  const normalized = normalizeLineEndings(decoded.text);
+  const hadCr = /\r/.test(decoded.text);
+  const common = { encoding: decoded.encoding, hadBom, hadCr, sourceText: normalized };
+  cleanup.frontmatterLines = cleanup.frontmatterLines || 0;
+  const lines = normalized.split("\n");
+  const nonBlankLines = lines.filter((l) => l.trim() !== "");
+  const trailingTwoCount = nonBlankLines.filter((l) => / {2,}$/.test(l)).length;
+  const uniformTrailingSpaces = nonBlankLines.length >= 3 && trailingTwoCount / nonBlankLines.length >= 0.8;
+  const fmClose = findFrontmatterEnd(lines);
+  const detectLines = fmClose >= 0 ? lines.slice(fmClose + 1) : lines;
+  const detectOffset = fmClose >= 0 ? fmClose + 1 : 0;
+  const detectedNote = detectAuthorNotePrefix(detectLines);
+  const authorNotePrefix = detectedNote ? { markerLineIndex: detectedNote.markerLineIndex + detectOffset, marker: detectedNote.marker } : null;
+  const rawPages = splitRawPages(lines, cleanup);
+  const markerPages = rawPages.filter((p) => p.kind !== "untitled");
+  const hasAuthorNoteOpening = Boolean(authorNotePrefix && markerPages.length >= 1);
+  const folderName = basename(dirname(sourcePath));
+  const { sourceStem, nameInfo, folderSpecial, folderOrdinal } = resolveSourceNameInfo(sourcePath, folderName);
+  const firstRaw = rawPages[0];
+  let hasRealOpening = false;
+  if (firstRaw && firstRaw.kind === "untitled") {
+    const tmpClean = createEmptyCleanup();
+    hasRealOpening = buildParagraphs(firstRaw.bodyLines, tmpClean, true).length > 0;
+  }
+  const needRename = !(markerPages.length >= 2 || markerPages.length >= 1 && hasRealOpening && !hasAuthorNoteOpening);
+  if (!needRename) {
+    return analyzeSplitSource(sourcePath, common, cleanup, rawPages, suggestions, uniformTrailingSpaces, hasAuthorNoteOpening);
+  }
+  const frontmatterEnd = findFrontmatterEnd(lines);
+  let { h1Index, h1Info } = detectRenameHeading(lines, frontmatterEnd, folderSpecial, folderOrdinal);
   let authorNoteTitleIndex = -1;
   if (h1Index < 0 && authorNotePrefix && markerPages.length === 1) {
     authorNoteTitleIndex = authorNotePrefix.markerLineIndex;
     if (!h1Info) h1Info = authorNotePrefix.marker;
   }
   if (hasRangeBatchTitle(sourceStem) && !nameInfo) {
-    return {
-      mode: "skip",
-      sourcePath: normalizePath(sourcePath),
-      encoding: decoded.encoding,
-      hadBom,
-      hadCr,
-      reason: "\u7AE0\u8282\u533A\u95F4\u6279\u91CF\u6587\u4EF6\uFF08\u5982 571-575 / \u7B2C1-3\u7AE0\uFF09\uFF0C\u4FDD\u6301\u539F\u540D\u4E0D\u52A8",
-      anomalies: [],
-      cleanup: { ...cleanup },
-      sourceText: normalized
-    };
+    return skipResult(sourcePath, common, cleanup, "\u7AE0\u8282\u533A\u95F4\u6279\u91CF\u6587\u4EF6\uFF08\u5982 571-575 / \u7B2C1-3\u7AE0\uFF09\uFF0C\u4FDD\u6301\u539F\u540D\u4E0D\u52A8");
   }
   if (!h1Info && !nameInfo && markerPages.length === 0) {
-    return {
-      mode: "skip",
-      sourcePath: normalizePath(sourcePath),
-      encoding: decoded.encoding,
-      hadBom,
-      hadCr,
-      reason: "\u672A\u8BC6\u522B\u5230\u7AE0\u8282\u6807\u9898\uFF08\u4E0D\u662F\u6309\u7AE0\u72EC\u7ACB\u6587\u6863\uFF09\uFF0C\u4FDD\u6301\u539F\u540D\u4E0D\u52A8",
-      anomalies: [],
-      cleanup: { ...cleanup },
-      sourceText: normalized
-    };
+    return skipResult(sourcePath, common, cleanup, "\u672A\u8BC6\u522B\u5230\u7AE0\u8282\u6807\u9898\uFF08\u4E0D\u662F\u6309\u7AE0\u72EC\u7ACB\u6587\u6863\uFF09\uFF0C\u4FDD\u6301\u539F\u540D\u4E0D\u52A8");
   }
   if (markerPages.length === 1 && !h1Info && !nameInfo) {
     h1Info = markerPages[0].marker;
   }
   let marker = h1Info || nameInfo;
   if (!marker) {
-    return {
-      mode: "skip",
-      sourcePath: normalizePath(sourcePath),
-      encoding: decoded.encoding,
-      hadBom,
-      hadCr,
-      reason: "\u672A\u8BC6\u522B\u5230\u7AE0\u8282\u6807\u9898\uFF0C\u4FDD\u6301\u539F\u540D\u4E0D\u52A8",
-      anomalies: [],
-      cleanup: { ...cleanup },
-      sourceText: normalized
-    };
+    return skipResult(sourcePath, common, cleanup, "\u672A\u8BC6\u522B\u5230\u7AE0\u8282\u6807\u9898\uFF0C\u4FDD\u6301\u539F\u540D\u4E0D\u52A8");
   }
   let titleText = String(marker.titleText ?? "").trim();
   if (!titleText && h1Info && nameInfo && sameIdentity(h1Info, nameInfo) && String(nameInfo.titleText ?? "").trim()) {
@@ -1177,17 +1167,7 @@ function analyzeSource(sourcePath, file, suggestions, cleanup) {
     titleText = nameInfo.titleText;
   }
   if (!h1Info && !nameInfo) {
-    return {
-      mode: "skip",
-      sourcePath: normalizePath(sourcePath),
-      encoding: decoded.encoding,
-      hadBom,
-      hadCr,
-      reason: "\u65E0\u6CD5\u786E\u5B9A\u7AE0\u8282\u6807\u9898\uFF0C\u4FDD\u6301\u539F\u540D\u4E0D\u52A8",
-      anomalies: [],
-      cleanup: { ...cleanup },
-      sourceText: normalized
-    };
+    return skipResult(sourcePath, common, cleanup, "\u65E0\u6CD5\u786E\u5B9A\u7AE0\u8282\u6807\u9898\uFF0C\u4FDD\u6301\u539F\u540D\u4E0D\u52A8");
   }
   const baseTitle = formatTitle(marker, titleText, "");
   const bodyStartLine = frontmatterEnd + 1;
@@ -1202,9 +1182,9 @@ function analyzeSource(sourcePath, file, suggestions, cleanup) {
   return {
     mode: "rename",
     sourcePath: normalizePath(sourcePath),
-    encoding: decoded.encoding,
-    hadBom,
-    hadCr,
+    encoding: common.encoding,
+    hadBom: common.hadBom,
+    hadCr: common.hadCr,
     baseTitle,
     titleText,
     marker,
@@ -1214,8 +1194,8 @@ function analyzeSource(sourcePath, file, suggestions, cleanup) {
     lines: linesCopy,
     anomalies: [],
     cleanup: { ...cleanup },
-    sourceText: normalized,
-    sourceComparableText: normalized.replace(/\s+/g, ""),
+    sourceText: common.sourceText,
+    sourceComparableText: common.sourceText.replace(/\s+/g, ""),
     buildContent: null
   };
 }

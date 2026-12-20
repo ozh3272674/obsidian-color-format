@@ -247,6 +247,82 @@ test("runPipeline: 假 fetcher 返回原样文本时完成一轮并记录请求"
   assert.equal(result.aborted, false);
 });
 
+test("P5-2: runPipeline 单块跨多 unit 时按区间请求并拼接结果", async () => {
+  const text = "第一句话。第二句话。第三句话。第四句话。第五句话。\n";
+  const prepared = cf.prepare(text, { maxTokens: 12 });
+  assert.equal(prepared.jobs.length, 1);
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push(url);
+    const body = JSON.parse(init.body);
+    const user = body.messages.find((m) => m.role === "user").content;
+    const m = /【待校对正文】\n([\s\S]*?)\n\n（只输出上方/.exec(user);
+    const out = m ? m[1] : "";
+    return {
+      status: 200,
+      text: JSON.stringify({ choices: [{ message: { content: out }, finish_reason: "stop" }] }),
+    };
+  };
+  const result = await cf.runPipeline(prepared, {
+    fetcher,
+    model: { baseUrl: "https://api.deepseek.com", apiKey: "sk-test-123456", model: "deepseek-chat" },
+    maxTokens: 12,
+    features: { punctuation: true },
+    range: "document",
+    retryRejected: 0,
+    skill: "",
+    taskPrompts: {},
+  });
+  assert.ok(calls.length > 1);
+  assert.equal(result.structureOk, true);
+  assert.deepEqual(result.accepted, [0]);
+  assert.ok(result.preview.includes("第五句话。"));
+});
+
+test("P5-2/B-32: 单块跨多 unit 被拒后不重投", async () => {
+  const text = "第一句话。第二句话。第三句话。第四句话。第五句话。\n";
+  const prepared = cf.prepare(text, { maxTokens: 12 });
+  let unitCalls = 0;
+  const echoFetcher = async (url, init) => {
+    unitCalls += 1;
+    const body = JSON.parse(init.body);
+    const user = body.messages.find((m) => m.role === "user").content;
+    const m = /【待校对正文】\n([\s\S]*?)\n\n（只输出上方/.exec(user);
+    const out = m ? m[1] : "";
+    return {
+      status: 200,
+      text: JSON.stringify({ choices: [{ message: { content: out }, finish_reason: "stop" }] }),
+    };
+  };
+  const baseOpts = {
+    model: { baseUrl: "https://api.deepseek.com", apiKey: "sk-test-123456", model: "deepseek-chat" },
+    maxTokens: 12,
+    features: { punctuation: true },
+    range: "document",
+    retryRejected: 0,
+    skill: "",
+    taskPrompts: {},
+  };
+  await cf.runPipeline(prepared, { ...baseOpts, fetcher: echoFetcher });
+  const expectedCalls = unitCalls;
+  assert.ok(expectedCalls > 1);
+  let badCalls = 0;
+  const badFetcher = async (url, init) => {
+    badCalls += 1;
+    if (badCalls === 1) {
+      return {
+        status: 200,
+        text: JSON.stringify({ choices: [{ message: { content: "完全不同的内容" }, finish_reason: "stop" }] }),
+      };
+    }
+    return echoFetcher(url, init);
+  };
+  const rejected = await cf.runPipeline(prepared, { ...baseOpts, fetcher: badFetcher, retryRejected: 2 });
+  assert.equal(badCalls, expectedCalls);
+  assert.equal(rejected.accepted.length, 0);
+  assert.ok(rejected.rejected.length > 0);
+});
+
 test("pickValidOutput: 首轮被拒后重投一次可恢复（假 fetcher 第一次乱改、第二次原样）", async () => {
   const prepared = cf.prepare("这是一段正文。\n");
   let n = 0;

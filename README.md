@@ -6,7 +6,7 @@ Obsidian 插件 **AI 一键美化（`color-format`）** 的重建仓库。阶段
 - 归档快照（只读）：`D:\项目\成品\color-format-0.2.0\`
 - 本仓库：`D:\项目\草稿\color-format-rebuild\`
 
-> 当前构建：`main.js` **443,365 B**，sha256 `e684b90c4a37bb01bce21e3ce14510e2c547fc0db6f85ec8ee0eab4c318322cb`。已不再与原部署产物 325,022 B / `7b6eeeff9f53f147` 逐字节一致；阶段一逐字节还原仅作为历史记录保留在 `重建说明.md`。
+> 当前构建：`main.js` **439,877 B**，sha256 `b88b03aadd582d55441c6524cb7b49cdf52764df86f481ec39e1ed644470eb3d`。已不再与原部署产物 325,022 B / `7b6eeeff9f53f147` 逐字节一致；阶段一逐字节还原仅作为历史记录保留在 `重建说明.md`。
 
 > 2026-12-19 新增「文档整理小助手」：左侧文件栏右键 .md 文件或文件夹显示「一键整理」，按《文档处理要求》拆分多章合集 / 规范化单章文件名，含预览确认、备份+回收站、校验失败整体回滚与手动勾选的 AI 标题辅助。
 
@@ -15,7 +15,7 @@ Obsidian 插件 **AI 一键美化（`color-format`）** 的重建仓库。阶段
 
 | 项 | 状态 |
 |---|---|
-| 可构建 | ✅ `npm run build` → 先 `tsc --noEmit`（strict 零错误）再 esbuild 打包 → `main.js` **443,365 B**（sha256 `e684b90c4a37bb01`） |
+| 可构建 | ✅ `npm run build` → 先 `tsc --noEmit`（strict 零错误）再 esbuild 打包 → `main.js` **439,877 B**（sha256 `b88b03aadd582d55`） |
 | 可装载 | ✅ 冒烟 + 行为 + 回归测试通过（**211 项**）：`onload` 完成、命令 15 条，核心结构/校验/清理/设置/配色/标题/管线/写回/主题覆盖均有回归覆盖 |
 | 模块结构 | ✅ **54 个真实 ES 模块**，位于 `src/` 下按原 `src/<path>` 路径组织，见 [模块地图](docs/模块地图.md)；阶段一 53 个分块中 4 个重复模块已合并 |
 | TypeScript 类型 | ✅ `tsconfig.json` 开启 `strict`、`moduleResolution: "Bundler"`、`isolatedModules`；使用 `obsidian` 与 `@codemirror/*` 实际类型；动态边界使用显式 `any` |

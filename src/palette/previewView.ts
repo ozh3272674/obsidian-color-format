@@ -431,7 +431,6 @@ var PreviewView = class extends obsidian.ItemView {
     const state = this.plugin.paletteState;
     const palette = resolveEffectivePalette(state[this.theme], state.switches);
     const out = applyPaletteToMarkdown(source, palette, {
-      background: true,
       // 2026-12-09：此前这里没传 headingStyle，所以分节标题的 4 个按钮
       // 只改了状态和按钮高亮，预览里的标题纹丝不动——用户报的就是这条。
       headingStyle: state.headingStyle ?? "digit"
@@ -480,10 +479,6 @@ var PreviewView = class extends obsidian.ItemView {
     if (seq !== this.renderSeq || !this.previewEl) return;
     const target = this.previewEl;
     target.empty();
-    const palette = resolveEffectivePalette(
-      this.plugin.paletteState[this.theme],
-      this.plugin.paletteState.switches
-    );
     if (markdown === null) {
       target.createDiv({
         cls: "cf-preview-empty",
@@ -949,7 +944,6 @@ var PreviewView = class extends obsidian.ItemView {
     const state = this.plugin.paletteState;
     const palette = resolveEffectivePalette(state[this.theme], state.switches);
     const options = {
-      background: true,
       crossLine: state.crossLine !== false,
       headingStyle: state.headingStyle ?? "digit"
     };

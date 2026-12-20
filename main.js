@@ -2145,8 +2145,6 @@ function pickPresets(raw) {
 var OWN_OPEN_RE = /^<span data-cf="[a-zA-Z]*"[^>]*>/;
 var CLOSE_SPAN_RE = /^<\/span>/;
 var LINE_MARK = "<!--cf-->";
-var BG_OPEN_MARK = "<!--cf:bg-->";
-var BG_CLOSE_MARK = "<!--/cf:bg-->";
 var HL_OPEN = "==";
 var HL_CLOSE = "==";
 var FRONTMATTER_RE = /^---\s*$/;
@@ -2282,7 +2280,6 @@ function stripWrapping(markdown) {
   for (const raw of markdown.split("\n")) {
     let line = raw;
     const t = line.trim();
-    if (t === BG_OPEN_MARK || t === BG_CLOSE_MARK) continue;
     const isBgDiv = t.startsWith('<div data-cf="bg"') && t.endsWith(">");
     if (isBgDiv) {
       bgOpen = true;
@@ -2569,7 +2566,6 @@ ${"#".repeat(level)} ${f.splitEnd.title}` : `${"#".repeat(level)} ${(lines[f.lin
   return { edits, promoted: edits.length, candidates: found.length, skipped };
 }
 function applyPaletteToMarkdown(source, palette, opts = {}) {
-  const background = opts.background !== false;
   const crossLine = opts.crossLine !== false;
   const state = newColorState();
   const headingStyle = opts.headingStyle ?? null;
@@ -3589,7 +3585,6 @@ var PreviewView = class extends obsidian.ItemView {
     const state = this.plugin.paletteState;
     const palette = resolveEffectivePalette(state[this.theme], state.switches);
     const out = applyPaletteToMarkdown(source, palette, {
-      background: true,
       // 2026-12-09：此前这里没传 headingStyle，所以分节标题的 4 个按钮
       // 只改了状态和按钮高亮，预览里的标题纹丝不动——用户报的就是这条。
       headingStyle: state.headingStyle ?? "digit"
@@ -3638,10 +3633,6 @@ var PreviewView = class extends obsidian.ItemView {
     if (seq !== this.renderSeq || !this.previewEl) return;
     const target = this.previewEl;
     target.empty();
-    const palette = resolveEffectivePalette(
-      this.plugin.paletteState[this.theme],
-      this.plugin.paletteState.switches
-    );
     if (markdown === null) {
       target.createDiv({
         cls: "cf-preview-empty",
@@ -4099,7 +4090,6 @@ var PreviewView = class extends obsidian.ItemView {
     const state = this.plugin.paletteState;
     const palette = resolveEffectivePalette(state[this.theme], state.switches);
     const options = {
-      background: true,
       crossLine: state.crossLine !== false,
       headingStyle: state.headingStyle ?? "digit"
     };
@@ -10210,7 +10200,6 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
       return;
     }
     let docBefore = editor.getValue();
-    let annotateNote = "";
     let annotateWritten = 0;
     if (this.settings.autoNumberHeadings && (preset === "selection" || preset === "document")) {
       const ann = annotateHeadingLines(sourceText);
@@ -10237,7 +10226,6 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
           );
           docBefore = editor.getValue();
           sourceText = applyTextChanges(sourceText, headingChanges);
-          annotateNote = `\uFF1B\u81EA\u52A8\u6807\u6CE8\u4E86 ${annotateWritten} \u6761\u6807\u9898`;
           diag("format: \u81EA\u52A8\u6807\u6CE8\u6807\u9898", { count: annotateWritten, scope });
         } catch (e) {
           diag("format: \u81EA\u52A8\u6807\u6CE8\u6807\u9898\u5931\u8D25", { error: errText(e) });

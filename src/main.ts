@@ -618,7 +618,6 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       return;
     }
     let docBefore = editor.getValue();
-    let annotateNote = "";
     let annotateWritten = 0;
     if (this.settings.autoNumberHeadings && (preset === "selection" || preset === "document")) {
       const ann = annotateHeadingLines(sourceText);
@@ -647,7 +646,6 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
           // 自动标注已经写进编辑器，后续切分、请求、审阅和写回都必须基于标注后的文本，
           // 否则 changes 的偏移会按旧文本计算，应用时整体错位。
           sourceText = applyTextChanges(sourceText, headingChanges);
-          annotateNote = `；自动标注了 ${annotateWritten} 条标题`;
           diag("format: 自动标注标题", { count: annotateWritten, scope });
         } catch (e: any) {
           diag("format: 自动标注标题失败", { error: errText(e) });

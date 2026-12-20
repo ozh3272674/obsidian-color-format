@@ -718,10 +718,6 @@ function formatTitle(marker: any, titleText: any, version: any) {
   return title;
 }
 
-function isBareChapterTitle(title: any) {
-  return /^(?:第\d+章|Chapter \d+)$/.test(title);
-}
-
 function splitRawPages(lines: any, cleanup: any) {
   const pages: any[] = [];
   let opening: any = null;

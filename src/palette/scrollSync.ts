@@ -1,7 +1,7 @@
-function scrollableRange(port: any) {
+function scrollableRange(port: Loose) {
   return Math.max(0, port.scrollHeight - port.clientHeight);
 }
-function mapScrollTop(top: any, source: any, target: any) {
+function mapScrollTop(top: Loose, source: Loose, target: Loose) {
   const sourceRange = scrollableRange(source);
   const targetRange = scrollableRange(target);
   if (sourceRange <= 0 || targetRange <= 0) return 0;
@@ -9,12 +9,12 @@ function mapScrollTop(top: any, source: any, target: any) {
   if (Math.abs(top - sourceRange) < 2) return targetRange;
   return Math.round(top / sourceRange * targetRange);
 }
-function registerScrollSync(editor: any, preview: any) {
-  let expectedEditor: any = null;
-  let expectedPreview: any = null;
-  let frame: any = null;
-  let pending: any = null;
-  const consume = (value: any, expected: any) => {
+function registerScrollSync(editor: Loose, preview: Loose) {
+  let expectedEditor: Loose = null;
+  let expectedPreview: Loose = null;
+  let frame: Loose = null;
+  let pending: Loose = null;
+  const consume = (value: Loose, expected: Loose) => {
     if (expected === null) return false;
     return Math.abs(value - expected) <= 1;
   };
@@ -36,7 +36,7 @@ function registerScrollSync(editor: any, preview: any) {
       }
     }
   };
-  const schedule = (which: any) => {
+  const schedule = (which: Loose) => {
     pending = which;
     if (frame !== null) return;
     frame = typeof window.requestAnimationFrame === "function" ? window.requestAnimationFrame(flush) : window.setTimeout(flush, 16);

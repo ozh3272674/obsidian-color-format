@@ -7,7 +7,7 @@ var QUOTE_PAIRS: [string, string][] = [
   ["\u2018", "\u2019"]
 ];
 var QUOTE_OPEN = new Map(
-  QUOTE_PAIRS.map(([open, close]: any) => [open, close])
+  QUOTE_PAIRS.map(([open, close]: Loose) => [open, close])
 );
 var BRACKET_PAIRS: [string, string][] = [
   ["(", ")"],
@@ -37,7 +37,7 @@ for (const [open, close] of BRACKET_PAIRS) {
   BRACKET_CHARS.add(open);
   BRACKET_CHARS.add(close);
 }
-function isNumberChar(ch: any) {
+function isNumberChar(ch: Loose) {
   const c = ch.codePointAt(0) ?? 0;
   return c >= 48 && c <= 57 || // 0-9
   c >= 65296 && c <= 65305 || // ０-９
@@ -49,7 +49,7 @@ function isNumberChar(ch: any) {
   c >= 10102 && c <= 10111 || // ❶-❿
   c >= 12832 && c <= 12841;
 }
-function isLetterChar(ch: any) {
+function isLetterChar(ch: Loose) {
   const c = ch.codePointAt(0) ?? 0;
   if (c >= 65 && c <= 90 || c >= 97 && c <= 122) return true;
   if (c >= 65313 && c <= 65338) return true;
@@ -59,7 +59,7 @@ function isLetterChar(ch: any) {
   if (c >= 384 && c <= 591) return true;
   return false;
 }
-function isCombiningMark(ch: any) {
+function isCombiningMark(ch: Loose) {
   const c = ch.codePointAt(0) ?? 0;
   return c >= 768 && c <= 879;
 }
@@ -72,7 +72,7 @@ var SPECIAL_CHARS = new Set<string>(
 var PUNCT_CHARS = new Set<string>(
   Array.from('\uFF0C\u3002\u3001\uFF1B\uFF1A\uFF01\uFF1F,.;:!?\u2026\u2014\u2013\u2015\uFF5E~\xB7\u300C\u300D\u300E\u300F\uFF08\uFF09()\u3010\u3011\u300A\u300B\u3014\u3015\uFE5D\uFE5E\u3016\u3017\uFF5B\uFF5D{}[]\uFF1C\uFF1E\u3008\u3009\xAB\xBB\u2039\u203A"\uFF02\u201C\u201D\u2018\u2019')
 );
-function isUnitPrefix(ch: any) {
+function isUnitPrefix(ch: Loose) {
   return ch === "\u03BC" || ch === "\xB5";
 }
 var NUMBER_SUFFIX = new Set(
@@ -86,10 +86,10 @@ var WORD_LINK_CHARS = new Set(
   //     出现在 `@`/`/` 之后的点当域名分隔（someone@example.com）。
   Array.from("@:/_?&=+#%~")
 );
-function isWordChar(ch: any) {
+function isWordChar(ch: Loose) {
   return isLetterChar(ch) || isNumberChar(ch);
 }
-function scanWord(chars: any, start: any) {
+function scanWord(chars: Loose, start: Loose) {
   let j = start + 1;
   while (j < chars.length) {
     const c = chars[j] ?? "";
@@ -135,7 +135,7 @@ function scanWord(chars: any, start: any) {
 function newColorState(): { quoteClose: string | null; bracketStack: string[] } {
   return { quoteClose: null, bracketStack: [] };
 }
-function pushSegment(out: any, text: any, key: any) {
+function pushSegment(out: Loose, text: Loose, key: Loose) {
   if (!text) return;
   const last = out[out.length - 1];
   if (last && last.key === key) {
@@ -144,8 +144,8 @@ function pushSegment(out: any, text: any, key: any) {
   }
   out.push({ text, key });
 }
-function colorizeLine(text: any, state: any = newColorState()) {
-  const out: any[] = [];
+function colorizeLine(text: Loose, state: Loose = newColorState()) {
+  const out: Loose[] = [];
   const bracketStack = state.bracketStack;
   let quoteClose = state.quoteClose;
   const inside = () => {

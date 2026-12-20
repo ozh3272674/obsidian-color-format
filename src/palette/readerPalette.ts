@@ -52,7 +52,7 @@ var COLORTXT_DARK_PRESETS = [
   { id: "plum-blossom-dark", name: "\u96EA\u6885", palette: { chapterTitle: BLUE, txtrQuoteInner: RED, txtrBracketInner: GREEN, txtrNumber: ORANGE, txtrEnglish: PURPLE } },
   { id: "sky-dark", name: "\u661F\u7A7A", palette: { chapterTitle: ORANGE, txtrQuoteInner: PURPLE, txtrBracketInner: BLUE, txtrNumber: YELLOW, txtrEnglish: RED } }
 ];
-function colorTxtPresetsOf(theme: any) {
+function colorTxtPresetsOf(theme: Loose) {
   return theme === "dark" ? COLORTXT_DARK_PRESETS : COLORTXT_LIGHT_PRESETS;
 }
 var MD_HIGHLIGHT_COLORS = [
@@ -63,39 +63,39 @@ var MD_HIGHLIGHT_COLORS = [
   { id: "blue", name: "\u84DD", emoji: "\u{1F535}", cssVar: "--color-blue", fallback: "#2980b9" },
   { id: "purple", name: "\u7D2B", emoji: "\u{1F7E3}", cssVar: "--color-purple", fallback: "#8e44ad" }
 ];
-function highlightColorOf(color: any) {
+function highlightColorOf(color: Loose) {
   const c = color.trim().toLowerCase();
-  return MD_HIGHLIGHT_COLORS.find((h: any) => h.fallback.toLowerCase() === c);
+  return MD_HIGHLIGHT_COLORS.find((h: Loose) => h.fallback.toLowerCase() === c);
 }
-function highlightColorByEmoji(emoji: any) {
-  return MD_HIGHLIGHT_COLORS.find((h: any) => h.emoji === emoji);
+function highlightColorByEmoji(emoji: Loose) {
+  return MD_HIGHLIGHT_COLORS.find((h: Loose) => h.emoji === emoji);
 }
-function builtinId(theme: any) {
+function builtinId(theme: Loose) {
   return theme === "dark" ? "builtin-dark" : "builtin-light";
 }
 var HEX_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
-function isHexColor(v: any) {
+function isHexColor(v: Loose) {
   return typeof v === "string" && HEX_RE.test(v);
 }
 var NO_COLOR = "";
-function resolveEffectivePalette(palette: any, switches: any) {
+function resolveEffectivePalette(palette: Loose, switches: Loose) {
   const out = { ...palette };
   for (const k of OPTIONAL_KEYS) {
     if (switches?.[k] === false) out[k] = NO_COLOR;
   }
   return out;
 }
-function pickPalette(raw: any, theme: any) {
+function pickPalette(raw: Loose, theme: Loose) {
   const src = raw ?? {};
   const base = DEFAULT_PALETTE[theme as "light" | "dark"];
-  const out: any = {};
+  const out: Loose = {};
   for (const key of Object.keys(base)) {
     const v = src[key];
     out[key] = isHexColor(v) ? snapToHighlightColor(v) : base[key];
   }
   return out;
 }
-function snapToHighlightColor(color: any) {
+function snapToHighlightColor(color: Loose) {
   const hit = highlightColorOf(color);
   if (hit) return hit.fallback;
   const rgb = hexToRgb(color);
@@ -113,19 +113,19 @@ function snapToHighlightColor(color: any) {
   }
   return best.fallback;
 }
-function hexToRgb(color: any) {
+function hexToRgb(color: Loose) {
   const m = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(color.trim());
   if (!m) return null;
   let h = m[1];
-  if (h.length === 3) h = h.split("").map((c: any) => c + c).join("");
+  if (h.length === 3) h = h.split("").map((c: Loose) => c + c).join("");
   return [
     Number.parseInt(h.slice(0, 2), 16),
     Number.parseInt(h.slice(2, 4), 16),
     Number.parseInt(h.slice(4, 6), 16)
   ];
 }
-function pickSwitches(raw: any) {
-  const out: any = {};
+function pickSwitches(raw: Loose) {
+  const out: Loose = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
   for (const k of OPTIONAL_KEYS) {
     const v = raw[k];
@@ -134,14 +134,14 @@ function pickSwitches(raw: any) {
   return out;
 }
 var DEFAULT_PRESET_NAME = "\u81EA\u5B9A\u4E49";
-function sanitizePresetName(name: any) {
+function sanitizePresetName(name: Loose) {
   const s = typeof name === "string" ? name.replace(/[\r\n\t]+/g, " ").trim() : "";
   if (!s) return DEFAULT_PRESET_NAME;
   return s.slice(0, 40);
 }
-function pickPresets(raw: any) {
+function pickPresets(raw: Loose) {
   if (!Array.isArray(raw)) return [];
-  const out: any[] = [];
+  const out: Loose[] = [];
   const seen = /* @__PURE__ */ new Set();
   for (const item of raw) {
     if (!item || typeof item !== "object") continue;
@@ -162,15 +162,15 @@ var HL_OPEN = "==";
 var HL_CLOSE = "==";
 var FRONTMATTER_RE = /^---\s*$/;
 var HEADING_RE = /^\s{0,3}(#{1,6})(?:\s+(.*?))?(?:\s+#+)?\s*$/;
-function headingTextOf(m: any) {
+function headingTextOf(m: Loose) {
   return (m[2] ?? "").trim();
 }
-function splitLines2(markdown: any) {
+function splitLines2(markdown: Loose) {
   const eol = markdown.includes("\r\n") ? "\r\n" : "\n";
   return { lines: markdown.split(/\r?\n/), eol };
 }
 var HAN_DIGITS = ["\u96F6", "\u4E00", "\u4E8C", "\u4E09", "\u56DB", "\u4E94", "\u516D", "\u4E03", "\u516B", "\u4E5D"];
-function toChineseNumber(n: any) {
+function toChineseNumber(n: Loose) {
   if (!Number.isInteger(n) || n <= 0) return String(n);
   if (n < 10) return HAN_DIGITS[n];
   if (n === 10) return "\u5341";
@@ -189,7 +189,7 @@ var RE_EXISTING_NUM = new RegExp(
   // 每保存一次就叠一层「第一章 第廿三章」
   `\u7B2C[${CN_NUM}]{1,12}[\u7AE0\u8282\u56DE\u5377\u96C6\u90E8\u7BC7]` + String.raw`|[0-9０-９]+(?:\.[0-9０-９]+)*` + `|[${CN_HAN}]+[\u3001.]` + String.raw`)\s*`
 );
-function stripHeadingNumber(text: any) {
+function stripHeadingNumber(text: Loose) {
   const bare = stripHighlights(text);
   const stripped = bare.replace(RE_EXISTING_NUM, "").trim();
   return stripped === "" ? bare.trim() : stripped;
@@ -197,7 +197,7 @@ function stripHeadingNumber(text: any) {
 function newHeadingCounter() {
   return { h2: 0, h3: 0 };
 }
-function headingPrefix(state: any, level: any, style: any) {
+function headingPrefix(state: Loose, level: Loose, style: Loose) {
   if (!style) return "";
   if (level === 2) {
     state.h2 += 1;
@@ -226,9 +226,9 @@ var HTML_LINE_RE = /^\s*<\/?[a-zA-Z][^>]*>\s*$/;
 var HTML_COMMENT_RE = /^\s*<!--(?!cf-->)[\s\S]*?-->\s*$/;
 var PREFIX_RE = /^(\s*(?:[-*+]\s+|\d+[.)]\s+|>\s*)*)([\s\S]*)$/;
 var TABLE_LINE_RE = /^\s*\|/;
-function stripOwnSpans(line: any) {
+function stripOwnSpans(line: Loose) {
   if (!line.includes("data-cf=") && !line.includes("</span>")) return line;
-  const out: any[] = [];
+  const out: Loose[] = [];
   let depth = 0;
   let i = 0;
   while (i < line.length) {
@@ -257,10 +257,10 @@ function stripOwnSpans(line: any) {
   }
   return out.join("");
 }
-function stripHighlights(line: any) {
+function stripHighlights(line: Loose) {
   if (!line.includes(HL_OPEN)) return line;
   const chars = Array.from(line);
-  const out: any[] = [];
+  const out: Loose[] = [];
   let inHighlight = false;
   let i = 0;
   while (i < chars.length) {
@@ -286,8 +286,8 @@ function stripHighlights(line: any) {
   if (inHighlight) return line;
   return out.join("");
 }
-function stripWrapping(markdown: any) {
-  const out: any[] = [];
+function stripWrapping(markdown: Loose) {
+  const out: Loose[] = [];
   let bgOpen = false;
   let afterBgOpen = false;
   for (const raw of markdown.split("\n")) {
@@ -321,7 +321,7 @@ function stripWrapping(markdown: any) {
   return out.join("\n");
 }
 var FENCE_OPEN_RE = /^\s{0,3}(`{3,}|~{3,})(.*)$/;
-function feedFence(state: any, line: any) {
+function feedFence(state: Loose, line: Loose) {
   const m = FENCE_OPEN_RE.exec(line);
   if (!m) return state;
   const marker = m[1] ?? "";
@@ -332,7 +332,7 @@ function feedFence(state: any, line: any) {
   if (ch === state.marker && marker.length >= state.length && rest.trim() === "") return null;
   return state;
 }
-function scanProtectedLines(lines: any) {
+function scanProtectedLines(lines: Loose) {
   const protect = new Array(lines.length).fill(false);
   let frontmatterEnd = -1;
   if (lines.length > 0 && FRONTMATTER_RE.test(lines[0] ?? "")) {
@@ -343,7 +343,7 @@ function scanProtectedLines(lines: any) {
       }
     }
   }
-  let fence: any = null;
+  let fence: Loose = null;
   let inMathBlock = false;
   let inCommentBlock = false;
   for (let i = 0; i < lines.length; i += 1) {
@@ -386,11 +386,11 @@ function scanProtectedLines(lines: any) {
   }
   return protect;
 }
-function headingLevelRange(markdown: any) {
+function headingLevelRange(markdown: Loose) {
   const { lines } = splitLines2(markdown);
   const protect = scanProtectedLines(lines);
-  let min: any = null;
-  let max: any = null;
+  let min: Loose = null;
+  let max: Loose = null;
   for (let i = 0; i < lines.length; i += 1) {
     if (protect[i]) continue;
     const m = HEADING_RE.exec(lines[i] ?? "");
@@ -401,7 +401,7 @@ function headingLevelRange(markdown: any) {
   }
   return min === null ? null : { min, max: max ?? min };
 }
-function shiftHeadingLevels(markdown: any, delta: any) {
+function shiftHeadingLevels(markdown: Loose, delta: Loose) {
   const { lines, eol } = splitLines2(markdown);
   const protect = scanProtectedLines(lines);
   const out = lines.slice();
@@ -419,7 +419,7 @@ function shiftHeadingLevels(markdown: any, delta: any) {
   if (count2 === 0) return { markdown, changed: false, blocked: false, count: 0 };
   return { markdown: out.join(eol), changed: true, blocked: false, count: count2 };
 }
-function resetHeadingLevels(markdown: any) {
+function resetHeadingLevels(markdown: Loose) {
   const range2 = headingLevelRange(markdown);
   if (range2 === null) return { markdown, changed: false, blocked: false, count: 0, from: null };
   const delta = 1 - range2.min;
@@ -427,7 +427,7 @@ function resetHeadingLevels(markdown: any) {
   const { lines, eol } = splitLines2(markdown);
   const protect = scanProtectedLines(lines);
   const out = lines.slice();
-  const stack: any[] = [];
+  const stack: Loose[] = [];
   let count2 = 0;
   for (let i = 0; i < lines.length; i += 1) {
     if (protect[i]) continue;
@@ -457,7 +457,7 @@ var RE_CHAPTER_WORD = /^(?:序章|楔子|引言|前言|附录|后记|尾声|番�
 var RE_SECTION = new RegExp(`^\u7B2C[${CN_NUM}]{1,12}[\u8282\u56DE\u96C6]`);
 var RE_CN_ORDINAL = new RegExp(`^[${CN_HAN}]+\u3001`);
 var RE_CN_PAREN = new RegExp(`^[\uFF08(][${CN_HAN}]+[\uFF09)]`);
-function hasChapterFamily(lines: any) {
+function hasChapterFamily(lines: Loose) {
   for (const line of lines) {
     const t = line.trim();
     if (RE_CHAPTER.test(t)) return true;
@@ -475,7 +475,7 @@ var HEADING_RANK_RULES = [
   { rank: 3, re: /^[（(]\d+[）)]/ },
   { rank: 3, re: /^[①②③④⑤⑥⑦⑧⑨⑩]/ }
 ];
-function looksLikeHeading(text: any) {
+function looksLikeHeading(text: Loose) {
   const t = text.trim();
   if (!t) return false;
   // 按 Unicode 码点计数，不按 UTF-16 代码单元：emoji 在 JS 里占 2 个 length，
@@ -486,7 +486,7 @@ function looksLikeHeading(text: any) {
   if (/^!?\[/.test(t)) return false;
   return true;
 }
-function splitChapterTitleDialogue(text: any) {
+function splitChapterTitleDialogue(text: Loose) {
   const t = text.trim();
   if (!RE_CHAPTER.test(t)) return null;
   const at = t.search(/[“"]/);
@@ -497,7 +497,7 @@ function splitChapterTitleDialogue(text: any) {
   if ([...title].length > 40) return null;
   return { title, rest };
 }
-function splitChapterTitleAtEnd(text: any) {
+function splitChapterTitleAtEnd(text: Loose) {
   const t = text.trim();
   const m = /(第[一二三四五六七八九十百千0-9]{1,12}章[ \t]+[^。！？；!?;]{1,40})$/.exec(t);
   if (!m) return null;
@@ -508,17 +508,17 @@ function splitChapterTitleAtEnd(text: any) {
   if ([...title].length > 40) return null;
   return { before, title };
 }
-function headingEditsToChanges(markdown: any, edits: any) {
+function headingEditsToChanges(markdown: Loose, edits: Loose) {
   const crlf = markdown.includes("\r\n");
   const lines = markdown.split(/\r?\n/);
   const sep = crlf ? 2 : 1;
-  const starts: any[] = [];
+  const starts: Loose[] = [];
   let at = 0;
   for (const line of lines) {
     starts.push(at);
     at += line.length + sep;
   }
-  const out: any[] = [];
+  const out: Loose[] = [];
   for (const e of edits) {
     const line = lines[e.line];
     if (line === void 0 || line === e.text) continue;
@@ -526,11 +526,11 @@ function headingEditsToChanges(markdown: any, edits: any) {
   }
   return out;
 }
-function annotateHeadingLines(markdown: any) {
+function annotateHeadingLines(markdown: Loose) {
   const { lines } = splitLines2(markdown);
   const protect = scanProtectedLines(lines);
   const headingLevels = /* @__PURE__ */ new Set<number>();
-  const found: any[] = [];
+  const found: Loose[] = [];
   for (let i = 0; i < lines.length; i += 1) {
     if (protect[i]) continue;
     const line = lines[i] ?? "";
@@ -564,10 +564,10 @@ function annotateHeadingLines(markdown: any) {
   }
   if (found.length === 0) return { edits: [], promoted: 0, candidates: 0, skipped: 0 };
   const base = headingLevels.size > 0 ? Math.min(...headingLevels) : 1;
-  const ranks = [...new Set(found.map((f: any) => f.rank))].sort((a: any, b: any) => a - b);
+  const ranks = [...new Set(found.map((f: Loose) => f.rank))].sort((a: Loose, b: Loose) => a - b);
   const rankToLevel = /* @__PURE__ */ new Map();
-  ranks.forEach((r: any, idx: any) => rankToLevel.set(r, base + idx));
-  const edits: any[] = [];
+  ranks.forEach((r: Loose, idx: Loose) => rankToLevel.set(r, base + idx));
+  const edits: Loose[] = [];
   let skipped = 0;
   for (const f of found) {
     const level = rankToLevel.get(f.rank) ?? 0;
@@ -588,10 +588,10 @@ function annotateHeadingLines(markdown: any) {
   }
   return { edits, promoted: edits.length, candidates: found.length, skipped };
 }
-function stripAndLevelForPalette(source: any, level: any) {
+function stripAndLevelForPalette(source: Loose, level: Loose) {
   const crlf = source.includes("\r\n");
   const src = crlf ? source.replace(/\r\n/g, "\n") : source;
-  const keepEol = (md: any) => crlf ? md.replace(/\n/g, "\r\n") : md;
+  const keepEol = (md: Loose) => crlf ? md.replace(/\n/g, "\r\n") : md;
   const clean = stripWrapping(src);
   let leveled = clean;
   if (level) {
@@ -608,11 +608,11 @@ function stripAndLevelForPalette(source: any, level: any) {
   return { blocked: false, src, clean, leveled, keepEol };
 }
 
-function protectAndColorizeLines(leveled: any, palette: any, crossLine: any, headingStyle: any) {
+function protectAndColorizeLines(leveled: Loose, palette: Loose, crossLine: Loose, headingStyle: Loose) {
   const state = newColorState();
   const headingCounter = newHeadingCounter();
   const lines = trimBlankEdges(leveled.split("\n"));
-  const out: any[] = [];
+  const out: Loose[] = [];
   // C9 / P2-6：受保护行统一由 scanProtectedLines() 判定，与标题等级/自动标注共用同一套规则。
   const protect = scanProtectedLines(lines);
   let wrapped = 0;
@@ -649,9 +649,9 @@ function protectAndColorizeLines(leveled: any, palette: any, crossLine: any, hea
   return { body: out.join("\n"), wrapped };
 }
 
-function applyPaletteToMarkdown(source: any, palette: any, opts: any = {}) {
+function applyPaletteToMarkdown(source: Loose, palette: Loose, opts: Loose = {}) {
   const crossLine = opts.crossLine !== false;
-  const stripped: any = stripAndLevelForPalette(source, opts.level);
+  const stripped: Loose = stripAndLevelForPalette(source, opts.level);
   if (stripped.blocked) return { markdown: source, changed: false, blocked: true };
   const promoted = 0;
   const { body, wrapped } = protectAndColorizeLines(stripped.leveled, palette, crossLine, opts.headingStyle ?? null);
@@ -662,22 +662,22 @@ function applyPaletteToMarkdown(source: any, palette: any, opts: any = {}) {
   const trailing = /\n$/.test(stripped.src) ? "\n" : "";
   return { markdown: stripped.keepEol(body + trailing), changed: true, promoted };
 }
-function trimBlankEdges(lines: any) {
+function trimBlankEdges(lines: Loose) {
   let start = 0;
   let end = lines.length;
   while (start < end && (lines[start] ?? "").trim() === "") start += 1;
   while (end > start && (lines[end - 1] ?? "").trim() === "") end -= 1;
   return lines.slice(start, end);
 }
-function wrapHighlight(text: any, color: any) {
+function wrapHighlight(text: Loose, color: Loose) {
   if (!color || !text) return text;
   const hit = highlightColorOf(color) ?? MD_HIGHLIGHT_COLORS[0];
   return `${HL_OPEN}${hit.emoji}${text}${HL_CLOSE}`;
 }
-function mergeAdjacentHighlights(html: any) {
+function mergeAdjacentHighlights(html: Loose) {
   const raw = html.split("==");
-  const keys: any[] = [];
-  const texts: any[] = [];
+  const keys: Loose[] = [];
+  const texts: Loose[] = [];
   for (let i = 0; i < raw.length; i += 1) {
     const piece = raw[i] ?? "";
     if (i % 2 === 0) {
@@ -689,7 +689,7 @@ function mergeAdjacentHighlights(html: any) {
     keys.push(key);
     texts.push(piece.slice(key.length));
   }
-  const merged: any[] = [];
+  const merged: Loose[] = [];
   let afterHighlight = false;
   for (let i = 0; i < raw.length; i += 1) {
     if (i % 2 === 0) {
@@ -713,9 +713,9 @@ function mergeAdjacentHighlights(html: any) {
   return merged.join("");
 }
 var RESTORE_ENTITY = /&(amp|lt|gt|quot|apos|#\d{1,7}|#x[0-9a-fA-F]{1,6});/g;
-function unescapeHtml(text: any) {
+function unescapeHtml(text: Loose) {
   if (!text.includes("&")) return text;
-  return text.replace(RESTORE_ENTITY, (whole: any, body: any) => {
+  return text.replace(RESTORE_ENTITY, (whole: Loose, body: Loose) => {
     switch (body) {
       case "amp":
         return "&";
@@ -741,10 +741,10 @@ function unescapeHtml(text: any) {
     }
   });
 }
-function escapeHtml(text: any) {
+function escapeHtml(text: Loose) {
   return text.replace(
     /&(?:[a-zA-Z][a-zA-Z0-9]{1,7}|#\d{1,7}|#x[0-9a-fA-F]{1,6});|&/g,
-    (m: any) => m.length > 1 ? m : "&amp;"
+    (m: Loose) => m.length > 1 ? m : "&amp;"
   ).replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 var INLINE_SYNTAX = [
@@ -780,23 +780,23 @@ var INLINE_SYNTAX = [
   /_(?!_)\S(?:[^_\n]*?)\S_(?!_)/g
   // 斜体（下划线式）
 ];
-function inlineSyntaxRanges(line: any) {
-  const spans: any[] = [];
+function inlineSyntaxRanges(line: Loose) {
+  const spans: Loose[] = [];
   for (const re of INLINE_SYNTAX) {
     re.lastIndex = 0;
-    let m: any;
+    let m: Loose;
     while ((m = re.exec(line)) !== null) {
       const from = m.index;
       const to = from + m[0].length;
-      if (spans.some((s2: any) => from < s2.to && s2.from < to)) continue;
+      if (spans.some((s2: Loose) => from < s2.to && s2.from < to)) continue;
       spans.push({ from, to });
     }
   }
-  spans.sort((a: any, b: any) => a.from - b.from);
+  spans.sort((a: Loose, b: Loose) => a.from - b.from);
   return spans;
 }
-function colorizeToHtml(text: any, palette: any, state: any, base: any) {
-  const parts: any[] = [];
+function colorizeToHtml(text: Loose, palette: Loose, state: Loose, base: Loose) {
+  const parts: Loose[] = [];
   for (const seg of colorizeLine(text, state)) {
     if (seg.key === "bodyText") {
       if (base === "bodyText") parts.push(escapeHtml(seg.text));
@@ -805,37 +805,37 @@ function colorizeToHtml(text: any, palette: any, state: any, base: any) {
   }
   return parts;
 }
-function wrapColoredTitle(text: any, palette: any) {
+function wrapColoredTitle(text: Loose, palette: Loose) {
   const all = colorizeLine(text, newColorState());
-  if (!all.some((seg: any) => seg.key !== "bodyText")) {
+  if (!all.some((seg: Loose) => seg.key !== "bodyText")) {
     return wrapHighlight(escapeHtml(text), palette.chapterTitle);
   }
   return colorizeWithSyntax(text, palette, newColorState(), "chapterTitle");
 }
-function wrapColored(text: any, palette: any, state: any) {
+function wrapColored(text: Loose, palette: Loose, state: Loose) {
   return colorizeWithSyntax(text, palette, state, "bodyText");
 }
 var INLINE_HTML_TAG_RE = /<\/?[A-Za-z][^>\n]*>/g;
-function inlineHtmlRanges(text: any) {
-  const out: any[] = [];
+function inlineHtmlRanges(text: Loose) {
+  const out: Loose[] = [];
   const re = new RegExp(INLINE_HTML_TAG_RE.source, "g");
-  let m: any;
+  let m: Loose;
   while ((m = re.exec(text)) !== null) {
     out.push({ from: m.index, to: m.index + m[0].length });
   }
   return out;
 }
-function colorizeWithSyntax(text: any, palette: any, state: any, base: any) {
+function colorizeWithSyntax(text: Loose, palette: Loose, state: Loose, base: Loose) {
   // B-16：行内 HTML 标签原样透传，不转义也不参与上色；普通行内语法仍走原有转义逻辑。
   const htmlRanges = inlineHtmlRanges(text);
   const syntaxRanges = inlineSyntaxRanges(text);
-  const ranges: any[] = [];
+  const ranges: Loose[] = [];
   for (const h of htmlRanges) ranges.push({ ...h, raw: true });
   for (const s of syntaxRanges) {
-    if (!htmlRanges.some((h: any) => s.from < h.to && h.from < s.to)) ranges.push({ ...s, raw: false });
+    if (!htmlRanges.some((h: Loose) => s.from < h.to && h.from < s.to)) ranges.push({ ...s, raw: false });
   }
-  ranges.sort((a: any, b: any) => a.from - b.from);
-  const parts: any[] = [];
+  ranges.sort((a: Loose, b: Loose) => a.from - b.from);
+  const parts: Loose[] = [];
   let cursor = 0;
   for (const r of ranges) {
     if (r.from < cursor) continue;

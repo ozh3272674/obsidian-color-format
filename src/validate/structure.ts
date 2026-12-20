@@ -1,7 +1,7 @@
 import { splitLines } from "../struct/protect";
-function stripFencedBlocks(text: any) {
+function stripFencedBlocks(text: Loose) {
   const lines = splitLines(text);
-  let fence: any = null;
+  let fence: Loose = null;
   let out = "";
   for (const ln of lines) {
     const t = ln.text;
@@ -69,7 +69,7 @@ var COUNT_RULES = [
   { key: "frontmatter", re: /^---[ \t]*$/gm },
   { key: "linkRef", re: /^ {0,3}\[[^\]]+\]:[ \t]*\S+/gm }
 ];
-var count = (text: any, re: any) => {
+var count = (text: Loose, re: Loose) => {
   re.lastIndex = 0;
   let n = 0;
   while (re.exec(text) !== null) {
@@ -78,7 +78,7 @@ var count = (text: any, re: any) => {
   }
   return n;
 };
-function countParagraphBreaks(text: any) {
+function countParagraphBreaks(text: Loose) {
   const lines = text.split("\n");
   let count = 0;
   let inBlank = false;
@@ -93,8 +93,8 @@ function countParagraphBreaks(text: any) {
   }
   return count;
 }
-function countStructure(text: any) {
-  const counts: any = {};
+function countStructure(text: Loose) {
+  const counts: Loose = {};
   const src = stripFencedBlocks(text);
   counts.fence = count(text, /^ {0,3}(?:`{3,}|~{3,})/gm);
   counts.paragraphBreak = countParagraphBreaks(src);
@@ -107,12 +107,12 @@ function countStructure(text: any) {
   }
   return counts;
 }
-function diffStructure(before: any, after: any, ignoreKeys: any = [], beforeCounts: any = null) {
+function diffStructure(before: Loose, after: Loose, ignoreKeys: Loose = [], beforeCounts: Loose = null) {
   const skip = new Set(ignoreKeys);
   const a = beforeCounts ?? countStructure(before);
   const b = countStructure(after);
   const keys = /* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)]);
-  const diffs: any[] = [];
+  const diffs: Loose[] = [];
   for (const key of keys) {
     if (skip.has(key)) continue;
     const av = a[key] ?? 0;
@@ -126,12 +126,12 @@ function diffStructure(before: any, after: any, ignoreKeys: any = [], beforeCoun
   }
   return diffs;
 }
-function validateStructure(before: any, after: any, ignoreKeys: any = [], beforeCounts: any = null) {
+function validateStructure(before: Loose, after: Loose, ignoreKeys: Loose = [], beforeCounts: Loose = null) {
   const diffs = diffStructure(before, after, ignoreKeys, beforeCounts);
   return { ok: diffs.length === 0, diffs };
 }
-function describeDiffs(diffs: any) {
-  return diffs.map((d: any) => `${d.key} ${d.before}\u2192${d.after}`).join("\uFF0C");
+function describeDiffs(diffs: Loose) {
+  return diffs.map((d: Loose) => `${d.key} ${d.before}\u2192${d.after}`).join("\uFF0C");
 }
 
 export { stripFencedBlocks, COUNT_RULES, count, countParagraphBreaks, countStructure, diffStructure, validateStructure, describeDiffs };

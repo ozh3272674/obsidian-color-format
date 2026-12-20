@@ -1,9 +1,9 @@
-var sleep = (ms: any) => new Promise<void>((r: any) => window.setTimeout(() => r(void 0), ms));
-function endpoint(baseUrl: any) {
+var sleep = (ms: Loose) => new Promise<void>((r: Loose) => window.setTimeout(() => r(void 0), ms));
+function endpoint(baseUrl: Loose) {
   const base = baseUrl.replace(/\/+$/, "");
   return /\/chat\/completions$/.test(base) ? base : `${base}/chat/completions`;
 }
-async function chat(req: any, fetcher: any, opts: any = {}) {
+async function chat(req: Loose, fetcher: Loose, opts: Loose = {}) {
   const retries = opts.retries ?? 1;
   const baseDelay = opts.baseDelayMs ?? 400;
   const url = endpoint(req.baseUrl);
@@ -31,16 +31,16 @@ async function chat(req: any, fetcher: any, opts: any = {}) {
     Authorization: `Bearer ${req.apiKey}`
   };
   let lastError = "";
-  let lastStatus: any;
-  let failureKind: any;
+  let lastStatus: Loose;
+  let failureKind: Loose;
   const key = req.apiKey.trim();
-  const redact = (s: any) => key.length >= 8 ? s.split(key).join("***") : s;
+  const redact = (s: Loose) => key.length >= 8 ? s.split(key).join("***") : s;
   for (let attempt = 1; attempt <= retries + 1; attempt++) {
     try {
       const res = await fetcher(url, { method: "POST", headers, body });
       lastStatus = res.status;
       if (res.status >= 200 && res.status < 300) {
-        let data: any;
+        let data: Loose;
         let parseError = "";
         const rawText = res.text ?? "";
         try {
@@ -49,7 +49,7 @@ async function chat(req: any, fetcher: any, opts: any = {}) {
           } else if (res.json) {
             data = await res.json();
           }
-        } catch (e: any) {
+        } catch (e: Loose) {
           parseError = e instanceof Error ? e.message : String(e);
         }
         if (data && !data.choices && res.json) {
@@ -100,7 +100,7 @@ async function chat(req: any, fetcher: any, opts: any = {}) {
           return { ok: false, error: lastError, attempts: attempt, status: res.status, failureKind };
         }
       }
-    } catch (e: any) {
+    } catch (e: Loose) {
       const msg = e instanceof Error ? e.message : String(e);
       lastError = redact(msg);
       const isTimeout = /超时|timeout/i.test(msg);
@@ -119,11 +119,11 @@ async function chat(req: any, fetcher: any, opts: any = {}) {
     failureKind: failureKind ?? "network"
   };
 }
-function usageOf(data: any) {
+function usageOf(data: Loose) {
   const raw = data?.usage;
   if (!raw || typeof raw !== "object") return void 0;
   const o = raw;
-  const num = (v: any) => typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
+  const num = (v: Loose) => typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
   const prompt = num(o.prompt_tokens) || num(o.input_tokens);
   const completion = num(o.completion_tokens) || num(o.output_tokens);
   const details = o.prompt_tokens_details ?? o.input_tokens_details;
@@ -132,7 +132,7 @@ function usageOf(data: any) {
   const hit = Math.min(cached, prompt);
   return { input: Math.max(0, prompt - hit), cachedInput: hit, output: completion };
 }
-function fingerprint(text: any) {
+function fingerprint(text: Loose) {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);

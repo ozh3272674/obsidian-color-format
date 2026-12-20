@@ -1,24 +1,24 @@
 import * as obsidian from "obsidian";
 
-function clampPercent(v: any) {
+function clampPercent(v: Loose) {
   if (!Number.isFinite(v)) return 0;
   return Math.max(0, Math.min(100, v));
 }
-function isEditorHit(target: any) {
+function isEditorHit(target: Loose) {
   const el = target;
   if (!el || typeof el.closest !== "function") return false;
   return el.closest(".cm-editor") !== null || el.closest(".markdown-source-view") !== null;
 }
 var FloatingBehavior = class {
-  modal: any;
-  opts: any;
-  dragging: any = false;
-  dragOffset: any = { x: 0, y: 0 };
-  dimmed: any = false;
-  headerEl: any = null;
+  modal: Loose;
+  opts: Loose;
+  dragging: Loose = false;
+  dragOffset: Loose = { x: 0, y: 0 };
+  dimmed: Loose = false;
+  headerEl: Loose = null;
   /** 用于移除全局监听 */
-  cleanups: any = [];
-  constructor(modal: any, opts: any) {
+  cleanups: Loose = [];
+  constructor(modal: Loose, opts: Loose) {
     this.modal = modal;
     this.opts = opts;
   }
@@ -31,7 +31,7 @@ var FloatingBehavior = class {
     const bg = containerEl.querySelector(".modal-bg");
     if (bg) {
       bg.addClass("cf-find-backdrop");
-      const swallow = (e: any) => {
+      const swallow = (e: Loose) => {
         e.stopPropagation();
         this.setDimmed(true);
       };
@@ -42,7 +42,7 @@ var FloatingBehavior = class {
     modalAsAny.onClickOutside = () => {
     };
     this.makeDraggable(modalEl);
-    const onDocPointerDown = (e: any) => {
+    const onDocPointerDown = (e: Loose) => {
       const inside = modalEl.contains(e.target);
       if (inside) {
         this.setDimmed(false);
@@ -69,13 +69,13 @@ var FloatingBehavior = class {
     this.cleanups = [];
   }
   // ---------------- 拖动 ----------------
-  makeDraggable(modalEl: any) {
+  makeDraggable(modalEl: Loose) {
     const handle = modalEl.querySelector(".modal-header") ?? modalEl.querySelector(".modal-title");
     if (!handle) return;
     this.headerEl = handle;
     handle.addClass("cf-find__handle");
     handle.title = "\u6309\u4F4F\u62D6\u52A8";
-    const onDown = (e: any) => {
+    const onDown = (e: Loose) => {
       if (e.button !== 0) return;
       const t = e.target;
       if (t?.closest("input, button, select, textarea, .cf-find__opacity")) return;
@@ -88,14 +88,14 @@ var FloatingBehavior = class {
       handle.setPointerCapture?.(e.pointerId);
       e.preventDefault();
     };
-    const onMove = (e: any) => {
+    const onMove = (e: Loose) => {
       if (!this.dragging) return;
       const x = e.clientX - this.dragOffset.x;
       const y = e.clientY - this.dragOffset.y;
       this.placeAt(x, y);
       e.preventDefault();
     };
-    const onUp = (e: any) => {
+    const onUp = (e: Loose) => {
       if (!this.dragging) return;
       this.dragging = false;
       modalEl.removeClass("cf-find--dragging");
@@ -114,7 +114,7 @@ var FloatingBehavior = class {
     });
   }
   /** 把浮层钉在指定位置。会先转成 fixed 定位，脱离 Modal 的居中布局 */
-  placeAt(x: any, y: any) {
+  placeAt(x: Loose, y: Loose) {
     const el = this.modal.modalEl;
     const vw = Number.isFinite(window.innerWidth) ? window.innerWidth : 0;
     const vh = Number.isFinite(window.innerHeight) ? window.innerHeight : 0;
@@ -129,7 +129,7 @@ var FloatingBehavior = class {
     });
   }
   // ---------------- 透明度 ----------------
-  setDimmed(on: any) {
+  setDimmed(on: Loose) {
     if (this.dragging && on) return;
     this.dimmed = on;
     const t = clampPercent(this.opts.getOpacity());
@@ -157,7 +157,7 @@ var FloatingBehavior = class {
     btn.setAttribute("aria-label", "\u5173\u95ED");
     btn.title = "\u5173\u95ED";
     (0, obsidian.setIcon)(btn, "x");
-    const onDown = (e: any) => {
+    const onDown = (e: Loose) => {
       e.stopPropagation();
       e.preventDefault();
       this.opts.onRequestClose?.();

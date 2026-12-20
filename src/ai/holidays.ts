@@ -1,5 +1,5 @@
-function range(from: any, to: any = from) {
-  const out: any[] = [];
+function range(from: Loose, to: Loose = from) {
+  const out: Loose[] = [];
   const start = Date.UTC(Number(from.slice(0, 4)), Number(from.slice(5, 7)) - 1, Number(from.slice(8, 10)));
   const end = Date.UTC(Number(to.slice(0, 4)), Number(to.slice(5, 7)) - 1, Number(to.slice(8, 10)));
   for (let t = start; t <= end; t += 864e5) {
@@ -52,8 +52,8 @@ var HOLIDAYS = {
     ]
   }
 };
-var OFF_SET = new Set(Object.values(HOLIDAYS).flatMap((y: any) => y.off));
-function isHoliday(day: any) {
+var OFF_SET = new Set(Object.values(HOLIDAYS).flatMap((y: Loose) => y.off));
+function isHoliday(day: Loose) {
   return OFF_SET.has(day);
 }
 

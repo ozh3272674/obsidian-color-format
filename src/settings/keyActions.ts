@@ -1,19 +1,19 @@
-function redactKey(text: any, key: any) {
+function redactKey(text: Loose, key: Loose) {
   const k = key.trim();
   return k.length >= 8 ? text.split(k).join("***") : text;
 }
-async function checkApiKey(opts: any) {
+async function checkApiKey(opts: Loose) {
   const key = opts.apiKey.trim();
   if (!key) return { ok: false, message: "\u8BF7\u5148\u586B\u5165 API Key" };
   if (!opts.baseUrl.trim()) return { ok: false, message: "\u8BF7\u5148\u586B\u63A5\u53E3\u5730\u5740" };
-  let res: any;
+  let res: Loose;
   try {
     res = await opts.fetcher(modelsUrl(opts.baseUrl), {
       method: "GET",
       headers: { Authorization: `Bearer ${key}` },
       body: ""
     });
-  } catch (e: any) {
+  } catch (e: Loose) {
     const msg = e instanceof Error ? e.message : String(e);
     return { ok: false, message: `\u8FDE\u63A5\u5931\u8D25\uFF1A${redactKey(msg, key)}` };
   }
@@ -29,17 +29,17 @@ async function checkApiKey(opts: any) {
   const detail = redactKey((res.text || "").slice(0, 160), key);
   return { ok: false, message: `\u68C0\u6D4B\u5931\u8D25\uFF08HTTP ${res.status}\uFF09${detail ? `\uFF1A${detail}` : ""}` };
 }
-async function fetchModels(opts: any) {
+async function fetchModels(opts: Loose) {
   const key = opts.apiKey.trim();
   if (!key) return { ok: false, models: [], message: "\u8BF7\u5148\u586B\u5165 API Key \u5E76\u901A\u8FC7\u68C0\u6D4B" };
-  let res: any;
+  let res: Loose;
   try {
     res = await opts.fetcher(modelsUrl(opts.baseUrl), {
       method: "GET",
       headers: { Authorization: `Bearer ${key}` },
       body: ""
     });
-  } catch (e: any) {
+  } catch (e: Loose) {
     const msg = e instanceof Error ? e.message : String(e);
     return { ok: false, models: [], message: `\u8FDE\u63A5\u5931\u8D25\uFF1A${redactKey(msg, key)}` };
   }
@@ -51,7 +51,7 @@ async function fetchModels(opts: any) {
       message: `\u62C9\u53D6\u5931\u8D25\uFF08HTTP ${res.status}\uFF09${detail ? `\uFF1A${detail}` : ""}`
     };
   }
-  let payload: any;
+  let payload: Loose;
   try {
     payload = res.json ? await res.json() : JSON.parse(res.text);
   } catch {
@@ -63,9 +63,9 @@ async function fetchModels(opts: any) {
   }
   return { ok: true, models, message: `\u53D6\u5230 ${models.length} \u4E2A\u6A21\u578B` };
 }
-function parseModels(payload: any) {
+function parseModels(payload: Loose) {
   const rows = extractRows(payload);
-  const ids = rows.map((row: any) => {
+  const ids = rows.map((row: Loose) => {
     if (typeof row === "string") return row;
     if (row && typeof row === "object") {
       const o = row;
@@ -74,10 +74,10 @@ function parseModels(payload: any) {
       }
     }
     return "";
-  }).map((s: any) => s.trim()).filter((s: any) => s.length > 0);
-  return [...new Set(ids)].sort((a: any, b: any) => a.localeCompare(b));
+  }).map((s: Loose) => s.trim()).filter((s: Loose) => s.length > 0);
+  return [...new Set(ids)].sort((a: Loose, b: Loose) => a.localeCompare(b));
 }
-function extractRows(payload: any) {
+function extractRows(payload: Loose) {
   if (Array.isArray(payload)) return payload;
   if (!payload || typeof payload !== "object") return [];
   const o = payload;
@@ -86,7 +86,7 @@ function extractRows(payload: any) {
   }
   return [];
 }
-function modelsUrl(baseUrl: any) {
+function modelsUrl(baseUrl: Loose) {
   const base = baseUrl.trim().replace(/\/+$/, "");
   if (/\/models$/.test(base)) return base;
   return `${base}/models`;

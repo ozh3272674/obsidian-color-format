@@ -17,8 +17,8 @@ var NAMED_ENTITIES: Record<string, string> = {
   ensp: "\u2002",
   thinsp: "\u2009"
 };
-function decodeHtmlEntities(text: any) {
-  return text.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g, (whole: any, body: any) => {
+function decodeHtmlEntities(text: Loose) {
+  return text.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g, (whole: Loose, body: Loose) => {
     if (body.startsWith("#")) {
       const isHex = body[1] === "x" || body[1] === "X";
       const digits = isHex ? body.slice(2) : body.slice(1);
@@ -40,7 +40,7 @@ var RE_PAIRED = new RegExp(`<\\/?(?:${PAIRED_TAGS})(?:\\s[^<>]*)?\\/?>`, "gi");
 var RE_BR = /<br\s*\/?>/gi;
 var RE_HTML_COMMENT = /<!--[\s\S]*?-->/g;
 var RE_DROP_BLOCK = /<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
-function cleanHtmlResidue(text: any) {
+function cleanHtmlResidue(text: Loose) {
   let out = text;
   out = out.replace(RE_DROP_BLOCK, "");
   out = out.replace(RE_HTML_COMMENT, "");
@@ -50,15 +50,15 @@ function cleanHtmlResidue(text: any) {
   return out;
 }
 var POEM_LINE_MAX = 20;
-function looksLikeVerse(lines: any) {
-  const body = lines.map((l: any) => l.trim()).filter((l: any) => l !== "");
+function looksLikeVerse(lines: Loose) {
+  const body = lines.map((l: Loose) => l.trim()).filter((l: Loose) => l !== "");
   if (body.length < 3) return false;
-  if (body.some((l: any) => l.length > POEM_LINE_MAX)) return false;
-  if (body.some((l: any) => looksLikeStructuralLine(l))) return false;
+  if (body.some((l: Loose) => l.length > POEM_LINE_MAX)) return false;
+  if (body.some((l: Loose) => looksLikeStructuralLine(l))) return false;
   const CLAUSE_END = /[。！？…：；、，,.;:!?」』”’）】》]$/;
-  return !body.some((l: any) => CLAUSE_END.test(l));
+  return !body.some((l: Loose) => CLAUSE_END.test(l));
 }
-function looksLikeStructuralLine(line: any) {
+function looksLikeStructuralLine(line: Loose) {
   const t = line.trim();
   if (t === "") return true;
   if (/^#{1,6}\s/.test(t)) return true;
@@ -67,11 +67,11 @@ function looksLikeStructuralLine(line: any) {
   if (/^\[!/.test(t)) return true;
   return false;
 }
-function mergeHardBreaks(text: any) {
+function mergeHardBreaks(text: Loose) {
   const lines = text.split("\n");
   if (lines.length <= 1) return text;
   if (looksLikeVerse(lines)) return text;
-  const out: any[] = [];
+  const out: Loose[] = [];
   const SENTENCE_END = /[。！？…：；」』”’）】》]$/;
   for (const line of lines) {
     if (out.length === 0) {
@@ -91,9 +91,9 @@ function mergeHardBreaks(text: any) {
   }
   return out.join("\n");
 }
-function compressBlankLines(text: any) {
+function compressBlankLines(text: Loose) {
   const lines = text.split("\n");
-  const out: any[] = [];
+  const out: Loose[] = [];
   let blankRun = 0;
   for (const line of lines) {
     if (line.trim() === "") {
@@ -107,7 +107,7 @@ function compressBlankLines(text: any) {
   return out.join("\n");
 }
 var FULL_WIDTH_SPACE = "\u3000";
-function normalizeHardBreakParagraphs(text: any) {
+function normalizeHardBreakParagraphs(text: Loose) {
   // 行尾空白（Markdown 硬换行）+ 下一行是空行 = 渲染上仍折进同一段，
   // 语义却是“分段”。这种组合统一改写成纯空行分段：去掉行尾空白，保留空行。
   // 只处理“后跟空行”的行尾空白；“后跟正文行”的硬换行是合法 <br>，不动。
@@ -118,9 +118,9 @@ function normalizeHardBreakParagraphs(text: any) {
   out = out.replace(/(^|\n)((?:\r?\n)?[ \t\u3000]*#{1,6}[^\n]*[^\n])[ \t]*(\r?\n)(?=[ \t\u3000]*[^\n#\r\n])/g, "$1$2$3\n");
   return out;
 }
-function indentFirstLine(text: any) {
+function indentFirstLine(text: Loose) {
   const lines = text.split("\n");
-  const out = lines.map((line: any) => {
+  const out = lines.map((line: Loose) => {
     if (line.trim() === "") return line;
     if (looksLikeStructuralLine(line)) return line;
     if (line.startsWith(FULL_WIDTH_SPACE + FULL_WIDTH_SPACE)) return line;
@@ -128,14 +128,14 @@ function indentFirstLine(text: any) {
   });
   return out.join("\n");
 }
-function postProcess(text: any, flags: any) {
+function postProcess(text: Loose, flags: Loose) {
   let out = text;
   if (flags.compressBlank) out = compressBlankLines(out);
   out = normalizeHardBreakParagraphs(out);
   if (flags.indent) out = indentFirstLine(out);
   return out;
 }
-function preProcess(text: any, flags: any) {
+function preProcess(text: Loose, flags: Loose) {
   if (!flags.cleanHtml) return text;
   return cleanHtmlResidue(text);
 }

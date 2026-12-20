@@ -22,26 +22,26 @@ import * as obsidian from "obsidian";
 
 var INPUT_DEBOUNCE_MS = 400;
 var FormatSettingTab = class extends obsidian.PluginSettingTab {
-  plugin: any;
-  activeTab: any = DEFAULT_TAB;
+  plugin: Loose;
+  activeTab: Loose = DEFAULT_TAB;
   /** 本次 display() 里成功画出的控件数 / 失败的块数，页脚与测试都读它 */
-  stats: any = { controls: 0, failures: 0 };
+  stats: Loose = { controls: 0, failures: 0 };
   /** 正在编辑哪个功能的提示词（null = 没有）；重绘时据此出「编辑中」形态 */
-  editingPrompt: any = null;
+  editingPrompt: Loose = null;
   /** 编辑中的草稿（切 tab / 重绘都不丢） */
-  editingPromptDraft: any = null;
+  editingPromptDraft: Loose = null;
   /** 「刷新余额」进行中：按钮置灰 + 文案变「刷新中…」，防止连点打爆接口 */
-  balanceBusy: any = false;
+  balanceBusy: Loose = false;
   /** 当前展开着提示词抽屉的功能 key（会话级，不落盘；见 renderPromptDrawer） */
-  openPrompts: any = /* @__PURE__ */ new Set();
+  openPrompts: Loose = /* @__PURE__ */ new Set();
   /** 用户显式点过折叠头的分节（只在内存里：描述"动过没有"，不是配置） */
-  sectionExplicit: any = /* @__PURE__ */ new Set();
+  sectionExplicit: Loose = /* @__PURE__ */ new Set();
   /** B-36：文本/密码/文本域输入防抖（避免逐字符整份写盘）。 */
-  commitTimers: any = /* @__PURE__ */ new Map();
+  commitTimers: Loose = /* @__PURE__ */ new Map();
   /** 本次 display() 画出的 tab 按钮与面板；「切换到某 tab」时直接复用（不重绘） */
-  navEls: any[] = [];
-  panelEls: any[] = [];
-  constructor(app: any, plugin: any) {
+  navEls: Loose[] = [];
+  panelEls: Loose[] = [];
+  constructor(app: Loose, plugin: Loose) {
     super(app, plugin);
     this.plugin = plugin;
   }
@@ -51,7 +51,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    * 只记状态、不在这里重绘：调用方紧接着会 openTabById，那一步会跑 display()，
    * 用这里记下的 activeTab 出图。在这里也绘一次等于白绘一遍再被覆盖。
    */
-  focusTab(id: any) {
+  focusTab(id: Loose) {
     this.activeTab = id;
   }
   /**
@@ -101,8 +101,8 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     containerEl.addClass("cf-settings");
     this.stats = { controls: 0, failures: 0 };
     const tabs = SETTINGS_TABS;
-    let nav: any[] = [];
-    let panels: any[] = [];
+    let nav: Loose[] = [];
+    let panels: Loose[] = [];
     // 官方 Settings 样式指南：No top-level heading —— 不再自绘「AI 一键美化 vX」大标题；
     // 版本号只在「关于」tab 顶部与页脚弱文字里出现。
     this.safe(containerEl, "\u5206\u7C7B\u9009\u9879\u5361", () => {
@@ -137,11 +137,11 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    * 单独抽出来的原因：错误卡自己有出错的可能（比如父元素已经被拆掉），
    * 所以它内部再套一层 try，兜底写成纯文本节点，绝不让护栏本身变成新的崩溃点。
    */
-  safe(parent: any, label: any, fn: any) {
+  safe(parent: Loose, label: Loose, fn: Loose) {
     try {
       fn();
       return true;
-    } catch (e: any) {
+    } catch (e: Loose) {
       this.stats.failures++;
       diag("tab: \u5206\u5757\u6E32\u67D3\u5931\u8D25", { label, error: errText(e) });
       try {
@@ -155,7 +155,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       return false;
     }
   }
-  renderError(parent: any, label: any, e: any) {
+  renderError(parent: Loose, label: Loose, e: Loose) {
     const box = parent.createDiv({ cls: "cf-settings__error" });
     box.createEl("strong", { text: `\u6CA1\u80FD\u753B\u51FA\u6765\uFF1A${label}` });
     box.createEl("p", { cls: "cf-settings__error-msg", text: describe(e) });
@@ -168,13 +168,13 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     });
   }
   // ---------------- tab 条 ----------------
-  renderTabs(parent: any, tabs: any) {
+  renderTabs(parent: Loose, tabs: Loose) {
     const shell = parent.createDiv({ cls: "cf-settings__shell" });
     const bar = shell.createDiv({ cls: "cf-settings__tabs" });
     bar.setAttribute("role", "tablist");
     const body = shell.createDiv({ cls: "cf-settings__body" });
-    const nav: any[] = [];
-    const panels: any[] = [];
+    const nav: Loose[] = [];
+    const panels: Loose[] = [];
     for (const tab of tabs) {
       const btn = bar.createEl("button", { cls: "cf-settings__tab" });
       btn.setAttribute("role", "tab");
@@ -185,7 +185,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       if (tab.icon) this.iconInto(btn, tab.icon, "cf-icon cf-settings__tab-icon");
       btn.createSpan({ cls: "cf-settings__tab-label", text: tab.title });
       btn.addEventListener("click", () => this.activate(nav, panels, tab.id));
-      btn.addEventListener("keydown", (ev: any) => {
+      btn.addEventListener("keydown", (ev: Loose) => {
         let next = nav.indexOf(btn);
         if (ev.key === "ArrowRight") next = (next + 1) % nav.length;
         else if (ev.key === "ArrowLeft") next = (next - 1 + nav.length) % nav.length;
@@ -207,9 +207,9 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     }
     return { nav, panels };
   }
-  activate(nav: any, panels: any, id: any) {
+  activate(nav: Loose, panels: Loose, id: Loose) {
     this.activeTab = id;
-    nav.forEach((btn: any, i: any) => {
+    nav.forEach((btn: Loose, i: Loose) => {
       const isActive = btn.getAttribute("data-tab") === id;
       btn.toggleClass("is-active", isActive);
       btn.setAttribute("aria-selected", isActive ? "true" : "false");
@@ -222,7 +222,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
   }
   // ---------------- 图标 / 状态小工具 ----------------
   /** 统一图标入口：只用 Obsidian 导出的 setIcon() + 内置 Lucide 图标；不内联 SVG、不调 addIcon */
-  iconInto(parent: any, icon: any, cls?: any) {
+  iconInto(parent: Loose, icon: Loose, cls?: Loose) {
     let el = parent;
     try {
       el = parent.createSpan({ cls: cls ?? "cf-icon", attr: { "aria-hidden": "true" } });
@@ -230,7 +230,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       el = parent;
     }
     try {
-      (obsidian as any).setIcon(el, icon);
+      (obsidian as Loose).setIcon(el, icon);
     } catch {
     }
     return el;
@@ -246,14 +246,14 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     return Boolean(verified && this.plugin.settings?.consentAccepted);
   }
   /** 在已画出的 tab 之间切换（不重绘，保留输入焦点与抽屉状态） */
-  switchTab(id: any) {
+  switchTab(id: Loose) {
     if (!id) return;
-    if (!this.navEls.some((b: any) => b.getAttribute("data-tab") === id)) return;
+    if (!this.navEls.some((b: Loose) => b.getAttribute("data-tab") === id)) return;
     this.activate(this.navEls, this.panelEls, id);
   }
   // ---------------- 内容 ----------------
   // 原名 renderTab，与基类 1.13+ 的渲染入口同名会互相遮蔽，改名 renderPanel
-  renderPanel(panel: any, tab: any) {
+  renderPanel(panel: Loose, tab: Loose) {
     if (tab.lead) panel.createEl("p", { cls: "cf-settings__lead", text: tab.lead });
     for (const section of tab.sections) {
       // 首次引导只在未就绪时显示
@@ -261,7 +261,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       this.safe(panel, `\u5206\u8282\u300C${section.title}\u300D`, () => this.renderSection(panel, section));
     }
   }
-  renderSection(parent: any, section: any) {
+  renderSection(parent: Loose, section: Loose) {
     const collapsed = section.collapsible === true && this.isCollapsed(section);
     const bare = section.bare === true;
     const classes = ["cf-group"];
@@ -306,10 +306,10 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     }
   }
   /** 非折叠分节标题：用 Obsidian 原生 Setting.setHeading()（官方 Settings 文档写法） */
-  renderHeading(card: any, section: any) {
+  renderHeading(card: Loose, section: Loose) {
     const heading = new obsidian.Setting(card).setName(section.title).setHeading();
-    (heading as any)?.settingEl?.addClass?.("cf-group__heading");
-    const host = (heading as any)?.nameEl ?? (heading as any)?.settingEl;
+    (heading as Loose)?.settingEl?.addClass?.("cf-group__heading");
+    const host = (heading as Loose)?.nameEl ?? (heading as Loose)?.settingEl;
     if (section.icon && host) {
       const ic = this.iconInto(host, section.icon, "cf-icon cf-group__icon");
       try {
@@ -322,7 +322,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    * 可折叠分节的标题行：整行是一个按钮；chevron 用 setIcon() 注入 Obsidian 内置 Lucide 图标。
    * aria-expanded 同步写在按钮上，键盘与读屏才知道当前是开是合。
    */
-  renderSectionHead(card: any, section: any) {
+  renderSectionHead(card: Loose, section: Loose) {
     const collapsed = this.isCollapsed(section);
     const head = card.createEl("button", { cls: "cf-group__head" });
     head.setAttribute("type", "button");
@@ -349,7 +349,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    * 数组也是空，重开设置页又会被默认值收回去；反过来，「选了收起」
    * 与「没选过」在空数组上也无从区分。故显式列表单独记。
    */
-  isCollapsed(section: any) {
+  isCollapsed(section: Loose) {
     if (!this.sectionExplicit.has(section.id)) return section.defaultCollapsed === true;
     return (this.plugin.settings.sectionCollapsed ?? []).includes(section.id);
   }
@@ -358,9 +358,9 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    * `collapsed` 由调用方给（点击时用 `isCollapsed` 的当前值）；
    * 判「点过没有」看的是 `sectionExplicit`，重算不会把两种语义混为一谈。
    */
-  toggleSection(section: any, collapsed: any) {
+  toggleSection(section: Loose, collapsed: Loose) {
     const cur = this.plugin.settings.sectionCollapsed ?? [];
-    const next = collapsed ? cur.filter((x: any) => x !== section.id) : [...cur, section.id];
+    const next = collapsed ? cur.filter((x: Loose) => x !== section.id) : [...cur, section.id];
     this.sectionExplicit.add(section.id);
     if (!collapsed) {
       for (const control of section.controls) {
@@ -369,13 +369,13 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     }
     this.plugin.settings.sectionCollapsed = next;
     this.display();
-    void this.plugin.saveSettings().catch((e: any) => {
+    void this.plugin.saveSettings().catch((e: Loose) => {
       new obsidian.Notice(`\u6298\u53E0\u72B6\u6001\u672A\u80FD\u4FDD\u5B58\uFF1A${errText(e)}`);
       diag(`\u8BB0\u4F4F\u5206\u7EC4\u300C${section.id}\u300D\u6298\u53E0\u72B6\u6001\u5931\u8D25\uFF1A${errText(e)}`);
     });
   }
   // ---------------- 概览页区块 ----------------
-  renderCustom(parent: any, name: any) {
+  renderCustom(parent: Loose, name: Loose) {
     switch (name) {
       case "overview-guide":
         this.renderOverviewGuide(parent);
@@ -403,7 +403,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    *   第三行：快捷入口（检查更新 / GitHub 仓库 / 使用文档 / 问题反馈）；
    * 链接未填时保留元素并标注「待补充」，点击给出提示，不留死链。
    */
-  renderAboutHero(parent: any) {
+  renderAboutHero(parent: Loose) {
     const version = readVersion(this.plugin);
     const wrap = parent.createDiv({ cls: "cf-about" });
     const head = wrap.createDiv({ cls: "cf-about__head" });
@@ -441,14 +441,14 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       hint.createSpan({ text: `待补充链接：${pending.join("、")}（填写后点击即可打开）。` });
     }
   }
-  renderOverviewGuide(parent: any) {
+  renderOverviewGuide(parent: Loose) {
     const wrap = parent.createDiv({ cls: "cf-guide" });
     const steps = [
       { icon: "key-round", text: "填写接口地址、API Key 与模型名", btn: "去填写", tab: "ai" },
       { icon: "send", text: "勾选「② 发送确认」", btn: "去确认", tab: "ai" },
       { icon: "align-left", text: "去「排版」或「上色」使用", btn: "去排版", tab: "typeset" },
     ];
-    steps.forEach((s: any, i: number) => {
+    steps.forEach((s: Loose, i: number) => {
       const row = wrap.createDiv({ cls: "cf-guide__row" });
       row.createSpan({ cls: "cf-guide__num", text: String(i + 1) });
       this.iconInto(row, s.icon, "cf-icon");
@@ -458,7 +458,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       btn.addEventListener("click", () => this.switchTab(s.tab));
     });
   }
-  renderOverviewStatus(parent: any) {
+  renderOverviewStatus(parent: Loose) {
     const verified = typeof this.plugin.isKeyVerified === "function" && this.plugin.isKeyVerified() === true;
     const consent = this.plugin.settings?.consentAccepted === true;
     const modelName = String(this.plugin.settings?.model?.model ?? "");
@@ -475,7 +475,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       box.createSpan({ cls: "cf-status__value", text: it.value });
     }
   }
-  renderOverviewCost(parent: any) {
+  renderOverviewCost(parent: Loose) {
     const settings = this.plugin.settings;
     const price = resolvePrice({ model: settings.model.model, manual: settings.tokenPrice });
     const summary = summarizeCost(this.plugin.usageLedger ?? {}, price);
@@ -505,7 +505,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     head.createSpan({ cls: "cf-cost__updated", text: `更新时间：${formatUpdatedAt(snap?.updatedAt ?? "")}` });
     const valText =
       snap && snap.infos && snap.infos.length > 0
-        ? snap.infos.map((info: any) => formatBalance(info.total, info.currency)).join(" · ")
+        ? snap.infos.map((info: Loose) => formatBalance(info.total, info.currency)).join(" · ")
         : "未查询";
     bal.createDiv({ cls: "cf-cost__value", text: valText });
     const refresh = bal.createEl("button", { cls: "cf-cost__refresh", attr: { type: "button" } });
@@ -529,7 +529,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     }
   }
   /** 「模型与费用 › 用量记录」里的动态区块：余额推算用量 + 最近余额记录 */
-  renderBalanceUsage(parent: any) {
+  renderBalanceUsage(parent: Loose) {
     const history = this.plugin.balanceHistory ?? [];
     const usage = computeBalanceUsage(history, new Date());
     const wrap = parent.createDiv({ cls: "cf-usage" });
@@ -566,9 +566,9 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       row.createSpan({ cls: "cf-usage__totals", text: totals });
     }
   }
-  renderOverviewShortcuts(parent: any) {
+  renderOverviewShortcuts(parent: Loose) {
     const row = parent.createDiv({ cls: "cf-shortcuts" });
-    const add = (label: string, icon: string, fn: any) => {
+    const add = (label: string, icon: string, fn: Loose) => {
       const b = row.createEl("button", { cls: "cf-shortcut", attr: { type: "button" } });
       this.iconInto(b, icon, "cf-icon");
       b.createSpan({ text: label });
@@ -577,7 +577,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     add("编辑排版设置", "align-left", () => this.switchTab("typeset"));
     add("打开上色面板", "palette", () => {
       try {
-        (this.app as any)?.setting?.close?.();
+        (this.app as Loose)?.setting?.close?.();
       } catch {
       }
       try {
@@ -598,7 +598,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    *
    * 从不编数据：账本为空显示 0 花费（真实），余额从没查过显示「未查询」而不是 ¥0。
    */
-  renderCostPanel(parent: any) {
+  renderCostPanel(parent: Loose) {
     const settings = this.plugin.settings;
     const price = resolvePrice({ model: settings.model.model, manual: settings.tokenPrice });
     const summary = summarizeCost(this.plugin.usageLedger ?? {}, price);
@@ -720,7 +720,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     try {
       const res = await this.plugin.refreshBalance();
       new obsidian.Notice(res.message);
-    } catch (e: any) {
+    } catch (e: Loose) {
       diag("\u8BBE\u7F6E\u9875\u5237\u65B0\u4F59\u989D\u5931\u8D25", { err: errText(e) });
       new obsidian.Notice(`\u5237\u65B0\u4F59\u989D\u5931\u8D25\uFF1A${errText(e)}`);
     } finally {
@@ -735,13 +735,13 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    * 「关于」页不会看起来像另一个插件的界面。
    * 有 link 时在右侧放按钮；url 为空表示占位（渲染成禁用态，样式完整但点不动）。
    */
-  renderInfoRow(parent: any, row: any) {
+  renderInfoRow(parent: Loose, row: Loose) {
     const setting = new obsidian.Setting(parent).setName(row.name);
     if (row.desc) setting.setDesc(String(row.desc).replace("{version}", readVersion(this.plugin)));
     // 关于页的展示行：标题前可带图标、标题后带小徽标（与设置项同一套浅底框）
     if (row.icon || row.badge) {
-      (setting as any).settingEl?.addClass?.("cf-info-row");
-      const host = (setting as any).nameEl;
+      (setting as Loose).settingEl?.addClass?.("cf-info-row");
+      const host = (setting as Loose).nameEl;
       if (host) {
         if (row.icon) {
           const ic = this.iconInto(host, row.icon, "cf-icon cf-info-row__icon");
@@ -760,14 +760,14 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     if (!row.link) return;
     const { label, url } = row.link;
     if (!url) return; // 无链接只留一行文字，不再画「点不动的禁用按钮」
-    setting.addButton((b: any) => {
+    setting.addButton((b: Loose) => {
       b.setButtonText(label);
       if (typeof b.setIcon === "function") b.setIcon("external-link");
       b.setTooltip(url);
       b.onClick(() => window.open(url, "_blank", "noopener,noreferrer"));
     });
   }
-  renderControl(parent: any, spec: any, prompt?: any) {
+  renderControl(parent: Loose, spec: Loose, prompt?: Loose) {
     const current = this.valueOf(spec.path);
     const block = prompt ? parent.createDiv({ cls: "cf-prompt-block" }) : null;
     const row = new obsidian.Setting(block ?? parent).setName(spec.name);
@@ -777,9 +777,9 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     const locked = spec.readOnlyWhenVerified === true && this.plugin.isKeyVerified();
     switch (spec.kind) {
       case "toggle": {
-        row.addToggle((t: any) => {
+        row.addToggle((t: Loose) => {
           t.setValue(Boolean(current));
-          t.onChange(async (v: any) => {
+          t.onChange(async (v: Loose) => {
             await this.commit(spec, v);
           });
         });
@@ -787,11 +787,11 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       }
       case "dropdown":
         row.addDropdown(
-          (d: any) => d.addOptions(
+          (d: Loose) => d.addOptions(
             Object.fromEntries(
-              optionsFor(spec, { modelList: this.plugin.settings.model.modelList }).map((o: any) => [o.value, o.label])
+              optionsFor(spec, { modelList: this.plugin.settings.model.modelList }).map((o: Loose) => [o.value, o.label])
             )
-          ).setValue(String(current)).onChange(async (v: any) => {
+          ).setValue(String(current)).onChange(async (v: Loose) => {
             await this.commit(spec, v);
           })
         );
@@ -799,10 +799,10 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       case "state": {
         const featureKey = spec.featureKey;
         const curState = featureStateOf(this.plugin.settings, featureKey);
-        row.addDropdown((d: any) => {
-          d.addOptions(Object.fromEntries(FEATURE_STATES.map((o: any) => [o.value, o.label])));
+        row.addDropdown((d: Loose) => {
+          d.addOptions(Object.fromEntries(FEATURE_STATES.map((o: Loose) => [o.value, o.label])));
           d.setValue(curState);
-          d.onChange(async (v: any) => {
+          d.onChange(async (v: Loose) => {
             const next = applyFeatureState(this.plugin.settings, featureKey, String(v));
             this.plugin.settings.features = next.features;
             this.plugin.settings.oneClickPicks = next.oneClickPicks;
@@ -813,12 +813,12 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
         break;
       }
       case "number":
-        row.addText((t: any) => {
+        row.addText((t: Loose) => {
           t.inputEl.type = "number";
           if (spec.min !== void 0) t.inputEl.min = String(spec.min);
           if (spec.max !== void 0) t.inputEl.max = String(spec.max);
           if (spec.step !== void 0) t.inputEl.step = String(spec.step);
-          t.setValue(String(current)).onChange(async (v: any) => {
+          t.setValue(String(current)).onChange(async (v: Loose) => {
             const n = normalizeNumberInput(spec, v);
             if (n === null) return;
             await this.commit(spec, n);
@@ -830,17 +830,17 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
         break;
       }
       case "textarea": {
-        row.addTextArea((t: any) => {
+        row.addTextArea((t: Loose) => {
           if (spec.placeholder) t.setPlaceholder(spec.placeholder);
           t.inputEl.rows = spec.rows ?? 6;
-          t.setValue(String(current ?? "")).onChange((v: any) => {
+          t.setValue(String(current ?? "")).onChange((v: Loose) => {
             this.scheduleCommit(spec, v.slice(0, MAX_SKILL_CHARS));
           });
         });
         break;
       }
       default: {
-        row.addText((t: any) => {
+        row.addText((t: Loose) => {
           if (spec.kind === "password") t.inputEl.type = "password";
           if (spec.placeholder) t.setPlaceholder(spec.placeholder);
           if (locked) {
@@ -848,7 +848,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
             t.inputEl.addClass("cf-input--locked");
             row.nameEl?.addClass("is-locked");
           }
-          t.setValue(String(current)).onChange((v: any) => {
+          t.setValue(String(current)).onChange((v: Loose) => {
             this.scheduleCommit(spec, v.trim());
           });
         });
@@ -867,7 +867,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    *
    * `title` 之外再写 `aria-label`：读屏不念 title，只念可访问名。
    */
-  renderRiskBadge(parent: any, risk: any) {
+  renderRiskBadge(parent: Loose, risk: Loose) {
     const badge = parent.createSpan({
       cls: "cf-risk-badge",
       attr: { title: risk.detail, "aria-label": `${risk.label}\uFF1A${risk.detail}`, tabindex: "0" }
@@ -883,7 +883,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    * 例外：正在编辑的那一段强制展开——否则「编辑中」的框会随按钮收起而消失，
    * 草稿还在内存里却看不见，用户会以为丢了。
    */
-  renderPromptDrawer(block: any, row: any, prompt: any, head: any) {
+  renderPromptDrawer(block: Loose, row: Loose, prompt: Loose, head: Loose) {
     const key = prompt.promptKey;
     if (!key) return;
     const settings = this.plugin.settings;
@@ -891,7 +891,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     const editing = this.editingPrompt === key;
     const groupOpen = !block.closest(".cf-group--collapsed");
     const open = editing || groupOpen && this.openPrompts.has(key);
-    row.addButton((cb: any) => {
+    row.addButton((cb: Loose) => {
       cb.buttonEl.addClass("cf-prompt-toggle");
       if (edited) cb.buttonEl.addClass("cf-prompt-toggle--edited");
       cb.buttonEl.setAttribute("aria-expanded", open ? "true" : "false");
@@ -924,7 +924,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    * 只读态用 `readOnly` 而不是 `disabled`——disabled 会让文字变灰发虚，
    * 而这里恰恰要用户看清里面的内容。
    */
-  renderPromptControl(setting: any, spec: any) {
+  renderPromptControl(setting: Loose, spec: Loose) {
     const key = spec.promptKey;
     if (!key) {
       setting.setDesc("\uFF08\u672A\u914D\u7F6E promptKey\uFF0C\u65E0\u6CD5\u5C55\u793A\u63D0\u793A\u8BCD\uFF09");
@@ -956,7 +956,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       this.renderPromptEditActions(wrap, key);
       return;
     }
-    setting.addButton((b: any) => {
+    setting.addButton((b: Loose) => {
       b.buttonEl.addClass("cf-prompt-edit");
       if (typeof b.setIcon === "function") b.setIcon("pencil");
       return b.setButtonText("\u7F16\u8F91").setTooltip("\u89E3\u9501\u8FD9\u6BB5\u63D0\u793A\u8BCD\u4EE5\u4FBF\u4FEE\u6539").onClick(() => {
@@ -966,7 +966,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       });
     });
     if (edited) {
-      setting.addButton((b: any) => {
+      setting.addButton((b: Loose) => {
         b.buttonEl.addClass("cf-prompt-restore");
         if (typeof b.setIcon === "function") b.setIcon("rotate-ccw");
         return b.setButtonText("\u6062\u590D\u9ED8\u8BA4").setTooltip("\u5220\u9664\u81EA\u5B9A\u4E49\u5185\u5BB9\uFF0C\u6539\u56DE\u5185\u7F6E\u63D0\u793A\u8BCD").onClick(async () => {
@@ -984,7 +984,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    * addButton 独占的——同一个 Setting 里既放「编辑」又放「保存」会让
    * 两个状态共用一行，用户分不清现在按哪个。
    */
-  renderPromptEditActions(parent: any, key: any) {
+  renderPromptEditActions(parent: Loose, key: Loose) {
     const bar = parent.createDiv({ cls: "cf-prompt__actions" });
     const save = bar.createEl("button", { text: "\u4FDD\u5B58", cls: "mod-cta" });
     const cancel = bar.createEl("button", { text: "\u53D6\u6D88" });
@@ -1010,13 +1010,13 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    * 下拉框选项三者的可见状态都由「当前设置 + isKeyVerified()」推导，
    * 就地改 DOM 等于把这些推导规则再写一遍，两处必然漂移。
    */
-  renderActions(setting: any, spec: any) {
+  renderActions(setting: Loose, spec: Loose) {
     const actions = spec.actions;
     if (!actions || actions.length === 0) return;
     const verified = this.plugin.isKeyVerified();
     for (const action of actions) {
       const shown = action.id === "test-key" && verified ? { id: "clear-key", label: "\u5220\u9664", tooltip: "\u6E05\u9664\u5DF2\u68C0\u6D4B\u901A\u8FC7\u7684 Key\uFF0C\u6E05\u7A7A\u540E\u53EF\u4EE5\u91CD\u65B0\u586B\u5199" } : action;
-      setting.addButton((b: any) => {
+      setting.addButton((b: Loose) => {
         b.setButtonText(shown.label);
         const icon = shown.id === "clear-key" ? "rotate-ccw" : shown.id === "fetch-models" ? "download" : shown.id === "test-key" ? "check" : null;
         if (icon && typeof b.setIcon === "function") b.setIcon(icon);
@@ -1028,7 +1028,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     }
   }
   /** 执行一个行内动作：调用插件 → 提示结果 → 重绘 */
-  async runAction(id: any) {
+  async runAction(id: Loose) {
     try {
       if (id === "test-key") {
         const res2 = await this.plugin.checkKey();
@@ -1052,7 +1052,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       const res = await this.plugin.loadModels();
       new obsidian.Notice(res.message);
       if (res.ok) this.display();
-    } catch (e: any) {
+    } catch (e: Loose) {
       diag("\u8BBE\u7F6E\u9875\u52A8\u4F5C\u5931\u8D25", { id, err: errText(e) });
       new obsidian.Notice(`\u64CD\u4F5C\u5931\u8D25\uFF1A${errText(e)}`);
     }
@@ -1063,7 +1063,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    * 绝大多数控件读 `settings`；`readerPalette.*` 那一组住在 paletteState 里，
    * 单独分流。两处都返回「界面该显示的值」，渲染器不必知道值从哪来。
    */
-  scheduleCommit(spec: any, value: any) {
+  scheduleCommit(spec: Loose, value: Loose) {
     const key = String(spec.path ?? spec.name ?? "");
     const prev = this.commitTimers.get(key);
     if (prev !== void 0) window.clearTimeout(prev);
@@ -1073,7 +1073,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     }, INPUT_DEBOUNCE_MS);
     this.commitTimers.set(key, timer);
   }
-  valueOf(path: any) {
+  valueOf(path: Loose) {
     if (PALETTE_PATHS.has(path)) {
       if (path === "readerPalette.crossLine") return this.plugin.paletteState.crossLine !== false;
       return void 0;
@@ -1081,7 +1081,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     return getByPath(this.plugin.settings, path);
   }
   /** 写值 → 保存 → 触发该控件声明的副作用 */
-  async commit(spec: any, value: any) {
+  async commit(spec: Loose, value: Loose) {
     if (PALETTE_PATHS.has(spec.path)) {
       this.commitPalette(spec.path, value);
       await this.plugin.savePaletteState();
@@ -1099,7 +1099,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    * （crossLine 缺省 true，只有显式 false 才关），通用写值会绕过它。
    * 新增项时这里会因穷尽检查报错，不会静默漏写。
    */
-  commitPalette(path: any, value: any) {
+  commitPalette(path: Loose, value: Loose) {
     if (path === "readerPalette.crossLine") {
       this.plugin.paletteState.crossLine = value !== false;
     }
@@ -1110,7 +1110,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    * 目前只有两件：改了自动刷新间隔要重排定时器；改了模型或新填了 API Key
    * 要允许「启动时自动刷新」在下一次启动生效——后者不需要动作，读设置即可。
    */
-  applyAfter(spec: any) {
+  applyAfter(spec: Loose) {
     if (spec.path === "balanceRefreshMinutes") {
       this.plugin.applyBalanceTimer?.();
       return;
@@ -1124,7 +1124,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    * 它能区分「没渲染」（没有页脚）与「渲染了但内容空」（页脚在、控件数 0），
    * 也能确认在跑的到底是哪一版构建。
    */
-  renderFoot(parent: any) {
+  renderFoot(parent: Loose) {
     const version = readVersion(this.plugin);
     const foot = parent.createDiv({ cls: "cf-settings__foot" });
     foot.createSpan({ cls: "cf-settings__version", text: `v${version}` });
@@ -1144,16 +1144,16 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     }
   }
 };
-function describe(e: any) {
+function describe(e: Loose) {
   if (e instanceof Error) return `${e.name}: ${e.message}`;
   return String(e);
 }
-function readVersion(plugin: any) {
+function readVersion(plugin: Loose) {
   const manifest = plugin?.manifest;
   return manifest?.version ?? "dev";
 }
 /** B-07：number 控件按 step 决定小数精度；step>=1 才取整，保留 0.28/0.07 等单价。 */
-function normalizeNumberInput(spec: any, value: any) {
+function normalizeNumberInput(spec: Loose, value: Loose) {
   const n = Number(value);
   const min = typeof spec?.min === "number" ? spec.min : Number.NEGATIVE_INFINITY;
   const max = typeof spec?.max === "number" ? spec.max : Number.POSITIVE_INFINITY;

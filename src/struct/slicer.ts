@@ -1,10 +1,10 @@
 import { classifyLines } from "./protect";
 var MAX_BLOCK_CHARS = 8e3;
-function slice(text: any, opts: any = {}) {
+function slice(text: Loose, opts: Loose = {}) {
   const lines = classifyLines(text, opts);
-  const spans: any[] = [];
-  const blocks: any[] = [];
-  const pushProtected = (from: any, to: any, reason: any) => {
+  const spans: Loose[] = [];
+  const blocks: Loose[] = [];
+  const pushProtected = (from: Loose, to: Loose, reason: Loose) => {
     if (to <= from) return;
     const last = spans[spans.length - 1];
     if (last && last.kind === "protected" && last.to === from && last.reason === reason) {
@@ -13,7 +13,7 @@ function slice(text: any, opts: any = {}) {
     }
     spans.push({ kind: "protected", from, to, reason });
   };
-  const pushBody = (from: any, to: any, lineStart: any, lineEnd: any) => {
+  const pushBody = (from: Loose, to: Loose, lineStart: Loose, lineEnd: Loose) => {
     if (to <= from) return;
     const index = blocks.length;
     blocks.push({ index, spanIndex: spans.length, from, to, lineStart, lineEnd });
@@ -62,7 +62,7 @@ function slice(text: any, opts: any = {}) {
       // B-21：连续 list/quote 行合并为同一正文块（减少 N 次请求），
       // 每行前缀作为 protectedRanges 交给 maskInline 占位保护，输出必须原样保留。
       let j = i;
-      const protectedRanges: any[] = [{ from: ln.start, to: ln.peelEnd, reason: ln.reason }];
+      const protectedRanges: Loose[] = [{ from: ln.start, to: ln.peelEnd, reason: ln.reason }];
       while (j + 1 < lines.length) {
         const next = lines[j + 1];
         if (next.kind !== "quote" && next.kind !== "list") break;
@@ -91,7 +91,7 @@ function slice(text: any, opts: any = {}) {
   assertTiling(text, spans);
   return { source: text, spans, blocks };
 }
-function assertTiling(source: any, spans: any) {
+function assertTiling(source: Loose, spans: Loose) {
   let cursor = 0;
   for (let i = 0; i < spans.length; i++) {
     const s = spans[i];
@@ -107,9 +107,9 @@ function assertTiling(source: any, spans: any) {
     throw new Error(`\u5207\u7247\u672A\u8986\u76D6\u5168\u6587\uFF1Acursor=${cursor}\uFF0Clength=${source.length}`);
   }
 }
-function sliceStats(plan: any) {
-  const reasons: any = {};
-  const chapterTitleLines: any[] = [];
+function sliceStats(plan: Loose) {
+  const reasons: Loose = {};
+  const chapterTitleLines: Loose[] = [];
   let bodyChars = 0;
   for (const s of plan.spans) {
     if (s.kind === "body") {

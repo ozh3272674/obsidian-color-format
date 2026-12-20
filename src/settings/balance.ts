@@ -14,25 +14,25 @@ var BALANCE_SOURCE_LABELS: Record<string, string> = {
   manual: "手动刷新",
   auto: "自动刷新",
 };
-function balanceSourceLabel(source: any) {
+function balanceSourceLabel(source: Loose) {
   return BALANCE_SOURCE_LABELS[String(source)] ?? "查询";
 }
-function roundMoney(v: any) {
+function roundMoney(v: Loose) {
   return Math.round(Number(v) * 100) / 100;
 }
 /** 清洗余额历史：去掉非法项、按时间升序、最多保留最近 max 条 */
-function sanitizeBalanceHistory(raw: any, max: any = MAX_BALANCE_HISTORY) {
+function sanitizeBalanceHistory(raw: Loose, max: Loose = MAX_BALANCE_HISTORY) {
   if (!Array.isArray(raw)) return [];
-  const out: any[] = [];
+  const out: Loose[] = [];
   for (const item of raw) {
     if (!item || typeof item !== "object") continue;
-    const o: any = item;
+    const o: Loose = item;
     const atMs = Date.parse(String(o.at ?? ""));
     if (!Number.isFinite(atMs)) continue;
     const source = typeof o.source === "string" && o.source ? o.source : "auto";
     const totalsRaw = o.totals && typeof o.totals === "object" ? o.totals : {};
-    const totals: any = {};
-    for (const [cur, v] of Object.entries(totalsRaw as Record<string, any>)) {
+    const totals: Loose = {};
+    for (const [cur, v] of Object.entries(totalsRaw as Record<string, Loose>)) {
       const curKey = String(cur).trim().toUpperCase();
       if (!curKey) continue;
       const n = typeof v === "number" ? v : Number(v);
@@ -42,12 +42,12 @@ function sanitizeBalanceHistory(raw: any, max: any = MAX_BALANCE_HISTORY) {
     if (Object.keys(totals).length === 0) continue;
     out.push({ at: new Date(atMs).toISOString(), source, totals });
   }
-  out.sort((a: any, b: any) => Date.parse(a.at) - Date.parse(b.at));
+  out.sort((a: Loose, b: Loose) => Date.parse(a.at) - Date.parse(b.at));
   return out.slice(-max);
 }
-function balanceRecordOf(snapshot: any, source: any, atOverride?: any) {
+function balanceRecordOf(snapshot: Loose, source: Loose, atOverride?: Loose) {
   const at = String(atOverride || snapshot?.updatedAt || (/* @__PURE__ */ new Date()).toISOString());
-  const totals: any = {};
+  const totals: Loose = {};
   for (const info of snapshot?.infos ?? []) {
     if (!info || typeof info.currency !== "string" || !info.currency) continue;
     const n = Number(info.total);
@@ -56,7 +56,7 @@ function balanceRecordOf(snapshot: any, source: any, atOverride?: any) {
   }
   return { at, source: typeof source === "string" && source ? source : "auto", totals };
 }
-function appendBalanceRecord(history: any, snapshot: any, source: any, max: any = MAX_BALANCE_HISTORY) {
+function appendBalanceRecord(history: Loose, snapshot: Loose, source: Loose, max: Loose = MAX_BALANCE_HISTORY) {
   const clean = sanitizeBalanceHistory(history, max);
   const rec = balanceRecordOf(snapshot, source);
   if (Object.keys(rec.totals).length === 0) return clean;
@@ -66,15 +66,15 @@ function appendBalanceRecord(history: any, snapshot: any, source: any, max: any 
  * 余额推算用量：相邻两条记录的差额（仅当后一条更少时计为用量）。
  * 差额归属到后一次记录所在的本地日期与月份。
  */
-function computeBalanceUsage(history: any, now: any = /* @__PURE__ */ new Date()) {
+function computeBalanceUsage(history: Loose, now: Loose = /* @__PURE__ */ new Date()) {
   const list = sanitizeBalanceHistory(history);
   const today = localDay(now);
   const month = today.slice(0, 7);
   const seen = new Set<string>();
   for (const r of list) for (const c of Object.keys(r.totals)) seen.add(c);
-  const agg = new Map<string, any>();
+  const agg = new Map<string, Loose>();
   for (const c of seen) agg.set(c, { currency: c, today: 0, month: 0, total: 0 });
-  const intervals: any[] = [];
+  const intervals: Loose[] = [];
   for (let i = 1; i < list.length; i++) {
     const prev = list[i - 1];
     const cur = list[i];
@@ -100,7 +100,7 @@ function computeBalanceUsage(history: any, now: any = /* @__PURE__ */ new Date()
     lastAt: list.length ? list[list.length - 1].at : "",
   };
 }
-function balanceUrl(baseUrl: any) {
+function balanceUrl(baseUrl: Loose) {
   let base = baseUrl.trim().replace(/\/+$/, "");
   if (/\/user\/balance$/.test(base)) return base;
   base = base.replace(/\/chat\/completions$/, "");
@@ -108,18 +108,18 @@ function balanceUrl(baseUrl: any) {
   base = base.replace(/\/v\d+$/, "");
   return `${base}/user/balance`;
 }
-async function fetchBalance(opts: any) {
+async function fetchBalance(opts: Loose) {
   const key = opts.apiKey.trim();
   if (!key) return { ok: false, message: "\u8BF7\u5148\u586B\u5165 API Key" };
   if (!opts.baseUrl.trim()) return { ok: false, message: "\u8BF7\u5148\u586B\u63A5\u53E3\u5730\u5740" };
-  let res: any;
+  let res: Loose;
   try {
     res = await opts.fetcher(balanceUrl(opts.baseUrl), {
       method: "GET",
       headers: { Authorization: `Bearer ${key}` },
       body: ""
     });
-  } catch (e: any) {
+  } catch (e: Loose) {
     const msg = e instanceof Error ? e.message : String(e);
     return { ok: false, message: `\u4F59\u989D\u67E5\u8BE2\u5931\u8D25\uFF1A${redactKey(msg, key)}` };
   }
@@ -133,7 +133,7 @@ async function fetchBalance(opts: any) {
     const detail = redactKey((res.text || "").slice(0, 160), key);
     return { ok: false, message: `\u4F59\u989D\u67E5\u8BE2\u5931\u8D25\uFF08HTTP ${res.status}\uFF09${detail ? `\uFF1A${detail}` : ""}` };
   }
-  let payload: any;
+  let payload: Loose;
   try {
     payload = res.json ? await res.json() : JSON.parse(res.text);
   } catch {
@@ -143,12 +143,12 @@ async function fetchBalance(opts: any) {
   if (!parsed) return { ok: false, message: "\u4F59\u989D\u63A5\u53E3\u8FD4\u56DE\u91CC\u6CA1\u6709 balance_infos" };
   return { ok: true, snapshot: parsed };
 }
-function parseBalance(payload: any, updatedAt: any) {
+function parseBalance(payload: Loose, updatedAt: Loose) {
   if (!payload || typeof payload !== "object") return null;
   const o = payload;
   const rows = Array.isArray(o.balance_infos) ? o.balance_infos : null;
   if (!rows || rows.length === 0) return null;
-  const infos: any[] = [];
+  const infos: Loose[] = [];
   for (const row of rows) {
     if (!row || typeof row !== "object") continue;
     const r = row;
@@ -166,7 +166,7 @@ function parseBalance(payload: any, updatedAt: any) {
     updatedAt
   };
 }
-function numOr02(v: any) {
+function numOr02(v: Loose) {
   if (typeof v === "number") return Number.isFinite(v) ? v : 0;
   if (typeof v === "string") {
     const n = Number(v.trim());
@@ -174,20 +174,20 @@ function numOr02(v: any) {
   }
   return 0;
 }
-function currencySymbol(currency: any) {
+function currencySymbol(currency: Loose) {
   if (currency === "CNY") return "\xA5";
   if (currency === "USD") return "$";
   return `${currency} `;
 }
-function formatBalance(v: any, currency: any) {
+function formatBalance(v: Loose, currency: Loose) {
   if (!Number.isFinite(v)) return "\u2014";
   return `${currencySymbol(currency)}${v.toFixed(2)}`;
 }
-function formatUpdatedAt(iso: any) {
+function formatUpdatedAt(iso: Loose) {
   if (!iso) return "\u672A\u5237\u65B0";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "\u672A\u5237\u65B0";
-  const p = (n: any) => String(n).padStart(2, "0");
+  const p = (n: Loose) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 

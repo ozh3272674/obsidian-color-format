@@ -1,5 +1,5 @@
 import { acceptModelOutput } from "../pipeline/controller";
-function outputCandidates(raw: any) {
+function outputCandidates(raw: Loose) {
   const out = [raw];
   const trimmed = raw.trim();
   if (trimmed !== raw) out.push(trimmed);
@@ -17,7 +17,7 @@ function outputCandidates(raw: any) {
     if (inner?.[1]) out.push(inner[1]);
   }
   const seen = /* @__PURE__ */ new Set();
-  const unique: any[] = [];
+  const unique: Loose[] = [];
   for (const c of out) {
     if (c.length === 0 || seen.has(c)) continue;
     seen.add(c);
@@ -25,7 +25,7 @@ function outputCandidates(raw: any) {
   }
   return unique;
 }
-function pickValidOutput(job: any, raw: any, opts: any = {}) {
+function pickValidOutput(job: Loose, raw: Loose, opts: Loose = {}) {
   for (const candidate of outputCandidates(raw)) {
     if (acceptModelOutput(job, candidate, opts).ok) return candidate;
   }

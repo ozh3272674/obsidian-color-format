@@ -3,13 +3,13 @@ import * as CMState from "@codemirror/state";
 import * as CMView from "@codemirror/view";
 
 var CLASS_OF_EMOJI = new Map(
-  MD_HIGHLIGHT_COLORS.map((hc: any) => [hc.emoji, hc.id])
+  MD_HIGHLIGHT_COLORS.map((hc: Loose) => [hc.emoji, hc.id])
 );
 var HIGHLIGHT_LINE_RE = /==[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
-function scanHighlights(line: any) {
-  const hits: any[] = [];
+function scanHighlights(line: Loose) {
+  const hits: Loose[] = [];
   const chars = Array.from(line);
-  const codeUnits = chars.map((c: any) => c.length);
+  const codeUnits = chars.map((c: Loose) => c.length);
   const prefix = [0];
   for (const len of codeUnits) prefix.push((prefix[prefix.length - 1] ?? 0) + len);
   let i = 0;
@@ -47,7 +47,7 @@ function scanHighlights(line: any) {
   }
   return hits;
 }
-function paintTextNode(node: any) {
+function paintTextNode(node: Loose) {
   const text = node.nodeValue ?? "";
   if (!HIGHLIGHT_LINE_RE.test(text)) return;
   const hits = scanHighlights(text);
@@ -79,13 +79,13 @@ var SKIP_PARENT = /* @__PURE__ */ new Set([
   "TEXTAREA",
   "INPUT"
 ]);
-function highlightPostProcessor(el: any) {
+function highlightPostProcessor(el: Loose) {
   const walker = el.ownerDocument.createTreeWalker(
     el,
     4
     /* NodeFilter.SHOW_TEXT */
   );
-  const targets: any[] = [];
+  const targets: Loose[] = [];
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const parent = n.parentElement;
     if (!parent || SKIP_PARENT.has(parent.tagName)) continue;
@@ -95,8 +95,8 @@ function highlightPostProcessor(el: any) {
   }
   for (const t of targets) paintTextNode(t);
 }
-function lineDecorations(pos: any, hits: any) {
-  const decos: any[] = [];
+function lineDecorations(pos: Loose, hits: Loose) {
+  const decos: Loose[] = [];
   for (const hit of hits) {
     decos.push(
       CMView.Decoration.line({ class: `cf-hl cf-hl-${hit.colorId}` }).range(pos)
@@ -113,9 +113,9 @@ function lineDecorations(pos: any, hits: any) {
   }
   return decos;
 }
-function buildSourceDecorations(view: any) {
+function buildSourceDecorations(view: Loose) {
   const builder = new CMState.RangeSetBuilder();
-  const decos: any[] = [];
+  const decos: Loose[] = [];
   for (const { from, to } of view.visibleRanges) {
     let pos = from;
     while (pos <= to) {
@@ -127,24 +127,24 @@ function buildSourceDecorations(view: any) {
       pos = line.to + 1;
     }
   }
-  decos.sort((a: any, b: any) => a.from - b.from || a.value.startSide - b.value.startSide);
+  decos.sort((a: Loose, b: Loose) => a.from - b.from || a.value.startSide - b.value.startSide);
   for (const d of decos) builder.add(d.from, d.to, d.value);
   return builder.finish();
 }
 var highlightEditorExtension = CMView.ViewPlugin.fromClass(
   class {
-    decorations: any;
-    constructor(view: any) {
+    decorations: Loose;
+    constructor(view: Loose) {
       this.decorations = buildSourceDecorations(view);
     }
-    update(update: any) {
+    update(update: Loose) {
       if (update.docChanged || update.viewportChanged) {
         this.decorations = buildSourceDecorations(update.view);
       }
     }
   },
   {
-    decorations: (v: any) => v.decorations
+    decorations: (v: Loose) => v.decorations
   }
 );
 

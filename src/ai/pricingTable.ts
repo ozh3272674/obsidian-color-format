@@ -17,13 +17,13 @@ var LEGACY_ALIASES: Record<string, string> = {
   "deepseek-v4-flash": "deepseek-flash",
   "deepseek-v4-flash-vision-exp": "deepseek-flash"
 };
-function normalizeModelId(model: any) {
+function normalizeModelId(model: Loose) {
   const s = model.trim().toLowerCase();
   if (!s) return "";
   const slash = s.lastIndexOf("/");
   return slash >= 0 ? s.slice(slash + 1) : s;
 }
-function findModelPrice(model: any, table: any = BUILTIN_PRICE_TABLE) {
+function findModelPrice(model: Loose, table: Loose = BUILTIN_PRICE_TABLE) {
   const id = normalizeModelId(model);
   if (!id) return null;
   const resolved = LEGACY_ALIASES[id] ?? id;
@@ -31,7 +31,7 @@ function findModelPrice(model: any, table: any = BUILTIN_PRICE_TABLE) {
   if (!price) return null;
   return { modelId: resolved, price };
 }
-function describeTier(tier: any, currency: any = "CNY") {
+function describeTier(tier: Loose, currency: Loose = "CNY") {
   const sym = costSymbol(currency);
   return `\u672A\u547D\u4E2D ${sym}${tier.inputMiss} \xB7 \u547D\u4E2D ${sym}${tier.inputHit} \xB7 \u8F93\u51FA ${sym}${tier.output}\uFF08\u5143/\u767E\u4E07 tokens\uFF09`;
 }

@@ -1,9 +1,9 @@
 import { buildBlockChanges } from "./writeback";
-function chapterNote(prepared: any) {
+function chapterNote(prepared: Loose) {
   const n = prepared.stats.chapterTitleLines.length;
   return n > 0 ? `\uFF1B\u53E6\u6709 ${n} \u884C\u88AB\u8BC6\u522B\u4E3A\u7AE0\u8282\u540D\uFF0C\u672A\u53C2\u4E0E\u6392\u7248` : "";
 }
-function decideOutcome(result: any, prepared: any): any {
+function decideOutcome(result: Loose, prepared: Loose): Loose {
   if (result.aborted) {
     if (!result.abortedWithPartial) {
       return {

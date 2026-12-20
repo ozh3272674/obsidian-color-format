@@ -5,15 +5,15 @@ import { revertParticleSubstitutions } from "../validate/deind";
 import { validatePreserved } from "../validate/core";
 import { countStructure, describeDiffs, validateStructure } from "../validate/structure";
 import { reflow } from "../struct/reflow";
-function prepare(text: any, opts: any = {}) {
+function prepare(text: Loose, opts: Loose = {}) {
   const plan = slice(text, { chapterTitles: opts.chapterTitles });
   const maxChars = chunkMaxChars(opts.maxTokens);
-  const jobs: any[] = [];
-  const skipped: any[] = [];
+  const jobs: Loose[] = [];
+  const skipped: Loose[] = [];
   for (const b of plan.blocks) {
     const raw = text.slice(b.from, b.to);
     // B-21：合并行列前缀作为占位符交给 maskInline，防止模型改写列表/引用前缀。
-    const prefixRanges = (b.protectedRanges ?? []).map((r: any) => ({
+    const prefixRanges = (b.protectedRanges ?? []).map((r: Loose) => ({
       from: r.from - b.from,
       to: r.to - b.from,
       kind: r.reason === "list-marker" ? "list-prefix" : "quote-prefix"
@@ -36,7 +36,7 @@ function prepare(text: any, opts: any = {}) {
   }
   return { plan, jobs, skipped, stats: sliceStats(plan) };
 }
-function acceptModelOutput(job: any, output: any, opts: any = {}) {
+function acceptModelOutput(job: Loose, output: Loose, opts: Loose = {}) {
   const ph = checkPlaceholders(output, job.tokens, job.masked);
   if (!ph.ok) {
     return { ok: false, text: job.raw, reason: ph.reason, particleFixes: 0 };
@@ -45,7 +45,7 @@ function acceptModelOutput(job: any, output: any, opts: any = {}) {
   const particles = revertParticleSubstitutions(job.raw, unmasked);
   const preserved = validatePreserved(job.raw, particles.text, opts);
   if (!preserved.ok) {
-    return { ok: false, text: job.raw, reason: (preserved as any).reason ?? "校验未通过", particleFixes: particles.fixed };
+    return { ok: false, text: job.raw, reason: (preserved as Loose).reason ?? "校验未通过", particleFixes: particles.fixed };
   }
   const struct = validateStructure(
     job.raw,
@@ -62,11 +62,11 @@ function acceptModelOutput(job: any, output: any, opts: any = {}) {
   }
   return { ok: true, text: particles.text, particleFixes: particles.fixed };
 }
-function finalize(prepared: any, results: any, opts: any = {}) {
-  const byIndex = new Map(prepared.jobs.map((j: any) => [j.blockIndex, j]));
+function finalize(prepared: Loose, results: Loose, opts: Loose = {}) {
+  const byIndex = new Map(prepared.jobs.map((j: Loose) => [j.blockIndex, j]));
   const replacements = /* @__PURE__ */ new Map();
-  const accepted: any[] = [];
-  const rejected: any[] = [];
+  const accepted: Loose[] = [];
+  const rejected: Loose[] = [];
   // B-33：同一 blockIndex 多次结果（重投）以后一次为准，避免 accepted 重复计数。
   const uniqueResults = /* @__PURE__ */ new Map();
   for (const r of results) uniqueResults.set(r.blockIndex, r);
@@ -94,7 +94,7 @@ function finalize(prepared: any, results: any, opts: any = {}) {
   }
   const attribution = attributeDocDiffs(prepared, accepted, replacements, docCheck.diffs);
   if (attribution) {
-    const kept = new Set(accepted.filter((i: any) => !attribution.drop.includes(i)));
+    const kept = new Set(accepted.filter((i: Loose) => !attribution.drop.includes(i)));
     const isolated = /* @__PURE__ */ new Map();
     for (const i of kept) {
       const t = replacements.get(i);
@@ -111,7 +111,7 @@ function finalize(prepared: any, results: any, opts: any = {}) {
         accepted: [...kept],
         rejected: [
           ...rejected,
-          ...attribution.drop.map((blockIndex: any) => ({
+          ...attribution.drop.map((blockIndex: Loose) => ({
             blockIndex,
             reason: `\u6587\u6863\u7EA7\u7ED3\u6784\u6821\u9A8C\u88AB\u5757#${blockIndex}\u7834\u574F\uFF08${attribution.detail}\uFF09\uFF0C\u5DF2\u5355\u72EC\u56DE\u9000\u8BE5\u5757\uFF0C\u5176\u4F59\u7167\u5E38\u5199\u56DE`
           }))
@@ -124,7 +124,7 @@ function finalize(prepared: any, results: any, opts: any = {}) {
   return {
     text: prepared.plan.source,
     accepted: [],
-    rejected: prepared.jobs.map((j: any) => ({
+    rejected: prepared.jobs.map((j: Loose) => ({
       blockIndex: j.blockIndex,
       reason: `\u6587\u6863\u7EA7\u7ED3\u6784\u6821\u9A8C\u672A\u901A\u8FC7\uFF08${describeDiffs(docCheck.diffs)}\uFF09\uFF0C\u65E0\u6CD5\u5F52\u56E0\u5230\u5355\u5757\uFF0C\u5DF2\u6574\u4F53\u653E\u5F03`
     })),
@@ -132,9 +132,9 @@ function finalize(prepared: any, results: any, opts: any = {}) {
     replacements: /* @__PURE__ */ new Map()
   };
 }
-function attributeDocDiffs(prepared: any, accepted: any, replacements: any, diffs: any) {
+function attributeDocDiffs(prepared: Loose, accepted: Loose, replacements: Loose, diffs: Loose) {
   if (diffs.length === 0 || accepted.length === 0) return null;
-  const keys = new Set(diffs.map((d: any) => d.key));
+  const keys = new Set(diffs.map((d: Loose) => d.key));
   const suspects = /* @__PURE__ */ new Map();
   // B-31：原文结构计数只算一次，避免每个通过块重复扫描全文。
   const sourceCounts = countStructure(prepared.plan.source);
@@ -143,7 +143,7 @@ function attributeDocDiffs(prepared: any, accepted: any, replacements: any, diff
     if (text === void 0) continue;
     const single = reflow(prepared.plan, /* @__PURE__ */ new Map([[blockIndex, text]]));
     const check = validateStructure(prepared.plan.source, single.text, [], sourceCounts);
-    const hit = check.diffs.filter((d: any) => keys.has(d.key)).map((d: any) => d.key);
+    const hit = check.diffs.filter((d: Loose) => keys.has(d.key)).map((d: Loose) => d.key);
     if (hit.length > 0) suspects.set(blockIndex, hit);
   }
   if (suspects.size === 0) return null;
@@ -151,13 +151,13 @@ function attributeDocDiffs(prepared: any, accepted: any, replacements: any, diff
   const detail = [...new Set([...suspects.values()].flat())].join("\u3001");
   return { drop, detail };
 }
-function preflightReport(prepared: any) {
+function preflightReport(prepared: Loose) {
   const { stats, jobs, skipped } = prepared;
-  const lines: any[] = [];
+  const lines: Loose[] = [];
   lines.push(`\u6B63\u6587\u5757 ${stats.blockCount} \u4E2A\uFF0C\u5176\u4E2D\u53EF\u53D1\u9001 ${jobs.length} \u4E2A\u3001\u8DF3\u8FC7 ${skipped.length} \u4E2A`);
   lines.push(`\u5B57\u7B26\uFF1A\u5171 ${stats.totalChars}\uFF0C\u5176\u4E2D\u6B63\u6587 ${stats.bodyChars}\uFF08${pct(stats.bodyChars, stats.totalChars)}\uFF09`);
   lines.push(`\u5207\u7247 ${stats.spanCount} \u6BB5`);
-  const reasons = Object.entries(stats.protectedReasons).filter(([, n]: any) => n > 0).sort((a: any, b: any) => b[1] - a[1]);
+  const reasons = Object.entries(stats.protectedReasons).filter(([, n]: Loose) => n > 0).sort((a: Loose, b: Loose) => b[1] - a[1]);
   if (reasons.length > 0) {
     lines.push("");
     lines.push("\u4FDD\u62A4\u533A\u5B57\u7B26\u5206\u5E03\uFF1A");
@@ -173,7 +173,7 @@ function preflightReport(prepared: any) {
     if (total > 8) lines.push(`  \u2026\u53E6\u6709 ${total - 8} \u884C`);
     lines.push("  \u5982\u679C\u4F60\u4E0D\u5E0C\u671B\u8FD9\u4E9B\u884C\u88AB\u8DF3\u8FC7\uFF0C\u8BF7\u5728\u8BBE\u7F6E\u91CC\u5173\u95ED\u300C\u8BC6\u522B\u5E76\u4FDD\u62A4\u7AE0\u8282\u6807\u9898\u300D\u3002");
   }
-  const multi = jobs.filter((j: any) => j.chunkCount > 1);
+  const multi = jobs.filter((j: Loose) => j.chunkCount > 1);
   if (multi.length > 0) {
     lines.push("");
     lines.push(`\u6709 ${multi.length} \u4E2A\u5757\u8D85\u8FC7\u5355\u6BB5\u4E0A\u9650\uFF0C\u5C06\u88AB\u7EE7\u7EED\u5207\u5757\uFF1A`);
@@ -184,12 +184,12 @@ function preflightReport(prepared: any) {
     lines.push("\u8DF3\u8FC7\uFF1A");
     for (const s of skipped) lines.push(`  \u5757#${s.blockIndex}\uFF1A${s.reason}`);
   }
-  const tokenTotal = jobs.reduce((n: any, j: any) => n + j.tokens.length, 0);
+  const tokenTotal = jobs.reduce((n: Loose, j: Loose) => n + j.tokens.length, 0);
   lines.push("");
   lines.push(`\u884C\u5185 token \u5171 ${tokenTotal} \u4E2A\uFF0C\u5DF2\u88AB\u906E\u7F69\uFF08\u6A21\u578B\u770B\u4E0D\u5230\u5176\u539F\u6587\uFF09`);
   return lines.join("\n");
 }
-function selfCheck(text: any) {
+function selfCheck(text: Loose) {
   const prepared = prepare(text);
   const out = reflow(prepared.plan, /* @__PURE__ */ new Map()).text;
   if (out === text) {
@@ -204,7 +204,7 @@ function selfCheck(text: any) {
 \u8F93\u51FA\uFF1A${JSON.stringify(out.slice(Math.max(0, i - 20), i + 20))}`
   };
 }
-function pct(a: any, b: any) {
+function pct(a: Loose, b: Loose) {
   if (b === 0) return "0%";
   return `${Math.round(a / b * 100)}%`;
 }

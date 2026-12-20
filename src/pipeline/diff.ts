@@ -1,11 +1,11 @@
-function splitForDiff(text: any) {
+function splitForDiff(text: Loose) {
   const t = text.endsWith("\n") ? text.slice(0, -1) : text;
   return t.split("\n");
 }
-function diffLines(before: any, after: any, opts: any = {}) {
+function diffLines(before: Loose, after: Loose, opts: Loose = {}) {
   const a = splitForDiff(before);
   const b = splitForDiff(after);
-  const norm = (s: any) => opts.ignoreWhitespace ? s.replace(/\s+/g, "") : s;
+  const norm = (s: Loose) => opts.ignoreWhitespace ? s.replace(/\s+/g, "") : s;
   const na = a.map(norm);
   const nb = b.map(norm);
   const n = a.length;
@@ -27,7 +27,7 @@ function diffLines(before: any, after: any, opts: any = {}) {
       lcs[i2][j2] = midNA[i2] === midNB[j2] ? lcs[i2 + 1][j2 + 1] + 1 : Math.max(lcs[i2 + 1][j2], lcs[i2][j2 + 1]);
     }
   }
-  const lines: any[] = [];
+  const lines: Loose[] = [];
   for (let k = 0; k < pre; k++) {
     lines.push({ kind: "equal", beforeLine: k + 1, afterLine: k + 1, text: a[k] });
   }
@@ -67,10 +67,10 @@ function diffLines(before: any, after: any, opts: any = {}) {
   }
   return { lines, hunks: buildHunks(lines), added, removed, identical: added === 0 && removed === 0 };
 }
-function buildHunks(lines: any) {
-  const hunks: any[] = [];
+function buildHunks(lines: Loose) {
+  const hunks: Loose[] = [];
   const MERGE_GAP = 2;
-  let cur: any = null;
+  let cur: Loose = null;
   let equalRun = 0;
   const flush = () => {
     if (cur) hunks.push(cur);
@@ -101,21 +101,21 @@ function buildHunks(lines: any) {
     else cur.removed++;
   }
   flush();
-  return hunks.map((h: any, i: any) => ({ ...h, index: i }));
+  return hunks.map((h: Loose, i: Loose) => ({ ...h, index: i }));
 }
-function describeDiff(result: any) {
+function describeDiff(result: Loose) {
   if (result.identical) return "\u6392\u7248\u7ED3\u679C\u4E0E\u539F\u6587\u5B8C\u5168\u4E00\u81F4\uFF0C\u6CA1\u6709\u53EF\u5E94\u7528\u7684\u53D8\u5316";
   const hunkText = result.hunks.length === 1 ? "1 \u5904" : `${result.hunks.length} \u5904`;
   return `\u5171 ${hunkText}\u5DEE\u5F02\uFF08+${result.added} / \u2212${result.removed} \u884C\uFF09\uFF0C\u9010\u5904\u786E\u8BA4\u540E\u518D\u5E94\u7528`;
 }
-function foldUnchanged(result: any, context: any = 3) {
+function foldUnchanged(result: Loose, context: Loose = 3) {
   const keep = /* @__PURE__ */ new Set();
   for (const h of result.hunks) {
     for (let i = Math.max(0, h.from - context); i < Math.min(result.lines.length, h.to + context); i++) {
       keep.add(i);
     }
   }
-  const lines: any[] = [];
+  const lines: Loose[] = [];
   const foldedAbove = /* @__PURE__ */ new Map();
   let hidden = 0;
   for (let i = 0; i < result.lines.length; i++) {

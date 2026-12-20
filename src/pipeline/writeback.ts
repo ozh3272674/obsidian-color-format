@@ -1,8 +1,8 @@
 import { splitLines } from "../struct/protect";
-function headingSpaceInsertions(text: any) {
+function headingSpaceInsertions(text: Loose) {
   // 标题行（# 开头）后紧跟非空正文行时，需要补一个空行（与 postProcess 的标题分段规则一致）。
   // 返回插入型 change：在标题行文本末尾插 "\n"，原换行符保留 → 形成空行分隔。
-  const out: any[] = [];
+  const out: Loose[] = [];
   const lines = splitLines(text);
   for (let i = 0; i < lines.length - 1; i++) {
     const cur = lines[i];
@@ -15,9 +15,9 @@ function headingSpaceInsertions(text: any) {
   }
   return out;
 }
-function buildBlockChanges(prepared: any, replacements: any) {
+function buildBlockChanges(prepared: Loose, replacements: Loose) {
   const source = prepared.plan.source;
-  const out: any[] = [];
+  const out: Loose[] = [];
   for (const b of prepared.plan.blocks) {
     const next = replacements.get(b.index);
     if (next === void 0) continue;
@@ -29,9 +29,9 @@ function buildBlockChanges(prepared: any, replacements: any) {
   // 这里把“标题后补空行”同步成编辑器插入 change，保证写回与预览一致。
   const inserts = headingSpaceInsertions(source);
   out.push(...inserts);
-  return out.sort((a: any, b: any) => a.from - b.from);
+  return out.sort((a: Loose, b: Loose) => a.from - b.from);
 }
-function applyTextChanges(text: any, changes: any) {
+function applyTextChanges(text: Loose, changes: Loose) {
   let out = text;
   for (let i = changes.length - 1; i >= 0; i -= 1) {
     const c = changes[i];
@@ -39,9 +39,9 @@ function applyTextChanges(text: any, changes: any) {
   }
   return out;
 }
-function applyChanges(editor: any, changes: any, baseOffset: any = 0) {
+function applyChanges(editor: Loose, changes: Loose, baseOffset: Loose = 0) {
   if (changes.length === 0) return 0;
-  const payload = changes.map((c: any) => ({
+  const payload = changes.map((c: Loose) => ({
     from: editor.offsetToPos(baseOffset + c.from),
     to: editor.offsetToPos(baseOffset + c.to),
     text: c.text

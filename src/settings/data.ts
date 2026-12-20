@@ -57,7 +57,7 @@ var DEFAULT_SETTINGS = {
     backupDir: DEFAULT_ORGANIZER_BACKUP_DIR
   }
 };
-function mergeSettings(raw: any) {
+function mergeSettings(raw: Loose) {
   const s = raw ?? {};
   const legacyModel = s.model;
   if (legacyModel && "apiKey" in legacyModel) {
@@ -75,8 +75,8 @@ function mergeSettings(raw: any) {
     detectChapterTitles: true,
     features: { ...DEFAULT_FEATURES, ...s.features ?? {} },
     // 只保留合法的 key，丢弃已删除的功能名（老配置可能残留）
-    oneClickPicks: Array.isArray(s.oneClickPicks) ? [...new Set(s.oneClickPicks.filter((k: any) => typeof k === "string"))].filter(
-      (k: any) => k in DEFAULT_FEATURES
+    oneClickPicks: Array.isArray(s.oneClickPicks) ? [...new Set(s.oneClickPicks.filter((k: Loose) => typeof k === "string"))].filter(
+      (k: Loose) => k in DEFAULT_FEATURES
     ) : [],
     tokenPrice: {
       inputMiss: numOr0(s.tokenPrice?.inputMiss),
@@ -98,7 +98,7 @@ function mergeSettings(raw: any) {
     docOrganizer: pickDocOrganizer(s.docOrganizer)
   };
 }
-function pickDocOrganizer(raw: any) {
+function pickDocOrganizer(raw: Loose) {
   const o = raw && typeof raw === "object" ? raw : {};
   const dir = typeof o.backupDir === "string" ? o.backupDir.trim().slice(0, 500) : "";
   return {
@@ -107,7 +107,7 @@ function pickDocOrganizer(raw: any) {
     backupDir: safeOrganizerBackupDir(dir)
   };
 }
-function safeOrganizerBackupDir(dir: any) {
+function safeOrganizerBackupDir(dir: Loose) {
   const s = String(dir ?? "").trim();
   if (!s) return DEFAULT_ORGANIZER_BACKUP_DIR;
   const normalized = s.replace(/\\/g, "/").replace(/^\.\//, "");
@@ -115,9 +115,9 @@ function safeOrganizerBackupDir(dir: any) {
   if (/(^|\/)\.obsidian\/plugins(\/|$)/i.test(normalized)) return DEFAULT_ORGANIZER_BACKUP_DIR;
   return s;
 }
-function pickModel(raw: any) {
+function pickModel(raw: Loose) {
   const m = raw ?? {};
-  const list = Array.isArray(m.modelList) ? [...new Set(m.modelList.filter((x: any) => typeof x === "string" && x.trim() !== ""))] : [];
+  const list = Array.isArray(m.modelList) ? [...new Set(m.modelList.filter((x: Loose) => typeof x === "string" && x.trim() !== ""))] : [];
   return {
     baseUrl: typeof m.baseUrl === "string" && m.baseUrl ? m.baseUrl : DEFAULT_SETTINGS.model.baseUrl,
     // Key 永不从磁盘恢复：data.json 里这一项恒为空串（见 saveSettings）
@@ -126,8 +126,8 @@ function pickModel(raw: any) {
     modelList: list
   };
 }
-function pickTaskPrompts(raw: any) {
-  const out: any = {};
+function pickTaskPrompts(raw: Loose) {
+  const out: Loose = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
   for (const [k, v] of Object.entries(raw)) {
     if (!(k in DEFAULT_FEATURES)) continue;
@@ -138,9 +138,9 @@ function pickTaskPrompts(raw: any) {
   }
   return out;
 }
-function pickCollapsed(raw: any) {
+function pickCollapsed(raw: Loose) {
   if (!Array.isArray(raw)) return [];
-  const out: any[] = [];
+  const out: Loose[] = [];
   for (const v of raw) {
     if (typeof v !== "string") continue;
     const id = v.trim();
@@ -150,16 +150,16 @@ function pickCollapsed(raw: any) {
   }
   return out;
 }
-function numOr0(v: any) {
+function numOr0(v: Loose) {
   return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
 }
-function pickRefreshMinutes(v: any) {
+function pickRefreshMinutes(v: Loose) {
   if (typeof v !== "number" || !Number.isFinite(v)) return DEFAULT_SETTINGS.balanceRefreshMinutes;
   if (v === 0) return 0;
   if (v < 1 || v > 1440) return DEFAULT_SETTINGS.balanceRefreshMinutes;
   return Math.round(v);
 }
-function toDiskShape(settings: any) {
+function toDiskShape(settings: Loose) {
   return {
     ...settings,
     model: { ...settings.model, apiKey: "" }

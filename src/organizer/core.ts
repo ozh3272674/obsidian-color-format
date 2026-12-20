@@ -16,11 +16,11 @@ export function createEmptyCleanup() {
   };
 }
 
-export function normalizeLineEndings(text: any) {
+export function normalizeLineEndings(text: Loose) {
   return String(text ?? "").replace(/\r\n|\n\r|\r|\n/g, "\n");
 }
 
-function toBytes(input: any) {
+function toBytes(input: Loose) {
   if (input instanceof Uint8Array) return input;
   if (input instanceof ArrayBuffer) return new Uint8Array(input);
   if (ArrayBuffer.isView(input)) return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
@@ -29,7 +29,7 @@ function toBytes(input: any) {
 }
 
 /** 读取源文件字节：优先 UTF-8（含 BOM），失败回退 GB18030。 */
-export function decodeSourceBytes(input: any) {
+export function decodeSourceBytes(input: Loose) {
   let bytes = toBytes(input);
   let hadBom = false;
   if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
@@ -53,14 +53,14 @@ export function decodeSourceBytes(input: any) {
   }
 }
 
-export function parseChineseNumber(raw: any) {
-  let s = String(raw ?? "").trim().replace(/[０-９]/g, (ch: any) => String(ch.charCodeAt(0) - 0xff10));
+export function parseChineseNumber(raw: Loose) {
+  let s = String(raw ?? "").trim().replace(/[０-９]/g, (ch: Loose) => String(ch.charCodeAt(0) - 0xff10));
   if (/^\d+$/.test(s)) return Number.parseInt(s, 10);
-  const digits: any = {
+  const digits: Loose = {
     零: 0, 〇: 0, 一: 1, 壹: 1, 二: 2, 两: 2, 贰: 2, 三: 3, 叁: 3, 四: 4, 肆: 4,
     五: 5, 伍: 5, 六: 6, 陆: 6, 七: 7, 柒: 7, 八: 8, 捌: 8, 九: 9, 玖: 9,
   };
-  const units: any = { 十: 10, 拾: 10, 百: 100, 佰: 100, 千: 1000, 仟: 1000 };
+  const units: Loose = { 十: 10, 拾: 10, 百: 100, 佰: 100, 千: 1000, 仟: 1000 };
   let total = 0;
   let section = 0;
   let number = 0;
@@ -89,32 +89,32 @@ export function parseChineseNumber(raw: any) {
   return total + section + number;
 }
 
-function normalizePath(path: any) {
+function normalizePath(path: Loose) {
   return String(path ?? "").replace(/\\/g, "/").replace(/\/+/g, "/").replace(/^\/+/, "").replace(/\/+$/, "");
 }
-function dirname(path: any) {
+function dirname(path: Loose) {
   const p = normalizePath(path);
   const i = p.lastIndexOf("/");
   return i < 0 ? "" : p.slice(0, i);
 }
-function basename(path: any) {
+function basename(path: Loose) {
   const p = normalizePath(path);
   const i = p.lastIndexOf("/");
   return i < 0 ? p : p.slice(i + 1);
 }
-function joinPath(dir: any, name: any) {
+function joinPath(dir: Loose, name: Loose) {
   const d = normalizePath(dir);
   return d ? `${d}/${name}` : name;
 }
-function stripMdExt(name: any) {
+function stripMdExt(name: Loose) {
   return String(name ?? "").replace(/\.md$/i, "");
 }
-function stripLeadingSep(s: any) {
+function stripLeadingSep(s: Loose) {
   return String(s ?? "").replace(/^[\s\u3000:：.、\-）)\]】]+/, "");
 }
 
-function readNumberToken(tok: any) {
-  const normalized = String(tok ?? "").replace(/[０-９]/g, (ch: any) => String(ch.charCodeAt(0) - 0xff10));
+function readNumberToken(tok: Loose) {
+  const normalized = String(tok ?? "").replace(/[０-９]/g, (ch: Loose) => String(ch.charCodeAt(0) - 0xff10));
   if (/^\d+$/.test(normalized)) return Number.parseInt(normalized, 10);
   return parseChineseNumber(tok);
 }
@@ -124,9 +124,9 @@ var CN_NO_DI_RE = /^([0-9０-９]+)\s*章/;
 var EN_RE = /^Chapter\s+0*([0-9]+)\b/i;
 var PREFACE_RE = /^(序章|前言|引子|楔子)(?=$|[\s\u3000:：])/;
 
-function splitTitleBody(stripped: any) {
+function splitTitleBody(stripped: Loose) {
   const re = /\s{2,}/g;
-  let m: any;
+  let m: Loose;
   while ((m = re.exec(stripped))) {
     if (stripped.slice(m.index).trim() !== "") {
       return { titleText: stripped.slice(0, m.index).trim(), bodyText: stripped.slice(m.index).trimStart() };
@@ -135,25 +135,25 @@ function splitTitleBody(stripped: any) {
   return { titleText: stripped.trim(), bodyText: "" };
 }
 
-function shouldRejectNarrative(restRaw: any, titleText: any) {
+function shouldRejectNarrative(restRaw: Loose, titleText: Loose) {
   if (/^[\s\u3000:：.、\-]/.test(restRaw)) return false;
   const t = String(titleText ?? "").trim();
   if (/^[，。！？、；：,.!?;:]/.test(t)) return true;
   return t.length > 12 || /[。！？；…]$/.test(t);
 }
 
-function cleanTitleText(raw: any) {
+function cleanTitleText(raw: Loose) {
   return stripLeadingSep(String(raw ?? ""))
     .replace(/\s*[（(]\d+\s*[-~—–至]\s*\d+[)）]\s*$/, "")
     .replace(/[_\s]+$/, "")
     .trim();
 }
-function parseTitleParts(restRaw: any) {
+function parseTitleParts(restRaw: Loose) {
   const parts = splitTitleBody(stripLeadingSep(restRaw));
   return { titleText: cleanTitleText(parts.titleText), bodyText: parts.bodyText };
 }
-function parseMarkerAtStart(content: any, isHeading: any) {
-  let m: any;
+function parseMarkerAtStart(content: Loose, isHeading: Loose) {
+  let m: Loose;
   if ((m = CN_DI_RE.exec(content)) || (m = CN_NO_DI_RE.exec(content))) {
     const n = readNumberToken(m[1]);
     if (!Number.isFinite(n)) return null;
@@ -177,7 +177,7 @@ function parseMarkerAtStart(content: any, isHeading: any) {
   return null;
 }
 
-function isPlausibleGluedLine(content: any, idx: any, restRaw: any, parts: any) {
+function isPlausibleGluedLine(content: Loose, idx: Loose, restRaw: Loose, parts: Loose) {
   if (idx <= 0) return false;
   const before = content[idx - 1] ?? "";
   const before2 = content[idx - 2] ?? "";
@@ -194,10 +194,10 @@ function isPlausibleGluedLine(content: any, idx: any, restRaw: any, parts: any) 
   return true;
 }
 
-function findGluedMarker(content: any) {
-  const candidates: any[] = [];
+function findGluedMarker(content: Loose) {
+  const candidates: Loose[] = [];
   var re1 = /第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/g;
-  let m: any;
+  let m: Loose;
   while ((m = re1.exec(content))) {
     const idx = m.index;
     if (idx <= 0 || content.slice(0, idx).trim() === "") continue;
@@ -236,7 +236,7 @@ function findGluedMarker(content: any) {
   return candidates[0];
 }
 
-function parseLineMarker(line: any) {
+function parseLineMarker(line: Loose) {
   const hm = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
   const isHeading = Boolean(hm);
   const contentRaw = hm ? hm[1].trim() : line;
@@ -252,7 +252,7 @@ function parseLineMarker(line: any) {
   return { ...glued, prefix: content.slice(0, glued.markerStart) };
 }
 
-function parseVersionHeading(line: any) {
+function parseVersionHeading(line: Loose) {
   const hm = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
   const content = (hm ? hm[1] : line).trim();
   if (!content) return null;
@@ -261,9 +261,9 @@ function parseVersionHeading(line: any) {
   return m[1].replace(/\s+/g, "");
 }
 
-function parseHeadingTitleText(text: any) {
+function parseHeadingTitleText(text: Loose) {
   const t = String(text ?? "").trim();
-  var m: any;
+  var m: Loose;
   if ((m = /第\s*([0-9０-９零〇一二两三四五六七八九十百千万]+)\s*章/.exec(t))) {
     const rest = t.slice(m.index + m[0].length);
     return { kind: "cn", number: readNumberToken(m[1]), prefaceKind: "", titleText: cleanTitleText(rest) };
@@ -283,18 +283,18 @@ function parseHeadingTitleText(text: any) {
   return null;
 }
 
-function hasRangeBatchTitle(stem: any) {
+function hasRangeBatchTitle(stem: Loose) {
   const s = String(stem ?? "");
   return /第?\s*\d+\s*[-~—–至]\s*\d+\s*章/.test(s) || /^[（(]?\d+\s*[-~—–至]\s*\d+[)）]?$/.test(s.trim());
 }
 
-function normalizeNameForCompare(s: any) {
+function normalizeNameForCompare(s: Loose) {
   return String(s ?? "")
     .replace(/^[\s【\[（(《「『]+|[\s】\]）)》」』]+$/g, "")
     .replace(/[\s_\-·:：,，.。]+/g, "");
 }
 
-function nameSimilarity(a: any, b: any) {
+function nameSimilarity(a: Loose, b: Loose) {
   const x = normalizeNameForCompare(a);
   const y = normalizeNameForCompare(b);
   if (x.length < 2 || y.length < 2) return 0;
@@ -310,7 +310,7 @@ function nameSimilarity(a: any, b: any) {
   return (2 * dp[m][n]) / (m + n);
 }
 
-function ordinalTitleExtra(rest: any) {
+function ordinalTitleExtra(rest: Loose) {
   let t = String(rest ?? "").trim();
   const m = /^[（(](.*)[)）]$/.exec(t);
   if (m && m[1].trim()) t = m[1].trim();
@@ -322,12 +322,12 @@ function ordinalTitleExtra(rest: any) {
  * 例：文件夹「某作品」/+「【某作品】（2）（副标题）.md」→「第2章 副标题.md」。
  * 只接受前缀与所属文件夹名相似度 ≥ 0.65 的情形，不碰普通（1）.md 或无关文件。
  */
-function parseFolderOrdinalTitle(stem: any, folderName: any) {
+function parseFolderOrdinalTitle(stem: Loose, folderName: Loose) {
   if (!folderName) return null;
   const s = String(stem ?? "").trim();
   if (!s) return null;
   const markerRe = /[（(]\s*(\d+)\s*[)）]/g;
-  let m: any;
+  let m: Loose;
   while ((m = markerRe.exec(s))) {
     const num = Number.parseInt(m[1], 10);
     if (!Number.isFinite(num) || num <= 0) continue;
@@ -348,7 +348,7 @@ var SPECIAL_NUM_SRC = "[0-9０-９零〇一二两三四五六七八九十百千�
 var SPECIAL_LABEL_SRC =
   "(?:番外(?:篇)?(?:之)?|前传|外传|后传|续篇|(?:(?:新春|新年|节日|圣诞|情人节|万圣|周年|纪念|特别)?特别篇)|后记|尾声|终章|完本感言|附录|角色介绍|人物介绍|设定集)";
 
-function specialBoundaryOk(after: any, label: any) {
+function specialBoundaryOk(after: Loose, label: Loose) {
   if (!after) return true;
   if (/之$/.test(String(label ?? ""))) return true;
   const a = String(after);
@@ -356,7 +356,7 @@ function specialBoundaryOk(after: any, label: any) {
   return new RegExp("^" + SPECIAL_NUM_SRC).test(a);
 }
 
-function specialLabelAtStart(text: any) {
+function specialLabelAtStart(text: Loose) {
   const t = String(text ?? "").trim();
   if (!t) return null;
   const m = new RegExp("^(" + SPECIAL_LABEL_SRC + ")").exec(t);
@@ -367,7 +367,7 @@ function specialLabelAtStart(text: any) {
   return { label, after };
 }
 
-function unwrapWholeParen(text: any) {
+function unwrapWholeParen(text: Loose) {
   const t = String(text ?? "").trim();
   if (t.length < 2) return null;
   const open = t[0];
@@ -393,7 +393,7 @@ function unwrapWholeParen(text: any) {
  * - 「番外（1）旧标题」→「番外1 旧标题」；「番外三——旧标题」→「番外三 旧标题」；
  * - 「（番外篇一 副标题）」去掉整题外层括号；支持外传/前传/后传/续篇/特别篇/后记/尾声等。
  */
-function normalizeSpecialTitleText(rest: any) {
+function normalizeSpecialTitleText(rest: Loose) {
   let t = String(rest ?? "").trim();
   if (!t) return null;
   const inner = unwrapWholeParen(t);
@@ -405,7 +405,7 @@ function normalizeSpecialTitleText(rest: any) {
         SPECIAL_NUM_SRC +
         ")\\s*[)）]\\s*"
     ),
-    (all: any, label: any, num: any, offset: any, str: any) => {
+    (all: Loose, label: Loose, num: Loose, offset: Loose, str: Loose) => {
       const next = str.slice(offset + all.length);
       return label + num + (next ? " " : "");
     }
@@ -422,13 +422,13 @@ function normalizeSpecialTitleText(rest: any) {
   return t;
 }
 
-function parseFolderSpecialTitle(stem: any, folderName: any) {
+function parseFolderSpecialTitle(stem: Loose, folderName: Loose) {
   if (!folderName) return null;
   const s = String(stem ?? "").trim();
   if (!s) return null;
   const positions = new Set<number>();
   const tokenRe = new RegExp(SPECIAL_LABEL_SRC, "g");
-  let m: any;
+  let m: Loose;
   while ((m = tokenRe.exec(s))) positions.add(m.index);
   for (let i = 1; i < s.length; i += 1) {
     if (s[i] === "（" || s[i] === "(") positions.add(i);
@@ -457,7 +457,7 @@ function parseFolderSpecialTitle(stem: any, folderName: any) {
   return null;
 }
 
-function specialIdentityFromText(text: any) {
+function specialIdentityFromText(text: Loose) {
   let t = String(text ?? "").trim();
   if (!t) return null;
   const inner = unwrapWholeParen(t);
@@ -466,7 +466,7 @@ function specialIdentityFromText(text: any) {
   if (!lm) return null;
   let after = lm.after;
   let numText = "";
-  let nm: any;
+  let nm: Loose;
   if ((nm = new RegExp("^[（(]\\s*(" + SPECIAL_NUM_SRC + ")\\s*[)）]").exec(after))) {
     numText = nm[1];
     after = after.slice(nm[0].length);
@@ -478,7 +478,7 @@ function specialIdentityFromText(text: any) {
   return { key, number: numText ? readNumberToken(numText) : null };
 }
 
-function sameSpecialIdentity(finalTitle: any, rawLine: any) {
+function sameSpecialIdentity(finalTitle: Loose, rawLine: Loose) {
   const a = specialIdentityFromText(finalTitle);
   const b = specialIdentityFromText(rawLine);
   if (!a || !b) return false;
@@ -486,7 +486,7 @@ function sameSpecialIdentity(finalTitle: any, rawLine: any) {
   return a.number === b.number;
 }
 
-function isDownloaderHeader(paragraph: any) {
+function isDownloaderHeader(paragraph: Loose) {
   const t = String(paragraph ?? "").trim();
   // B-09：整段加粗不再无条件当下载器页眉；作者话本身必须保留，避免把 **作者的话** 等删掉。
   if (/^\*\*[^*]+\*\*$/.test(t)) {
@@ -502,18 +502,18 @@ var DIVIDER_WORD_STRIP_RE = /[\s\u3000\-—–―─━_=*＊~～·•\\\/|:：.
 var BODY_DIVIDER_WORD_RE = /^(?:以下正文|进入正文|开始正文|正文分界线?|正文分割线?|正文开始|正文结束|正文)$/;
 var AUTHOR_NOTE_HINT_RE = /作者的话|作者有话|作者\s*[:：]|作者PS|PS\s*[:：]|请假条|请假|上架感言|完本感言|新书|通知|公告|求票|求收藏|求推荐|求月票|求订阅|打赏|月票|推荐票|订阅|加更|爆肝|断更|停更|恢复更新|更新说明|码字|存稿|更新|下一章|下一?章|这一章|这章|本章|上一章|评论区|投票|感谢|谢谢|抱歉|不好意思|兄弟|老哥|读者|大家|各位/g;
 
-function dividerCoreText(line: any) {
+function dividerCoreText(line: Loose) {
   return String(line ?? "").replace(DIVIDER_WORD_STRIP_RE, "");
 }
 
-function isExplicitBodyDividerLine(line: any) {
+function isExplicitBodyDividerLine(line: Loose) {
   const raw = String(line ?? "").trim();
   if (!raw) return false;
   const core = dividerCoreText(raw);
   return core !== "" && BODY_DIVIDER_WORD_RE.test(core);
 }
 
-function isBodyDividerLine(line: any) {
+function isBodyDividerLine(line: Loose) {
   const raw = String(line ?? "").trim();
   if (!raw) return false;
   if (isExplicitBodyDividerLine(raw)) return true;
@@ -521,17 +521,17 @@ function isBodyDividerLine(line: any) {
   return false;
 }
 
-function isMarkdownHrLine(line: any) {
+function isMarkdownHrLine(line: Loose) {
   return /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/.test(String(line ?? ""));
 }
 
-function isRenameRemovableDivider(line: any) {
+function isRenameRemovableDivider(line: Loose) {
   // B-10：合法 Markdown 水平分隔线（--- / *** / ___）保留，只清模板装飾线。
   return isBodyDividerLine(line) && !isMarkdownHrLine(line);
 }
 
-function looksLikeAuthorNotePrefix(lines: any) {
-  const text = lines.map((l: any) => String(l ?? "")).join("\n").trim();
+function looksLikeAuthorNotePrefix(lines: Loose) {
+  const text = lines.map((l: Loose) => String(l ?? "")).join("\n").trim();
   if (!text) return false;
   const eff = text.replace(/[\s\u3000]/g, "");
   if (eff.length < 8 || eff.length > 1600) return false;
@@ -551,10 +551,10 @@ function looksLikeAuthorNotePrefix(lines: any) {
  *   或普通装饰分割线 + 前言具备明显作者话/更新说明特征；
  * - 该前言不生成第0章，而是并入第一章正文开头（分界线作为残留清理）。
  */
-function detectAuthorNotePrefix(lines: any) {
+function detectAuthorNotePrefix(lines: Loose) {
   if (!Array.isArray(lines) || lines.length < 2) return null;
   let markerLineIndex = -1;
-  let marker: any = null;
+  let marker: Loose = null;
   for (let i = 0; i < lines.length; i += 1) {
     const m = parseLineMarker(lines[i]);
     if (m) {
@@ -581,7 +581,7 @@ function detectAuthorNotePrefix(lines: any) {
   return { markerLineIndex, marker };
 }
 
-function residueKind(paragraph: any) {
+function residueKind(paragraph: Loose) {
   const t = String(paragraph ?? "").trim();
   if (!t) return "";
   if (/^\d+$/.test(t)) return "isolatedNumbers";
@@ -592,7 +592,7 @@ function residueKind(paragraph: any) {
   return "";
 }
 
-function buildParagraphs(lines: any, cleanup: any, leadingDownloader: any, noHardJoin: any = false) {
+function buildParagraphs(lines: Loose, cleanup: Loose, leadingDownloader: Loose, noHardJoin: Loose = false) {
   const rawParas: string[] = [];
   let cur = "";
   let joinNext = false;
@@ -637,7 +637,7 @@ function buildParagraphs(lines: any, cleanup: any, leadingDownloader: any, noHar
   return cleaned;
 }
 
-function stripFrontmatterLines(lines: any, cleanup: any) {
+function stripFrontmatterLines(lines: Loose, cleanup: Loose) {
   if (lines.length === 0 || lines[0].trim() !== "---") return lines;
   for (let i = 1; i < lines.length; i += 1) {
     if (lines[i].trim() === "---" || lines[i].trim() === "...") {
@@ -648,7 +648,7 @@ function stripFrontmatterLines(lines: any, cleanup: any) {
   return lines;
 }
 
-function sameIdentity(a: any, b: any) {
+function sameIdentity(a: Loose, b: Loose) {
   if (!a || !b) return false;
   if (a.kind === "preface" || (a.kind === "cn" && a.number === 0)) {
     const ca = prefaceCategory(a);
@@ -658,7 +658,7 @@ function sameIdentity(a: any, b: any) {
   return a.kind === b.kind && a.number === b.number;
 }
 
-function prefaceCategory(marker: any) {
+function prefaceCategory(marker: Loose) {
   if (marker.kind === "preface") {
     return marker.prefaceKind === "前言" ? "前言" : "序章";
   }
@@ -670,7 +670,7 @@ function prefaceCategory(marker: any) {
   return "";
 }
 
-function prefaceExtra(marker: any) {
+function prefaceExtra(marker: Loose) {
   if (marker.kind === "preface") return String(marker.titleText ?? "").trim();
   if (marker.kind === "cn" && marker.number === 0) {
     const t = String(marker.titleText ?? "").trim();
@@ -680,7 +680,7 @@ function prefaceExtra(marker: any) {
   return "";
 }
 
-function formatTitle(marker: any, titleText: any, version: any) {
+function formatTitle(marker: Loose, titleText: Loose, version: Loose) {
   let base = "";
   let extra = "";
   if (marker.kind === "special") {
@@ -703,16 +703,16 @@ function formatTitle(marker: any, titleText: any, version: any) {
   return title;
 }
 
-function splitRawPages(lines: any, cleanup: any) {
-  const pages: any[] = [];
-  let opening: any = null;
-  let current: any = null;
+function splitRawPages(lines: Loose, cleanup: Loose) {
+  const pages: Loose[] = [];
+  let opening: Loose = null;
+  let current: Loose = null;
   let currentVersion = "";
   const getOpening = () => {
     if (!opening) opening = { kind: "untitled", number: null, prefaceKind: "", titleText: "", bodyLines: [], version: "", marker: null };
     return opening;
   };
-  const appendBody = (s: any) => {
+  const appendBody = (s: Loose) => {
     if (current) current.bodyLines.push(s);
     else getOpening().bodyLines.push(s);
   };
@@ -723,7 +723,7 @@ function splitRawPages(lines: any, cleanup: any) {
     if (marker) {
       if (marker.prefix && marker.prefix.trim() !== "") appendBody(marker.prefix.replace(/[\s\u3000]+$/, ""));
       if (current && sameIdentity(current.marker, marker) && !String(current.titleText ?? "").trim()) {
-        const hasBody = current.bodyLines.some((l: any) => String(l).trim() !== "");
+        const hasBody = current.bodyLines.some((l: Loose) => String(l).trim() !== "");
         if (!hasBody && String(marker.titleText ?? "").trim()) {
           current.titleText = marker.titleText;
           if (marker.bodyText) current.bodyLines.push(marker.bodyText);
@@ -761,9 +761,9 @@ function splitRawPages(lines: any, cleanup: any) {
   return pages;
 }
 
-function resolvePages(rawPages: any, sourcePath: any, cleanup: any, baseKey: any, suggestions: any, noHardJoin: any = false, authorNoteOpening: any = false) {
+function resolvePages(rawPages: Loose, sourcePath: Loose, cleanup: Loose, baseKey: Loose, suggestions: Loose, noHardJoin: Loose = false, authorNoteOpening: Loose = false) {
   // baseKey 用于区分任务 id；suggestions 是 taskId -> title
-  const resolved: any[] = [];
+  const resolved: Loose[] = [];
   const sourceNameInfo = parseHeadingTitleText(stripMdExt(basename(sourcePath)));
   let pendingFrontParas: string[] = [];
   for (let rawIndex = 0; rawIndex < rawPages.length; rawIndex += 1) {
@@ -839,7 +839,7 @@ function resolvePages(rawPages: any, sourcePath: any, cleanup: any, baseKey: any
   return resolved;
 }
 
-function findFrontmatterEnd(lines: any) {
+function findFrontmatterEnd(lines: Loose) {
   if (lines.length > 0 && lines[0].trim() === "---") {
     for (let i = 1; i < lines.length; i += 1) {
       if (lines[i].trim() === "---" || lines[i].trim() === "...") return i;
@@ -848,7 +848,7 @@ function findFrontmatterEnd(lines: any) {
   return -1;
 }
 
-function skipResult(sourcePath: any, common: any, cleanup: any, reason: any): any {
+function skipResult(sourcePath: Loose, common: Loose, cleanup: Loose, reason: Loose): Loose {
   return {
     mode: "skip",
     sourcePath: normalizePath(sourcePath),
@@ -862,9 +862,9 @@ function skipResult(sourcePath: any, common: any, cleanup: any, reason: any): an
   };
 }
 
-function resolveSourceNameInfo(sourcePath: any, folderName: any) {
+function resolveSourceNameInfo(sourcePath: Loose, folderName: Loose) {
   const sourceStem = stripMdExt(basename(sourcePath));
-  let nameInfo: any = parseHeadingTitleText(sourceStem);
+  let nameInfo: Loose = parseHeadingTitleText(sourceStem);
   const folderSpecial = !nameInfo ? parseFolderSpecialTitle(sourceStem, folderName) : null;
   const folderOrdinal = !nameInfo && !folderSpecial ? parseFolderOrdinalTitle(sourceStem, folderName) : null;
   if (!nameInfo && folderSpecial) nameInfo = folderSpecial;
@@ -879,9 +879,9 @@ function resolveSourceNameInfo(sourcePath: any, folderName: any) {
   return { sourceStem, nameInfo, folderSpecial, folderOrdinal };
 }
 
-function detectRenameHeading(lines: any, frontmatterEnd: any, folderSpecial: any, folderOrdinal: any) {
+function detectRenameHeading(lines: Loose, frontmatterEnd: Loose, folderSpecial: Loose, folderOrdinal: Loose) {
   let h1Index = -1;
-  let h1Info: any = null;
+  let h1Info: Loose = null;
   let firstContentIndex = -1;
   for (let i = frontmatterEnd + 1; i < lines.length; i += 1) {
     if (lines[i].trim() === "") continue;
@@ -915,12 +915,12 @@ function detectRenameHeading(lines: any, frontmatterEnd: any, folderSpecial: any
   return { h1Index, h1Info };
 }
 
-function analyzeSplitSource(sourcePath: any, common: any, cleanup: any, rawPages: any, suggestions: any, uniformTrailingSpaces: any, hasAuthorNoteOpening: any): any {
+function analyzeSplitSource(sourcePath: Loose, common: Loose, cleanup: Loose, rawPages: Loose, suggestions: Loose, uniformTrailingSpaces: Loose, hasAuthorNoteOpening: Loose): Loose {
   const pages = resolvePages(rawPages, sourcePath, cleanup, `${sourcePath}:split`, suggestions, uniformTrailingSpaces, hasAuthorNoteOpening);
   // 来源元数据 + 异常
   const anomalies: string[] = [];
   const cleanupCounts = { ...cleanup };
-  const numbers: any[] = [];
+  const numbers: Loose[] = [];
   for (const p of pages) {
     if (p.kind === "cn" || p.kind === "en") {
       if (p.number && p.number > 0) numbers.push(p.number);
@@ -928,9 +928,9 @@ function analyzeSplitSource(sourcePath: any, common: any, cleanup: any, rawPages
     }
   }
   // 重复章号
-  const counts: any = {};
+  const counts: Loose = {};
   for (const n of numbers) counts[n] = (counts[n] || 0) + 1;
-  const dupNums = Object.keys(counts).filter((k: any) => counts[k] > 1).map(Number).sort((a, b) => a - b);
+  const dupNums = Object.keys(counts).filter((k: Loose) => counts[k] > 1).map(Number).sort((a, b) => a - b);
   if (dupNums.length > 0) anomalies.push(`重复章号：${dupNums.map((n) => n).join("、")}（已按出现顺序全部保留）`);
   // 缺号（按数值范围检查）
   if (numbers.length > 0) {
@@ -941,7 +941,7 @@ function analyzeSplitSource(sourcePath: any, common: any, cleanup: any, rawPages
     for (let n = min; n <= max; n += 1) if (!uniq.includes(n)) missing.push(n);
     if (missing.length > 0) anomalies.push(`缺号：${missing.join("、")}（未擅自增补）`);
   }
-  const expectedBodyChars = pages.map((p: any) => p.paragraphs.join("\n\n")).join("\n\n").replace(/\s+/g, "");
+  const expectedBodyChars = pages.map((p: Loose) => p.paragraphs.join("\n\n")).join("\n\n").replace(/\s+/g, "");
   const sourceComparableText = common.sourceText.replace(/\s+/g, "");
   return {
     mode: "split",
@@ -956,8 +956,8 @@ function analyzeSplitSource(sourcePath: any, common: any, cleanup: any, rawPages
     expectedBodyChars,
     sourceText: common.sourceText,
     rawTitleTasks: pages
-      .filter((p: any) => p.needsAiTitle)
-      .map((p: any) => ({
+      .filter((p: Loose) => p.needsAiTitle)
+      .map((p: Loose) => ({
         id: p.taskId,
         sourcePath: normalizePath(sourcePath),
         pageIndex: p.rawIndex,
@@ -969,8 +969,8 @@ function analyzeSplitSource(sourcePath: any, common: any, cleanup: any, rawPages
   };
 }
 
-function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: any): any {
-  let decoded: any;
+function analyzeSource(sourcePath: Loose, file: Loose, suggestions: Loose, cleanup: Loose): Loose {
+  let decoded: Loose;
   if (typeof file.text === "string") {
     decoded = { text: file.text.replace(/^\uFEFF/, ""), encoding: "UTF-8", hadBom: false };
   } else {
@@ -982,8 +982,8 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
   const common = { encoding: decoded.encoding, hadBom, hadCr, sourceText: normalized };
   cleanup.frontmatterLines = cleanup.frontmatterLines || 0;
   const lines = normalized.split("\n");
-  const nonBlankLines = lines.filter((l: any) => l.trim() !== "");
-  const trailingTwoCount = nonBlankLines.filter((l: any) => / {2,}$/.test(l)).length;
+  const nonBlankLines = lines.filter((l: Loose) => l.trim() !== "");
+  const trailingTwoCount = nonBlankLines.filter((l: Loose) => / {2,}$/.test(l)).length;
   const uniformTrailingSpaces = nonBlankLines.length >= 3 && trailingTwoCount / nonBlankLines.length >= 0.8;
   const fmClose = findFrontmatterEnd(lines);
   const detectLines = fmClose >= 0 ? lines.slice(fmClose + 1) : lines;
@@ -993,7 +993,7 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
     ? { markerLineIndex: detectedNote.markerLineIndex + detectOffset, marker: detectedNote.marker }
     : null;
   const rawPages = splitRawPages(lines, cleanup);
-  const markerPages = rawPages.filter((p: any) => p.kind !== "untitled");
+  const markerPages = rawPages.filter((p: Loose) => p.kind !== "untitled");
   const hasAuthorNoteOpening = Boolean(authorNotePrefix && markerPages.length >= 1);
   const folderName = basename(dirname(sourcePath));
   const { sourceStem, nameInfo, folderSpecial, folderOrdinal } = resolveSourceNameInfo(sourcePath, folderName);
@@ -1026,7 +1026,7 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
   if (markerPages.length === 1 && !h1Info && !nameInfo) {
     h1Info = markerPages[0].marker;
   }
-  let marker: any = h1Info || nameInfo;
+  let marker: Loose = h1Info || nameInfo;
   if (!marker) {
     return skipResult(sourcePath, common, cleanup, "未识别到章节标题，保持原名不动");
   }
@@ -1044,7 +1044,7 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
   }
   const baseTitle = formatTitle(marker, titleText, "");
   const bodyStartLine = frontmatterEnd + 1;
-  const dividerCleanupCount = lines.slice(bodyStartLine).filter((l: any, offset: number) => {
+  const dividerCleanupCount = lines.slice(bodyStartLine).filter((l: Loose, offset: number) => {
     if (authorNoteTitleIndex >= 0) {
       return bodyStartLine + offset < authorNoteTitleIndex ? isBodyDividerLine(l) : isRenameRemovableDivider(l);
     }
@@ -1073,21 +1073,21 @@ function analyzeSource(sourcePath: any, file: any, suggestions: any, cleanup: an
   };
 }
 
-function buildRenameContent(analysis: any, finalTitle: any) {
+function buildRenameContent(analysis: Loose, finalTitle: Loose) {
   const lines = analysis.lines.slice();
   const fmEnd = analysis.frontmatterEnd ?? -1;
   const authorNoteTitleIndex = analysis.authorNoteTitleIndex ?? -1;
-  const filterDividers = (arr: any[]) => arr.filter((l: any) => !isRenameRemovableDivider(l));
+  const filterDividers = (arr: Loose[]) => arr.filter((l: Loose) => !isRenameRemovableDivider(l));
   if (authorNoteTitleIndex >= 0) {
     const insertAt = fmEnd >= 0 ? fmEnd + 1 : 0;
     const prefix = lines.slice(0, insertAt);
     // 作者话与标题之间的分界线按作者话分隔处理（含 *** 等），标题后的正文保留合法 Markdown 分隔线。
-    const before = lines.slice(insertAt, authorNoteTitleIndex).filter((l: any) => !isBodyDividerLine(l));
+    const before = lines.slice(insertAt, authorNoteTitleIndex).filter((l: Loose) => !isBodyDividerLine(l));
     const after = filterDividers(lines.slice(authorNoteTitleIndex + 1));
     while (before.length > 0 && before[0].trim() === "") before.shift();
     while (before.length > 0 && before[before.length - 1].trim() === "") before.pop();
     while (after.length > 0 && after[0].trim() === "") after.shift();
-    const out: any[] = [...prefix, `# ${finalTitle}`, ""];
+    const out: Loose[] = [...prefix, `# ${finalTitle}`, ""];
     if (before.length > 0) out.push(...before, "");
     out.push(...after);
     return out.join("\n");
@@ -1109,24 +1109,24 @@ function buildRenameContent(analysis: any, finalTitle: any) {
   return [...fmPrefix, ...filterDividers(bodyPart)].join("\n");
 }
 
-function buildSplitContent(finalTitle: any, paragraphs: any) {
+function buildSplitContent(finalTitle: Loose, paragraphs: Loose) {
   const body = paragraphs.join("\n\n");
   if (!body) return `# ${finalTitle}\n`;
   return `# ${finalTitle}\n\n${body}\n`;
 }
 
-function filenameSafe(title: any) {
+function filenameSafe(title: Loose) {
   return String(title ?? "")
     .replace(/[\\/:*?"<>|]/g, "_")
     .replace(/[\s\u3000]+$/g, "")
     .replace(/[.]+$/g, "");
 }
 
-function titlePath(dir: any, title: any) {
+function titlePath(dir: Loose, title: Loose) {
   return joinPath(dir, `${filenameSafe(title)}.md`);
 }
 
-function reserveTitle(dir: any, baseTitle: any, usedPaths: any, sourcePath: any, allowSelfSource: any) {
+function reserveTitle(dir: Loose, baseTitle: Loose, usedPaths: Loose, sourcePath: Loose, allowSelfSource: Loose) {
   const safeBase = filenameSafe(baseTitle);
   let n = 1;
   while (n < 10000) {
@@ -1142,7 +1142,7 @@ function reserveTitle(dir: any, baseTitle: any, usedPaths: any, sourcePath: any,
   return { title: safeBase, path: titlePath(dir, safeBase) };
 }
 
-function allowedSpecialTitle(s: any) {
+function allowedSpecialTitle(s: Loose) {
   const str = String(s ?? "");
   const m = new RegExp("^(" + SPECIAL_LABEL_SRC + ")").exec(str);
   if (!m) return false;
@@ -1158,7 +1158,7 @@ function allowedSpecialTitle(s: any) {
   return false;
 }
 
-function allowedFileName(stem: any) {
+function allowedFileName(stem: Loose) {
   const s = String(stem ?? "");
   if (/[\\/:*?"<>|]/.test(s)) return false;
   return (
@@ -1166,19 +1166,19 @@ function allowedFileName(stem: any) {
   );
 }
 
-function isSubstantiveParagraph(p: any) {
+function isSubstantiveParagraph(p: Loose) {
   const compact = String(p ?? "").replace(/\s+/g, "");
   const proseCount = (compact.match(/[A-Za-z0-9０-９\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF]/g) || []).length;
   return compact.length >= 12 && proseCount >= 6;
 }
 
-function claimPlanPath(rawPath: any, path: any, seenPaths: any, errors: string[]) {
+function claimPlanPath(rawPath: Loose, path: Loose, seenPaths: Loose, errors: string[]) {
   const key = path.toLowerCase();
   if (seenPaths.has(key)) errors.push(`目标文件名重复：${rawPath}`);
   seenPaths.add(key);
 }
 
-function validateSplitOutput(op: any, out: any, seenPaths: any, errors: string[]) {
+function validateSplitOutput(op: Loose, out: Loose, seenPaths: Loose, errors: string[]) {
   const path = normalizePath(out.path);
   claimPlanPath(out.path, path, seenPaths, errors);
   const stem = stripMdExt(basename(path));
@@ -1191,7 +1191,7 @@ function validateSplitOutput(op: any, out: any, seenPaths: any, errors: string[]
   // B-11：正文里以「# 」开头的普通文本行是合法内容，不再按 H1 数量报错；
   // 首行 H1 已由上一行单独校验。
   const body = lines.slice(1).join("\n").trim();
-  const paras = body ? body.split(/\n\n+/).map((p: any) => p.trim()).filter(Boolean) : [];
+  const paras = body ? body.split(/\n\n+/).map((p: Loose) => p.trim()).filter(Boolean) : [];
   const seenParas = new Set();
   for (const p of paras) {
     if (p === stem) errors.push(`标题重复校验失败：${out.path} 正文出现与标题相同的段落`);
@@ -1207,17 +1207,17 @@ function validateSplitOutput(op: any, out: any, seenPaths: any, errors: string[]
   }
 }
 
-function validateSplitOperation(op: any, seenPaths: any, errors: string[]) {
+function validateSplitOperation(op: Loose, seenPaths: Loose, errors: string[]) {
   for (const out of op.outputs || []) validateSplitOutput(op, out, seenPaths, errors);
   const outChars = (op.outputs || [])
-    .map((o: any) => String(o.content ?? "").split("\n").slice(1).join("\n").replace(/\s+/g, ""))
+    .map((o: Loose) => String(o.content ?? "").split("\n").slice(1).join("\n").replace(/\s+/g, ""))
     .join("");
   if (op.expectedBodyChars !== undefined && outChars !== op.expectedBodyChars) {
     errors.push(`字符级校验失败：${op.sourcePath} 输出正文与源文（忽略空白）不一致`);
   }
 }
 
-function validateRenameOperation(op: any, seenPaths: any, errors: string[]) {
+function validateRenameOperation(op: Loose, seenPaths: Loose, errors: string[]) {
   const path = normalizePath(op.targetPath);
   claimPlanPath(op.targetPath, path, seenPaths, errors);
   const stem = stripMdExt(basename(path));
@@ -1226,12 +1226,12 @@ function validateRenameOperation(op: any, seenPaths: any, errors: string[]) {
   if (content.charCodeAt(0) === 0xfeff) errors.push(`BOM 校验失败：${op.targetPath}`);
   if (content.includes("\r")) errors.push(`换行校验失败：${op.targetPath} 含 CR/CRLF`);
   // B-12：逐行检查对应 H1 行，兼容「H1 是最后一行且无结尾换行」的内容。
-  if (!content.split("\n").some((l: any) => l === `# ${stem}`)) {
+  if (!content.split("\n").some((l: Loose) => l === `# ${stem}`)) {
     errors.push(`一致性校验失败：${op.targetPath} 的 H1 与文件名不一致`);
   }
 }
 
-function validatePlanInternal(plan: any) {
+function validatePlanInternal(plan: Loose) {
   const errors: string[] = [];
   const seenPaths = new Set();
   for (const op of plan.operations || []) {
@@ -1241,24 +1241,24 @@ function validatePlanInternal(plan: any) {
   return { ok: errors.length === 0, errors };
 }
 
-export function isFileExplorerMenuSource(source: any) {
+export function isFileExplorerMenuSource(source: Loose) {
   return source === "file-explorer" || source === "file-explorer-context-menu";
 }
 
-function createPlanContext(input: any, aiSuggestions: any) {
+function createPlanContext(input: Loose, aiSuggestions: Loose) {
   const settings = Object.assign(
     { previewBeforeApply: true, recursive: true, backupDir: DEFAULT_ORGANIZER_BACKUP_DIR },
     input.settings || {}
   );
-  const suggestions: any = {};
+  const suggestions: Loose = {};
   for (const s of aiSuggestions || []) suggestions[s.taskId] = s.title;
   const allCleanup = createEmptyCleanup();
-  const files = (input.files || []).map((f: any) => ({ ...f, path: normalizePath(f.path) }));
-  const existingPaths = new Set((input.existingPaths || []).map((p: any) => normalizePath(p)));
+  const files = (input.files || []).map((f: Loose) => ({ ...f, path: normalizePath(f.path) }));
+  const existingPaths = new Set((input.existingPaths || []).map((p: Loose) => normalizePath(p)));
   const targetPath = normalizePath(input.targetPath);
   const isFolder = Boolean(input.isFolder);
-  const sourcePaths = files.map((f: any) => f.path);
-  const usedPaths = new Set(sourcePaths.map((p: any) => p.toLowerCase()));
+  const sourcePaths = files.map((f: Loose) => f.path);
+  const usedPaths = new Set(sourcePaths.map((p: Loose) => p.toLowerCase()));
   return {
     settings,
     suggestions,
@@ -1268,17 +1268,17 @@ function createPlanContext(input: any, aiSuggestions: any) {
     targetPath,
     isFolder,
     usedPaths,
-    operations: [] as any[],
-    skipped: [] as any[],
+    operations: [] as Loose[],
+    skipped: [] as Loose[],
     anomalies: [] as string[],
-    aiTasks: [] as any[],
-    sortedFiles: files.slice().sort((a: any, b: any) => a.path.localeCompare(b.path))
+    aiTasks: [] as Loose[],
+    sortedFiles: files.slice().sort((a: Loose, b: Loose) => a.path.localeCompare(b.path))
   };
 }
 
-function planSplitOperation(ctx: any, file: any, analysis: any) {
+function planSplitOperation(ctx: Loose, file: Loose, analysis: Loose) {
   const sourceDir = dirname(file.path);
-  const outputs: any[] = [];
+  const outputs: Loose[] = [];
   for (const page of analysis.pages) {
     const reserved = reserveTitle(sourceDir, page.baseTitle, ctx.usedPaths, file.path, false);
     ctx.usedPaths.add(reserved.path.toLowerCase());
@@ -1312,12 +1312,12 @@ function planSplitOperation(ctx: any, file: any, analysis: any) {
     cleanup: analysis.cleanup,
     sourceComparableText: analysis.sourceComparableText,
     expectedBodyChars: analysis.expectedBodyChars,
-    overwriteCount: outputs.filter((o: any) => o.overwrite).length,
-    aiUsed: outputs.some((o: any) => o.aiAssist)
+    overwriteCount: outputs.filter((o: Loose) => o.overwrite).length,
+    aiUsed: outputs.some((o: Loose) => o.aiAssist)
   });
 }
 
-function planRenameOperation(ctx: any, file: any, analysis: any) {
+function planRenameOperation(ctx: Loose, file: Loose, analysis: Loose) {
   const sourceDir = dirname(file.path);
   const reserved = reserveTitle(sourceDir, analysis.baseTitle, ctx.usedPaths, file.path, true);
   ctx.usedPaths.add(reserved.path.toLowerCase());
@@ -1349,17 +1349,17 @@ function planRenameOperation(ctx: any, file: any, analysis: any) {
   });
 }
 
-function collectPlanOverwrites(operations: any[]) {
-  return operations.flatMap((op: any) =>
+function collectPlanOverwrites(operations: Loose[]) {
+  return operations.flatMap((op: Loose) =>
     op.kind === "split"
-      ? op.outputs.filter((o: any) => o.overwrite).map((o: any) => o.path)
+      ? op.outputs.filter((o: Loose) => o.overwrite).map((o: Loose) => o.path)
       : op.overwrite
         ? [op.targetPath]
         : []
   );
 }
 
-function buildOrganizerPlan(input: any, aiSuggestions: any) {
+function buildOrganizerPlan(input: Loose, aiSuggestions: Loose) {
   const ctx = createPlanContext(input, aiSuggestions);
   for (const file of ctx.sortedFiles) {
     if (!/\.md$/i.test(file.path)) {
@@ -1381,18 +1381,18 @@ function buildOrganizerPlan(input: any, aiSuggestions: any) {
         continue;
       }
     }
-    const analysis: any = analyzeSource(file.path, file, ctx.suggestions, createEmptyCleanup());
+    const analysis: Loose = analyzeSource(file.path, file, ctx.suggestions, createEmptyCleanup());
     if (analysis.mode === "skip") {
       ctx.skipped.push({ path: file.path, reason: analysis.reason });
       continue;
     }
     // 合并 cleanup
-    for (const k of Object.keys(analysis.cleanup)) (ctx.allCleanup as any)[k] += analysis.cleanup[k] || 0;
+    for (const k of Object.keys(analysis.cleanup)) (ctx.allCleanup as Loose)[k] += analysis.cleanup[k] || 0;
     ctx.anomalies.push(...(analysis.anomalies || []));
     if (analysis.mode === "split") planSplitOperation(ctx, file, analysis);
     else if (analysis.mode === "rename") planRenameOperation(ctx, file, analysis);
   }
-  const plan: any = {
+  const plan: Loose = {
     targetPath: ctx.targetPath,
     isFolder: ctx.isFolder,
     settings: ctx.settings,
@@ -1403,7 +1403,7 @@ function buildOrganizerPlan(input: any, aiSuggestions: any) {
     aiTasks: ctx.aiTasks,
     aiSuggestions: aiSuggestions || [],
     input,
-    generatedCount: ctx.operations.reduce((n: number, op: any) => n + (op.kind === "split" ? op.outputs.length : op.kind === "rename" ? 1 : 0), 0)
+    generatedCount: ctx.operations.reduce((n: number, op: Loose) => n + (op.kind === "split" ? op.outputs.length : op.kind === "rename" ? 1 : 0), 0)
   };
   plan.validation = validatePlanInternal(plan);
   // 补充覆盖清单
@@ -1411,20 +1411,20 @@ function buildOrganizerPlan(input: any, aiSuggestions: any) {
   return plan;
 }
 
-export function planOrganizer(input: any) {
+export function planOrganizer(input: Loose) {
   return buildOrganizerPlan(input, input.aiSuggestions || []);
 }
 
-export function validateOrganizerPlan(plan: any) {
+export function validateOrganizerPlan(plan: Loose) {
   return validatePlanInternal(plan);
 }
 
-export function applyOrganizerAiSuggestions(plan: any, suggestions: any) {
+export function applyOrganizerAiSuggestions(plan: Loose, suggestions: Loose) {
   const merged = [...(plan.aiSuggestions || []), ...(suggestions || [])];
   return buildOrganizerPlan(plan.input, merged);
 }
 
-export function formatOrganizerReport(report: any) {
+export function formatOrganizerReport(report: Loose) {
   const lines: string[] = [];
   lines.push(`目标：${report.targetPath || ""}`);
   lines.push(`结果：${report.ok ? "成功" : "未写入 / 已回滚"}`);
@@ -1472,10 +1472,10 @@ export function formatOrganizerReport(report: any) {
   return lines.join("\n");
 }
 
-export function planSummaryCounts(plan: any) {
-  const split = plan.operations.filter((o: any) => o.kind === "split");
-  const rename = plan.operations.filter((o: any) => o.kind === "rename");
-  const chapterCount = split.reduce((n: number, o: any) => n + o.outputs.length, 0);
+export function planSummaryCounts(plan: Loose) {
+  const split = plan.operations.filter((o: Loose) => o.kind === "split");
+  const rename = plan.operations.filter((o: Loose) => o.kind === "rename");
+  const chapterCount = split.reduce((n: number, o: Loose) => n + o.outputs.length, 0);
   return {
     splitFiles: split.length,
     renameFiles: rename.length,

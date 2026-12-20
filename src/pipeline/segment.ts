@@ -3,16 +3,16 @@ import { isHoliday } from "../ai/holidays";
 var CHAPTER_SPLIT_THRESHOLD = 8e3;
 var SELECTION_SPLIT_THRESHOLD = 6e3;
 var SEGMENT_TARGET_CHARS = 8e3;
-function segmentText(input: any) {
+function segmentText(input: Loose) {
   const { text } = input;
   if (text.length === 0) return [];
   const builtin = input.scope === "selection" ? SELECTION_SPLIT_THRESHOLD : SEGMENT_TARGET_CHARS;
   const threshold = Math.max(1, Math.min(CHAPTER_SPLIT_THRESHOLD * 10, input.targetChars ?? builtin));
-  const chapters = (input.chapters ?? []).filter((c: any) => c.from >= 0 && c.to <= text.length && c.to > c.from);
+  const chapters = (input.chapters ?? []).filter((c: Loose) => c.from >= 0 && c.to <= text.length && c.to > c.from);
   if (chapters.length === 0) {
     return text.length <= threshold ? [{ index: 0, from: 0, to: text.length }] : splitByLength(text, 0, text.length, 0, threshold);
   }
-  const ranges: any[] = [];
+  const ranges: Loose[] = [];
   if (chapters[0].from > 0) {
     ranges.push({ from: 0, to: chapters[0].from, title: "" });
   }
@@ -21,7 +21,7 @@ function segmentText(input: any) {
     const end = i + 1 < chapters.length ? chapters[i + 1].from : text.length;
     ranges.push({ from: start, to: end, title: chapters[i].title });
   }
-  const out: any[] = [];
+  const out: Loose[] = [];
   for (const r of ranges) {
     const len = r.to - r.from;
     if (len <= threshold) {
@@ -32,18 +32,18 @@ function segmentText(input: any) {
       }
     }
   }
-  return out.map((s: any, i: any) => ({ ...s, index: i }));
+  return out.map((s: Loose, i: Loose) => ({ ...s, index: i }));
 }
-function splitByLength(text: any, from: any, to: any, startIndex: any, target: any = SEGMENT_TARGET_CHARS) {
-  return cutByBudget(text, from, to, target).map((c: any, i: any) => ({
+function splitByLength(text: Loose, from: Loose, to: Loose, startIndex: Loose, target: Loose = SEGMENT_TARGET_CHARS) {
+  return cutByBudget(text, from, to, target).map((c: Loose, i: Loose) => ({
     index: startIndex + i,
     from: c.from,
     to: c.to
   }));
 }
-function chapterSpansOf(text: any, titles: any) {
+function chapterSpansOf(text: Loose, titles: Loose) {
   if (titles.length === 0) return void 0;
-  const out: any[] = [];
+  const out: Loose[] = [];
   let cursor = 0;
   for (const title of titles) {
     const at = text.indexOf(title, cursor);
@@ -60,7 +60,7 @@ var PEAK_WINDOWS = [
   [14, 18]
 ];
 var BEIJING_OFFSET_MIN = 8 * 60;
-function beijingParts(at: any) {
+function beijingParts(at: Loose) {
   const shifted = new Date(at.getTime() + BEIJING_OFFSET_MIN * 6e4);
   const y = shifted.getUTCFullYear();
   const m = String(shifted.getUTCMonth() + 1).padStart(2, "0");
@@ -72,7 +72,7 @@ function beijingParts(at: any) {
     minutes: shifted.getUTCHours() * 60 + shifted.getUTCMinutes()
   };
 }
-function bandAt(at: any = /* @__PURE__ */ new Date(), holiday: any = isHoliday) {
+function bandAt(at: Loose = /* @__PURE__ */ new Date(), holiday: Loose = isHoliday) {
   const p = beijingParts(at);
   if (p.weekday === 0 || p.weekday === 6) return "offPeak";
   if (holiday(p.day)) return "offPeak";
@@ -81,7 +81,7 @@ function bandAt(at: any = /* @__PURE__ */ new Date(), holiday: any = isHoliday) 
   }
   return "offPeak";
 }
-function estimateCost(usage: any, price: any) {
+function estimateCost(usage: Loose, price: Loose) {
   const hasOutput = price.output > 0;
   const hasInput = price.inputMiss > 0 || price.inputHit > 0;
   if (!hasOutput || !hasInput) return null;
@@ -89,24 +89,24 @@ function estimateCost(usage: any, price: any) {
   const hitRate = price.inputHit > 0 ? price.inputHit : price.inputMiss;
   return (usage.input * missRate + usage.cachedInput * hitRate + usage.output * price.output) / 1e6;
 }
-function estimateTimedCost(usage: any, priceAt: any, atMs: any) {
+function estimateTimedCost(usage: Loose, priceAt: Loose, atMs: Loose) {
   const price = priceAt(atMs);
   if (!price) return null;
   return estimateCost(usage, price);
 }
-function costSymbol(currency: any) {
+function costSymbol(currency: Loose) {
   if (currency === "CNY") return "\xA5";
   if (currency === "USD") return "$";
   return `${currency} `;
 }
-function formatCost(cost: any, currency: any = "CNY") {
+function formatCost(cost: Loose, currency: Loose = "CNY") {
   if (!Number.isFinite(cost)) return "\u2014";
   const sym = costSymbol(currency);
   if (cost === 0) return `${sym}0`;
   const fixed = cost >= 0.01 ? cost.toFixed(2) : cost.toFixed(4);
   return `${sym}${fixed.replace(/\.?0+$/, "")}`;
 }
-function describeUsage(usage: any, price: any = NO_PRICE) {
+function describeUsage(usage: Loose, price: Loose = NO_PRICE) {
   const parts = [`\u8F93\u5165 ${usage.input + usage.cachedInput}`];
   if (usage.cachedInput > 0) parts[0] += `\uFF08\u7F13\u5B58\u547D\u4E2D ${usage.cachedInput}\uFF09`;
   parts.push(`\u8F93\u51FA ${usage.output}`);

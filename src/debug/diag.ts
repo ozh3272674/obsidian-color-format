@@ -1,5 +1,5 @@
 var LOG_PATH = ".obsidian/plugins/color-format/diag.log";
-function diagLogPath(app: any = (globalThis as any).app) {
+function diagLogPath(app: Loose = (globalThis as Loose).app) {
   try {
     const pluginDir = app?.plugins?.plugins?.["color-format"]?.manifest?.dir;
     if (typeof pluginDir === "string" && pluginDir.trim()) return `${pluginDir.replace(/\\/g, "/").replace(/\/+$/, "")}/diag.log`;
@@ -9,15 +9,15 @@ function diagLogPath(app: any = (globalThis as any).app) {
   }
   return LOG_PATH;
 }
-function pad(n: any, width: any = 2) {
+function pad(n: Loose, width: Loose = 2) {
   return String(n).padStart(width, "0");
 }
 function stamp() {
   const d = /* @__PURE__ */ new Date();
   return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
 }
-function fmt(v: any) {
-  let s: any;
+function fmt(v: Loose) {
+  let s: Loose;
   if (typeof v === "string") s = v;
   else if (v instanceof Error) s = `${v.name}: ${v.message}`;
   else {
@@ -30,11 +30,11 @@ function fmt(v: any) {
   s = s.replace(/\s+/g, " ");
   return s.length > 160 ? `${s.slice(0, 160)}\u2026` : s;
 }
-function diag(tag: any, detail: any = {}) {
-  const parts = Object.entries(detail).map(([k, v]: any) => `${k}=${fmt(v)}`);
+function diag(tag: Loose, detail: Loose = {}) {
+  const parts = Object.entries(detail).map(([k, v]: Loose) => `${k}=${fmt(v)}`);
   const line = `[${stamp()}] ${tag}${parts.length > 0 ? ` | ${parts.join(" ")}` : ""}
 `;
-  const app = (globalThis as any).app;
+  const app = (globalThis as Loose).app;
   try {
     const adapter = app?.vault?.adapter;
     const path = diagLogPath(app);
@@ -58,7 +58,7 @@ function diag(tag: any, detail: any = {}) {
   } catch {
   }
 }
-function errText(e: any) {
+function errText(e: Loose) {
   if (e instanceof Error) return `${e.name}: ${e.message}`;
   return String(e);
 }

@@ -10,7 +10,7 @@ var PUNCT_TIERS = [
   // 兜底档：英文句点，只在前七档全都没命中时启用
   { name: "\u82F1\u6587\u53E5\u70B9", chars: "." }
 ];
-function findCutPoint(text: any, from: any, to: any, target: any) {
+function findCutPoint(text: Loose, from: Loose, to: Loose, target: Loose) {
   const span = to - from;
   if (span <= 0) return null;
   const tol = Math.max(1, Math.round(span * CUT_TOLERANCE));
@@ -18,7 +18,7 @@ function findCutPoint(text: any, from: any, to: any, target: any) {
   const hi = Math.min(to, target + tol);
   if (hi <= lo) return null;
   for (const tier of PUNCT_TIERS) {
-    let best: any = null;
+    let best: Loose = null;
     let bestDist = Infinity;
     for (let i = lo; i <= hi; i++) {
       const ch = text[i - 1];
@@ -40,8 +40,8 @@ function findCutPoint(text: any, from: any, to: any, target: any) {
   }
   return null;
 }
-function cutByBudget(text: any, from: any, to: any, maxChars: any) {
-  const out: any[] = [];
+function cutByBudget(text: Loose, from: Loose, to: Loose, maxChars: Loose) {
+  const out: Loose[] = [];
   if (to <= from) return out;
   if (maxChars <= 0) return [{ from, to, hardBreak: false }];
   let cursor = from;
@@ -66,7 +66,7 @@ function cutByBudget(text: any, from: any, to: any, maxChars: any) {
   }
   return out;
 }
-function safeCut(text: any, end: any, limit: any = text.length) {
+function safeCut(text: Loose, end: Loose, limit: Loose = text.length) {
   if (end <= 0 || end >= limit) return end;
   const prev = text.charCodeAt(end - 1);
   const cur = text.charCodeAt(end);

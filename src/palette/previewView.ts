@@ -3,7 +3,7 @@ import { DEFAULT_PALETTE, MD_HIGHLIGHT_COLORS, PALETTE_META, applyPaletteToMarkd
 import { diag, errText } from "../debug/diag";
 import * as obsidian from "obsidian";
 
-declare const require: ((id: string) => any) | undefined;
+declare const require: ((id: string) => Loose) | undefined;
 
 var VIEW_TYPE_PREVIEW = "color-format-preview";
 var HEADING_NUMBERING = [
@@ -15,7 +15,7 @@ var HEADING_NUMBERING = [
   // 三个选项已经够用，多一个只会让人犹豫。
 ];
 var RENDER_DEBOUNCE_MS = 120;
-function setTopTooltip(el: any, text: any) {
+function setTopTooltip(el: Loose, text: Loose) {
   if (!el) return;
   // C8 / P2-4：自定义按钮/徽标的提示统一走 Obsidian 的 setTooltip（placement: top），
   // 不再写 title 属性，避免与 aria-label/宿主提示重复弹出。旧宿主无此函数时静默跳过。
@@ -32,7 +32,7 @@ function setTopTooltip(el: any, text: any) {
  * 权限/只读属性，不改文件内容）；不可写直接抛出，由 `applyLevelOp` 统一提示
  * 「写入失败，原文未改」。移动端或拿不到绝对路径时跳过，保持旧行为。
  */
-function editorWritePreflight(app: any, file: any) {
+function editorWritePreflight(app: Loose, file: Loose) {
   if (!file) return;
   try {
     if (obsidian.Platform && obsidian.Platform.isDesktopApp === false) return;
@@ -40,14 +40,14 @@ function editorWritePreflight(app: any, file: any) {
   } catch {
     return;
   }
-  let nodeFs: any = null;
+  let nodeFs: Loose = null;
   try {
     nodeFs = require("fs");
   } catch {
     return;
   }
   if (!nodeFs || typeof nodeFs.accessSync !== "function") return;
-  let fullPath: any = null;
+  let fullPath: Loose = null;
   try {
     const adapter = app?.vault?.adapter;
     if (adapter) {
@@ -71,7 +71,7 @@ function editorWritePreflight(app: any, file: any) {
   const mode = nodeFs.constants && typeof nodeFs.constants.W_OK === "number" ? nodeFs.constants.W_OK : 2;
   nodeFs.accessSync(fullPath, mode);
 }
-function evaluateHeadingLevelOp(src: any, op: any) {
+function evaluateHeadingLevelOp(src: Loose, op: Loose) {
   if (op.kind === "shift") {
     const out = shiftHeadingLevels(src, op.delta);
     if (out.blocked) {
@@ -101,8 +101,8 @@ function evaluateHeadingLevelOp(src: any, op: any) {
   };
 }
 
-function mapSelectionOffsets(before: any, markdown: any, selections: any[], editor: any) {
-  const mappedOffsets: any[] = [];
+function mapSelectionOffsets(before: Loose, markdown: Loose, selections: Loose[], editor: Loose) {
+  const mappedOffsets: Loose[] = [];
   if (before && selections.length > 0 && typeof editor.getCursor === "function" && typeof editor.posToOffset === "function" && typeof editor.offsetToPos === "function") {
     // D-07：整篇替换后保留原多选/区间选区。用新旧文本的公共前后缀做偏移映射：
     // 前缀/后缀内的位置不动，中段按比例映射；映射后夹在新文本范围内。
@@ -112,7 +112,7 @@ function mapSelectionOffsets(before: any, markdown: any, selections: any[], edit
     let suffix = 0;
     const maxSuffix = Math.min(before.length - prefix, markdown.length - prefix);
     while (suffix < maxSuffix && before[before.length - 1 - suffix] === markdown[markdown.length - 1 - suffix]) suffix += 1;
-    const mapOffset = (offset: any) => {
+    const mapOffset = (offset: Loose) => {
       const oldLen = before.length;
       const newLen = markdown.length;
       if (offset <= prefix) return offset;
@@ -133,7 +133,7 @@ function mapSelectionOffsets(before: any, markdown: any, selections: any[], edit
   return mappedOffsets;
 }
 
-function writeThroughEditor(app: any, view: any, file: any, markdown: any) {
+function writeThroughEditor(app: Loose, view: Loose, file: Loose, markdown: Loose) {
   // D-04/M11：先确认磁盘文件可写，再改编辑器缓冲区，避免只读文件被事务改掉标题后才在保存阶段失败。
   editorWritePreflight(app, file);
   const { editor } = view;
@@ -153,7 +153,7 @@ function writeThroughEditor(app: any, view: any, file: any, markdown: any) {
   });
   if (mappedOffsets.length > 0 && typeof editor.setSelections === "function") {
     // 偏移转行列必须在新文本已写入编辑器之后做，否则 offsetToPos 仍按旧文档计算。
-    editor.setSelections(mappedOffsets.map((r: any) => ({
+    editor.setSelections(mappedOffsets.map((r: Loose) => ({
       anchor: editor.offsetToPos(r.anchor),
       head: editor.offsetToPos(r.head)
     })));
@@ -164,9 +164,9 @@ function writeThroughEditor(app: any, view: any, file: any, markdown: any) {
   return { applied: true, markdown };
 }
 
-async function writeThroughVault(app: any, file: any, markdown: any, recompute: any) {
-  let outcome: any = null;
-  await app.vault.process(file, (data: any) => {
+async function writeThroughVault(app: Loose, file: Loose, markdown: Loose, recompute: Loose) {
+  let outcome: Loose = null;
+  await app.vault.process(file, (data: Loose) => {
     if (typeof recompute === "function") {
       const recalculated = recompute(data);
       outcome = recalculated;
@@ -181,9 +181,9 @@ async function writeThroughVault(app: any, file: any, markdown: any, recompute: 
 }
 
 var PreviewView = class extends obsidian.ItemView {
-  plugin: any;
+  plugin: Loose;
   /** 当前预览的源文件；由入口（ribbon / 文件切换 / 命令）写入 */
-  file: any = null;
+  file: Loose = null;
   /**
    * 设置层是否展开。**默认收起**（2026-12-10 改）。
    *
@@ -194,45 +194,45 @@ var PreviewView = class extends obsidian.ItemView {
    * 注意：这是**面板自身的瞬时状态**，不写进 data.json——
    * 记住「上次开着」会让下次打开又盖住预览，与本次要求相反。
    */
-  settingsOpen: any = false;
-  theme: any = "light";
+  settingsOpen: Loose = false;
+  theme: Loose = "light";
   /** 预览的滚动容器（手机框里的 .cf-converter-preview），不与设置层共用滚动条 */
-  previewEl: any = null;
+  previewEl: Loose = null;
   /** 被锁了最小宽度的侧栏；关闭视图时解绑 */
-  lockedPane: any = null;
+  lockedPane: Loose = null;
   /** 悬浮设置层（.cf-settings-overlay），开合靠 .is-visible */
-  settingsEl: any = null;
-  settingsBtn: any = null;
+  settingsEl: Loose = null;
+  settingsBtn: Loose = null;
   /** 「以图片导出」按钮：功能未接入，当前隐藏，保留 DOM 供后续启用 */
-  exportBtn: any = null;
+  exportBtn: Loose = null;
   /** 顶栏第一行的文档名（次要色，未选文档时是灰提示） */
-  docTitleEl: any = null;
+  docTitleEl: Loose = null;
   /** 手机导航栏中间的标题 */
-  navTitleEl: any = null;
-  renderSeq: any = 0;
-  renderTimer: any = null;
+  navTitleEl: Loose = null;
+  renderSeq: Loose = 0;
+  renderTimer: Loose = null;
   /** 最近一次渲染过的源文件；文章切换的判定基准 */
-  lastSourceFile: any = null;
+  lastSourceFile: Loose = null;
   /** 最近一次读到的原始正文（未上色）：只读徽标与按钮灰化的判定基准 */
-  lastSourceText: any = null;
+  lastSourceText: Loose = null;
   /** 标题等级小节的 DOM（重画面板时更新，不重建） */
-  levelBadge: any = null;
-  levelToggle: any = null;
-  levelBtnPromote: any = null;
-  levelBtnUp: any = null;
-  levelBtnDown: any = null;
+  levelBadge: Loose = null;
+  levelToggle: Loose = null;
+  levelBtnPromote: Loose = null;
+  levelBtnUp: Loose = null;
+  levelBtnDown: Loose = null;
   /** P2-10：标题等级写回进行中。快速连点时只放行第一次，避免两次读改写互相覆盖。 */
-  levelBusy: any = false;
+  levelBusy: Loose = false;
   /** 与编辑器的滚动同步；换文件时重建 */
-  scrollSync: any = null;
-  scrollSyncPath: any = null;
+  scrollSync: Loose = null;
+  scrollSyncPath: Loose = null;
   /** 当前绑定的预览滚动元素：容器被重建过就说明旧绑定失效，必须重挂 */
-  scrollSyncEl: any = null;
-  onEditorChange: any;
+  scrollSyncEl: Loose = null;
+  onEditorChange: Loose;
   /** 状态栏时钟：只在 60s 上跨分钟的那一下改一次文本，不整块重画 */
-  clockTimer: any = null;
-  clockEl: any = null;
-  constructor(leaf: any, plugin: any) {
+  clockTimer: Loose = null;
+  clockEl: Loose = null;
+  constructor(leaf: Loose, plugin: Loose) {
     super(leaf);
     this.plugin = plugin;
     this.onEditorChange = () => {
@@ -264,7 +264,7 @@ var PreviewView = class extends obsidian.ItemView {
     this.lockPaneMinWidth(root);
     this.previewEl = frame.content;
     this.registerEvent(
-      this.app.workspace.on("active-leaf-change", (leaf: any) => this.onActiveLeafChange(leaf))
+      this.app.workspace.on("active-leaf-change", (leaf: Loose) => this.onActiveLeafChange(leaf))
     );
     this.registerEvent(this.app.workspace.on("editor-change", this.onEditorChange));
     this.renderSettings();
@@ -284,7 +284,7 @@ var PreviewView = class extends obsidian.ItemView {
    * 不能直接 `window.addEventListener`：测试环境里 window 就是 globalThis，
    * 没有事件接口。真身桌面端一定有 addEventListener，拿不到就当作没有这个能力。
    */
-  watchResize(root: any) {
+  watchResize(root: Loose) {
     const target = window;
     if (typeof target.addEventListener !== "function") return;
     const onResize = () => this.syncHeaderHeight(root);
@@ -312,7 +312,7 @@ var PreviewView = class extends obsidian.ItemView {
     this.clockEl.setText(now);
   }
   /** 入口统一走这里：设源文件 → 重渲染 */
-  async setFile(file: any) {
+  async setFile(file: Loose) {
     this.file = file;
     this.setDocTitle(file.basename);
     await this.renderPreview();
@@ -324,14 +324,14 @@ var PreviewView = class extends obsidian.ItemView {
    * 不用 `getActiveViewOfType(MarkdownView)`：右栏获得焦点后它返回 null，
    * 预览就会退化成「保持上一篇不动」——这正是「切了文章预览不更新」的成因。
    */
-  markdownViewOf(leaf: any) {
+  markdownViewOf(leaf: Loose) {
     const view = leaf?.view;
     if (!view) return null;
     if (view instanceof obsidian.MarkdownView) return view;
     const candidate = view;
     return typeof candidate.getViewType === "function" && candidate.getViewType() === "markdown" && candidate.file ? candidate : null;
   }
-  onActiveLeafChange(leaf: any) {
+  onActiveLeafChange(leaf: Loose) {
     if (leaf && leaf.view === this) return;
     const view = this.markdownViewOf(leaf);
     const file = view?.file ?? this.app.workspace.getActiveFile();
@@ -366,10 +366,10 @@ var PreviewView = class extends obsidian.ItemView {
     this.scrollSyncEl = preview;
   }
   /** MathJax 只加载一次；失败也不阻塞正文渲染（公式退化成问号而已） */
-  mathJaxReady: any = null;
+  mathJaxReady: Loose = null;
   ensureMathJax() {
     if (!this.mathJaxReady) {
-      this.mathJaxReady = (0, obsidian.loadMathJax)().catch((err: any) => {
+      this.mathJaxReady = (0, obsidian.loadMathJax)().catch((err: Loose) => {
         console.warn("[color-format] MathJax \u52A0\u8F7D\u5931\u8D25\uFF0C\u516C\u5F0F\u5C06\u65E0\u6CD5\u6392\u7248", err);
         this.mathJaxReady = null;
       });
@@ -393,7 +393,7 @@ var PreviewView = class extends obsidian.ItemView {
     const target = mapScrollTop(scroller.scrollTop, scroller, preview);
     if (Math.abs(target - preview.scrollTop) > 1) preview.scrollTop = target;
   }
-  renderHeader(root: any) {
+  renderHeader(root: Loose) {
     const bar = root.createDiv({ cls: "cf-preview-header" });
     const top = bar.createDiv({ cls: "cf-preview-header-top" });
     const title = top.createDiv({ cls: "cf-toolbar-title" });
@@ -408,7 +408,7 @@ var PreviewView = class extends obsidian.ItemView {
     });
     (0, obsidian.setIcon)(modeBtn, "align-left");
     const actions = bottom.createDiv({ cls: "cf-toolbar-actions" });
-    const iconBtn = (icon: any, label: any, onClick: any) => {
+    const iconBtn = (icon: Loose, label: Loose, onClick: Loose) => {
       const btn = actions.createDiv({ cls: "cf-icon-btn", attr: { "aria-label": label } });
       (0, obsidian.setIcon)(btn, icon);
       btn.addEventListener("click", onClick);
@@ -439,7 +439,7 @@ var PreviewView = class extends obsidian.ItemView {
    * 400 这个数是量出来的：396px 时机身刚好放得下，380px 起出现横向滚动。
    * 窄窗口兜底见 styles.css 里 `calc(100vw - 360px)`，避免侧栏把正文挤没。
    */
-  lockPaneMinWidth(root: any) {
+  lockPaneMinWidth(root: Loose) {
     const pane = root.closest(".workspace-split.mod-sidedock");
     if (!pane) return;
     pane.classList.add("cf-pane-min-width");
@@ -450,7 +450,7 @@ var PreviewView = class extends obsidian.ItemView {
     this.lockedPane.classList.remove("cf-pane-min-width");
     this.lockedPane = null;
   }
-  buildSettingsOverlay(root: any) {
+  buildSettingsOverlay(root: Loose) {
     const overlay = root.createDiv({ cls: "cf-settings-overlay" });
     const area = overlay.createDiv({ cls: "cf-settings-area" });
     area.createDiv({ cls: "cf-settings-article-wrapper" });
@@ -458,7 +458,7 @@ var PreviewView = class extends obsidian.ItemView {
     return overlay;
   }
   /** 把顶栏真实高度写进 --cf-header-height（参考项目 --apple-header-height 同款做法） */
-  syncHeaderHeight(root: any = this.contentEl) {
+  syncHeaderHeight(root: Loose = this.contentEl) {
     const headerEl = root.querySelector(".cf-preview-header");
     if (!headerEl) return;
     const h = headerEl.offsetHeight || 0;
@@ -475,7 +475,7 @@ var PreviewView = class extends obsidian.ItemView {
    * 铺满整栏的预览看不出「一行到底能放多少字」，也看不出手机端的留白，
    * 配色对不对会判断错——这正是参考项目坚持留手机壳的原因。
    */
-  mountPhoneFrame(root: any) {
+  mountPhoneFrame(root: Loose) {
     const usePhone = !obsidian.Platform.isMobile;
     const wrapper = root.createDiv({
       cls: `cf-preview-wrapper ${usePhone ? "mode-phone" : "mode-classic"}`
@@ -508,7 +508,7 @@ var PreviewView = class extends obsidian.ItemView {
     return { content };
   }
   /** 文档名同时进顶栏第一行和手机导航栏 */
-  setDocTitle(name: any) {
+  setDocTitle(name: Loose) {
     if (this.docTitleEl) {
       this.docTitleEl.setText(name);
       this.docTitleEl.toggleClass("is-empty", name === "\u672A\u9009\u62E9\u6587\u6863");
@@ -547,7 +547,7 @@ var PreviewView = class extends obsidian.ItemView {
    * 不用 `getActiveViewOfType(MarkdownView)`：它只认「当前焦点」那一篇，
    * 而右栏获得焦点后返回 null，预览就会退化成读旧文件。
    */
-  async readSource(file: any) {
+  async readSource(file: Loose) {
     const view = this.findEditorView(file);
     if (view) return view.editor.getValue();
     try {
@@ -557,14 +557,14 @@ var PreviewView = class extends obsidian.ItemView {
     }
   }
   /** 找到开着这篇笔记的 Markdown 视图（没开着返回 null） */
-  findMarkdownView(path: any) {
+  findMarkdownView(path: Loose) {
     for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
       const view = this.markdownViewOf(leaf);
       if (view?.file?.path === path) return view;
     }
     return null;
   }
-  findEditorView(file: any) {
+  findEditorView(file: Loose) {
     const view = this.findMarkdownView(file.path);
     return view?.editor ? { editor: view.editor } : null;
   }
@@ -601,19 +601,19 @@ var PreviewView = class extends obsidian.ItemView {
     const el = this.settingsEl;
     if (!el) return;
     el.empty();
-    this.section(el, "\u914D\u8272\u65B9\u6848", (box: any) => {
+    this.section(el, "\u914D\u8272\u65B9\u6848", (box: Loose) => {
       const grid = box.createDiv({ cls: "cf-scheme-grid" });
       this.schemeButton(grid, builtinId(this.theme), "\u9ED8\u8BA4", DEFAULT_PALETTE[this.theme as "light" | "dark"]);
       for (const preset of colorTxtPresetsOf(this.theme)) {
         this.schemeButton(grid, preset.id, preset.name, preset.palette);
       }
     });
-    this.section(el, "\u8272\u5F69\u4EE4\u724C", (box: any) => {
+    this.section(el, "\u8272\u5F69\u4EE4\u724C", (box: Loose) => {
       for (const meta of PALETTE_META) {
         this.paletteRow(box, meta.key, meta.name);
       }
     });
-    this.section(el, "\u6807\u9898\u7B49\u7EA7", (box: any) => {
+    this.section(el, "\u6807\u9898\u7B49\u7EA7", (box: Loose) => {
       const row = box.createDiv({ cls: "cf-level-row" });
       const head = row.createDiv({ cls: "cf-palette-row__head" });
       head.createSpan({ cls: "cf-palette-row__name", text: "\u6807\u9898\u7B49\u7EA7" });
@@ -636,7 +636,7 @@ var PreviewView = class extends obsidian.ItemView {
         this.renderSettings();
       });
       const grid = box.createDiv({ cls: "cf-heading-grid cf-level-grid" });
-      const make = (label: any, title: any, op: any) => {
+      const make = (label: Loose, title: Loose, op: Loose) => {
         const btn = grid.createEl("button", {
           cls: "cf-heading-btn",
           text: label,
@@ -653,7 +653,7 @@ var PreviewView = class extends obsidian.ItemView {
       this.levelBtnDown = make("\u51CF\u5C0F\u6807\u9898\u53F7", "\u5168\u7BC7\u6807\u9898\u5404\u964D\u4E00\u7EA7\uFF08h1\u2192h2\uFF09", { kind: "shift", delta: 1 });
       this.refreshLevelUi();
     });
-    this.section(el, "\u5206\u8282\u6807\u9898", (box: any) => {
+    this.section(el, "\u5206\u8282\u6807\u9898", (box: Loose) => {
       const grid = box.createDiv({ cls: "cf-heading-grid" });
       for (const opt of HEADING_NUMBERING) {
         const btn = grid.createEl("button", {
@@ -678,7 +678,7 @@ var PreviewView = class extends obsidian.ItemView {
    * 用户看到的是「文字被几个小圆点挡住」。色点预览的收益远不如可读性，
    * 直接去掉——用户点下去就能在预览区看到真实效果，不需要按钮上再示意一次。
    */
-  schemeButton(grid: any, id: any, name: any, palette: any) {
+  schemeButton(grid: Loose, id: Loose, name: Loose, palette: Loose) {
     const btn = grid.createEl("button", {
       cls: `cf-scheme-btn${this.plugin.paletteState.selectedId[this.theme] === id ? " is-active" : ""}`
     });
@@ -710,7 +710,7 @@ var PreviewView = class extends obsidian.ItemView {
    * 2026-12-10 第二次收口：章节标题也补了开关，5 个色位一律带开关，
    * 不再区分「必选位 / 可选位」——见 `resolveEffectivePalette`。
    */
-  paletteRow(box: any, key: any, name: any) {
+  paletteRow(box: Loose, key: Loose, name: Loose) {
     const state = this.plugin.paletteState;
     const row = box.createDiv({ cls: "cf-palette-row" });
     const head = row.createDiv({ cls: "cf-palette-row__head" });
@@ -747,7 +747,7 @@ var PreviewView = class extends obsidian.ItemView {
     }
   }
   /** 写一个色位并视为「离开原方案」 */
-  setPaletteColor(key: any, color: any) {
+  setPaletteColor(key: Loose, color: Loose) {
     const state = this.plugin.paletteState;
     if (state[this.theme][key] === color) return;
     state[this.theme][key] = color;
@@ -816,7 +816,7 @@ var PreviewView = class extends obsidian.ItemView {
    * 两个纯函数，产出的整篇文本与原文的差异只在标题行的 `#` 段——不碰样式、不写标记、
    * 不重排正文。写回仍然走 `writeMarkdown`（`editor.transaction`，一步撤销）。
    */
-  async applyLevelOp(op: any) {
+  async applyLevelOp(op: Loose) {
     const file = this.file ?? this.app.workspace.getActiveFile();
     if (!file || file.extension !== "md") {
       new obsidian.Notice("\u6CA1\u6709\u53EF\u4F5C\u7528\u7684\u7B14\u8BB0");
@@ -829,7 +829,7 @@ var PreviewView = class extends obsidian.ItemView {
     if (this.levelBusy) return;
     this.levelBusy = true;
     try {
-      const evaluate = (src: any) => evaluateHeadingLevelOp(src, op);
+      const evaluate = (src: Loose) => evaluateHeadingLevelOp(src, op);
       const source = await this.readSource(file);
       const first = evaluate(source);
       if (!first.ok) {
@@ -841,7 +841,7 @@ var PreviewView = class extends obsidian.ItemView {
       try {
         // C5 / P2-3：无编辑器分支在 vault.process 回调内基于最新 data 重新计算本次标题操作，
         // 避免覆盖读取之后外部（Sync / 其他插件）对文件的修改。
-        const result = await this.writeMarkdown(file, first.next, (data: any) => {
+        const result = await this.writeMarkdown(file, first.next, (data: Loose) => {
           const recalculated = evaluate(data);
           if (!recalculated.ok) return { applied: false, notice: recalculated.notice };
           return { applied: true, markdown: recalculated.next, message: recalculated.message };
@@ -854,7 +854,7 @@ var PreviewView = class extends obsidian.ItemView {
           if (result.message) message = result.message;
           if (typeof result.markdown === "string") writtenNext = result.markdown;
         }
-      } catch (err: any) {
+      } catch (err: Loose) {
         console.error("[color-format] 标题等级写回失败", err);
         let channel = "vault";
         try {
@@ -890,7 +890,7 @@ var PreviewView = class extends obsidian.ItemView {
    * 为什么不用 `setValue`：它清空整个缓冲区、且**不进撤销栈**，
    * 用户改错只能去文件恢复里找。`process` 在「读到最新 → 写回」之间是原子的。
    */
-  async writeMarkdown(file: any, markdown: any, recompute: any = null) {
+  async writeMarkdown(file: Loose, markdown: Loose, recompute: Loose = null) {
     const view = this.findEditorView(file);
     if (view) return writeThroughEditor(this.app, view, file, markdown);
     return writeThroughVault(this.app, file, markdown, recompute);
@@ -900,7 +900,7 @@ var PreviewView = class extends obsidian.ItemView {
    * 后面接 `<div class="apple-setting-content">`。标签用 label 元素而不是 div，
    * 是为了和参考项目的 DOM 一致（无障碍上也更正确：它确实是一个分组的名字）。
    */
-  section(parent: any, label: any, build: any) {
+  section(parent: Loose, label: Loose, build: Loose) {
     const wrap = parent.createDiv({ cls: "cf-setting-section" });
     wrap.createEl("label", { cls: "cf-setting-label", text: label });
     const box = wrap.createDiv({ cls: "cf-setting-content" });
@@ -949,14 +949,14 @@ var PreviewView = class extends obsidian.ItemView {
         const res = await this.writeMarkdown(file, out.markdown);
         applied = res?.applied !== false;
       } else {
-        const res = await this.writeMarkdown(file, "", (data: any) => {
+        const res = await this.writeMarkdown(file, "", (data: Loose) => {
           const out = applyPaletteToMarkdown(data, palette, options);
           changed = out.changed && out.markdown !== data;
           return changed ? { applied: true, markdown: out.markdown } : { applied: false };
         });
         applied = res?.applied !== false;
       }
-    } catch (e: any) {
+    } catch (e: Loose) {
       diag("palette: \u914D\u8272\u4FDD\u5B58\u5931\u8D25", { error: errText(e) });
       new obsidian.Notice(`\u5199\u5165\u5931\u8D25\uFF0C\u539F\u6587\u672A\u6539\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
       return;

@@ -1,9 +1,9 @@
 import { assertTiling } from "./slicer";
-function reflow(plan: any, replacements: any = /* @__PURE__ */ new Map()) {
+function reflow(plan: Loose, replacements: Loose = /* @__PURE__ */ new Map()) {
   assertTiling(plan.source, plan.spans);
-  const parts: any[] = [];
-  const applied: any[] = [];
-  const blockRanges: any[] = [];
+  const parts: Loose[] = [];
+  const applied: Loose[] = [];
+  const blockRanges: Loose[] = [];
   let cursor = 0;
   for (const span of plan.spans) {
     const isReplacement = span.kind === "body" && replacements.has(span.blockIndex);

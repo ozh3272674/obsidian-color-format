@@ -6,8 +6,8 @@ import { chat } from "../ai/transport";
 import { pickValidOutput } from "../ai/normalize";
 import { diag } from "../debug/diag";
 import { finalize } from "./controller";
-function acceptOptionsFor(features: any) {
-  const opts: any = {};
+function acceptOptionsFor(features: Loose) {
+  const opts: Loose = {};
   const allowDelete = features.ads || features.watermark;
   if (allowDelete) {
     opts.maxShrink = 0.5;
@@ -27,7 +27,7 @@ function acceptOptionsFor(features: any) {
   return opts;
 }
 
-function buildRunUnits(prepared: any, opts: any) {
+function buildRunUnits(prepared: Loose, opts: Loose) {
   const maxChars = chunkMaxChars(opts.maxTokens);
   const chapterSpans = chapterSpansOf(prepared.plan.source, prepared.stats.chapterTitleLines);
   const segments = segmentText({
@@ -36,8 +36,8 @@ function buildRunUnits(prepared: any, opts: any) {
     chapters: chapterSpans,
     targetChars: maxChars
   });
-  const blockRange = new Map<any, any>(prepared.plan.blocks.map((b: any): [any, any] => [b.index, b]));
-  const units: any[] = [];
+  const blockRange = new Map<Loose, Loose>(prepared.plan.blocks.map((b: Loose): [Loose, Loose] => [b.index, b]));
+  const units: Loose[] = [];
   for (const seg of segments) {
     for (const job of prepared.jobs) {
       const b = blockRange.get(job.blockIndex);
@@ -49,15 +49,15 @@ function buildRunUnits(prepared: any, opts: any) {
     }
   }
   for (const job of prepared.jobs) {
-    if (!units.some((u: any) => u.job.blockIndex === job.blockIndex)) {
+    if (!units.some((u: Loose) => u.job.blockIndex === job.blockIndex)) {
       units.push({ job, from: 0, to: job.masked.length });
     }
   }
-  const gapOfBlock = new Map<any, any>();
+  const gapOfBlock = new Map<Loose, Loose>();
   for (const job of prepared.jobs) {
     const chunks = splitBlock(job.masked, chunkMaxChars(opts.maxTokens));
     if (chunks.length <= 1) continue;
-    const gaps: any[] = [];
+    const gaps: Loose[] = [];
     for (let i = 0; i + 1 < chunks.length; i++) {
       gaps.push(job.masked.slice(chunks[i].to, chunks[i + 1].from));
     }
@@ -77,14 +77,14 @@ function buildRunUnits(prepared: any, opts: any) {
   return { units, total: units.length };
 }
 
-function buildContextOf(ordered: any[]) {
-  const idxOf = new Map<any, any>();
-  ordered.forEach((j: any, i: any) => idxOf.set(j.blockIndex, i));
-  return (blockIndex: any) => {
+function buildContextOf(ordered: Loose[]) {
+  const idxOf = new Map<Loose, Loose>();
+  ordered.forEach((j: Loose, i: Loose) => idxOf.set(j.blockIndex, i));
+  return (blockIndex: Loose) => {
     const at = idxOf.get(blockIndex);
     if (at === void 0) return { before: "", after: "" };
-    const tail = (t: any, n: any) => t.split("\n").filter((x: any) => x.trim() !== "").slice(-n).join("\n");
-    const head = (t: any, n: any) => t.split("\n").filter((x: any) => x.trim() !== "").slice(0, n).join("\n");
+    const tail = (t: Loose, n: Loose) => t.split("\n").filter((x: Loose) => x.trim() !== "").slice(-n).join("\n");
+    const head = (t: Loose, n: Loose) => t.split("\n").filter((x: Loose) => x.trim() !== "").slice(0, n).join("\n");
     return {
       before: at > 0 ? tail(ordered[at - 1].raw, 2) : "",
       after: at + 1 < ordered.length ? head(ordered[at + 1].raw, 2) : ""
@@ -92,7 +92,7 @@ function buildContextOf(ordered: any[]) {
   };
 }
 
-function accumulateUsage(usage: any, delta: any) {
+function accumulateUsage(usage: Loose, delta: Loose) {
   if (!delta) return usage;
   return {
     input: usage.input + delta.input,
@@ -101,13 +101,13 @@ function accumulateUsage(usage: any, delta: any) {
   };
 }
 
-function restoreBodyBoundary(bodyText: any, text: any) {
+function restoreBodyBoundary(bodyText: Loose, text: Loose) {
   const headIn = /^\s*/.exec(bodyText)?.[0] ?? "";
   const tailIn = /\s*$/.exec(bodyText)?.[0] ?? "";
   return headIn + text.replace(/^\s+/, "").replace(/\s+$/, "") + tailIn;
 }
 
-function requestBody(opts: any, system: any, bodyText: any, ctx: any) {
+function requestBody(opts: Loose, system: Loose, bodyText: Loose, ctx: Loose) {
   return chat(
     {
       baseUrl: opts.model.baseUrl,
@@ -128,8 +128,8 @@ function requestBody(opts: any, system: any, bodyText: any, ctx: any) {
   );
 }
 
-function createRunState(units: any[]) {
-  const jobOfBlock = new Map<any, any>();
+function createRunState(units: Loose[]) {
+  const jobOfBlock = new Map<Loose, Loose>();
   for (const u of units) jobOfBlock.set(u.job.blockIndex, u.job);
   return {
     jobOfBlock,
@@ -138,16 +138,16 @@ function createRunState(units: any[]) {
     attemptNo: 0,
     aborted: false,
     usage: { input: 0, cachedInput: 0, output: 0 },
-    piecesByBlock: new Map<any, any>(),
-    spansByBlock: new Map<any, any>(),
-    errorByBlock: new Map<any, any>(),
-    rejectReasonByBlock: new Map<any, any>(),
-    retriedBlocks: [] as any[]
+    piecesByBlock: new Map<Loose, Loose>(),
+    spansByBlock: new Map<Loose, Loose>(),
+    errorByBlock: new Map<Loose, Loose>(),
+    rejectReasonByBlock: new Map<Loose, Loose>(),
+    retriedBlocks: [] as Loose[]
   };
 }
 
-function makeWhereOf(jobOfBlock: any) {
-  return (blockIndex: any) => {
+function makeWhereOf(jobOfBlock: Loose) {
+  return (blockIndex: Loose) => {
     const job = jobOfBlock.get(blockIndex);
     if (!job) return "?";
     const head = job.raw.trim().replace(/\s+/g, "␣").slice(0, 16);
@@ -156,15 +156,15 @@ function makeWhereOf(jobOfBlock: any) {
 }
 
 async function runInitialRequests(
-  state: any,
-  units: any[],
-  total: any,
-  opts: any,
-  system: any,
-  contextOf: any,
-  results: any[],
-  failed: any[],
-  skipped: any[]
+  state: Loose,
+  units: Loose[],
+  total: Loose,
+  opts: Loose,
+  system: Loose,
+  contextOf: Loose,
+  results: Loose[],
+  failed: Loose[],
+  skipped: Loose[]
 ) {
   for (const unit of units) {
     const job = unit.job;
@@ -176,8 +176,8 @@ async function runInitialRequests(
       skipped.push({ blockIndex: job.blockIndex, reason: "空白块，未发送" });
       continue;
     }
-    let error: any = null;
-    let errorKind: any;
+    let error: Loose = null;
+    let errorKind: Loose;
     const piece = job.masked.slice(unit.from, unit.to);
     const bodyText = splitByPunctGap(piece).text;
     if (bodyText.trim() !== "") {
@@ -215,29 +215,29 @@ async function runInitialRequests(
 }
 
 async function retryRejectedBlocks(
-  prepared: any,
-  fin: any,
-  state: any,
-  units: any[],
-  total: any,
-  opts: any,
-  system: any,
-  contextOf: any,
-  whereOf: any,
-  acceptOpts: any,
-  retryRejected: any,
-  results: any[]
+  prepared: Loose,
+  fin: Loose,
+  state: Loose,
+  units: Loose[],
+  total: Loose,
+  opts: Loose,
+  system: Loose,
+  contextOf: Loose,
+  whereOf: Loose,
+  acceptOpts: Loose,
+  retryRejected: Loose,
+  results: Loose[]
 ) {
   const acceptedSoFar = new Set(fin.accepted);
   diag("retry: 被拒块重投开始", {
     maxRounds: retryRejected,
-    blocks: [...state.rejectReasonByBlock.keys()].filter((i: any) => !acceptedSoFar.has(i) && !state.errorByBlock.has(i)).length,
-    reasons: [...state.rejectReasonByBlock.entries()].filter(([i]: any) => !acceptedSoFar.has(i) && !state.errorByBlock.has(i)).slice(0, 8).map(([i, r]: any) => `#${i} ${r}`)
+    blocks: [...state.rejectReasonByBlock.keys()].filter((i: Loose) => !acceptedSoFar.has(i) && !state.errorByBlock.has(i)).length,
+    reasons: [...state.rejectReasonByBlock.entries()].filter(([i]: Loose) => !acceptedSoFar.has(i) && !state.errorByBlock.has(i)).slice(0, 8).map(([i, r]: Loose) => `#${i} ${r}`)
   });
-  const unitCountByBlock = new Map<any, any>();
+  const unitCountByBlock = new Map<Loose, Loose>();
   for (const u of units) unitCountByBlock.set(u.job.blockIndex, (unitCountByBlock.get(u.job.blockIndex) ?? 0) + 1);
   for (let round = 1; round <= retryRejected; round++) {
-    const pending = new Map<any, any>();
+    const pending = new Map<Loose, Loose>();
     for (const unit of units) {
       const idx = unit.job.blockIndex;
       if (acceptedSoFar.has(idx) || state.errorByBlock.has(idx)) continue;
@@ -286,7 +286,7 @@ async function retryRejectedBlocks(
   return fin;
 }
 
-async function runPipeline(prepared: any, opts: any) {
+async function runPipeline(prepared: Loose, opts: Loose) {
   const retryRejected = Math.max(0, opts.retryRejected ?? 0);
   const { units, total } = buildRunUnits(prepared, opts);
   opts.onTotal?.(total);
@@ -301,15 +301,15 @@ async function runPipeline(prepared: any, opts: any) {
     // 让 system prompt 里带上「参考仅供理解、勿写入输出」的约束。
     contextBefore: units.length > 0 ? "has-context" : ""
   });
-  const results: any[] = [];
-  const failed: any[] = [];
-  const skipped = prepared.skipped.map((s: any) => ({
+  const results: Loose[] = [];
+  const failed: Loose[] = [];
+  const skipped = prepared.skipped.map((s: Loose) => ({
     blockIndex: s.blockIndex,
     reason: s.reason
   }));
   const contextOf = buildContextOf(prepared.jobs);
   const acceptOpts = acceptOptionsFor(opts.features);
-  const state: any = createRunState(units);
+  const state: Loose = createRunState(units);
   const whereOf = makeWhereOf(state.jobOfBlock);
   await runInitialRequests(state, units, total, opts, system, contextOf, results, failed, skipped);
   for (const [blockIndex, pieces] of state.piecesByBlock) {
@@ -320,8 +320,8 @@ async function runPipeline(prepared: any, opts: any) {
       failed.push({ blockIndex, reason: err.reason, kind: err.kind });
       continue;
     }
-    const spans = (state.spansByBlock.get(blockIndex) ?? []).slice().sort((a: any, b: any) => a.from - b.from);
-    let joined: any;
+    const spans = (state.spansByBlock.get(blockIndex) ?? []).slice().sort((a: Loose, b: Loose) => a.from - b.from);
+    let joined: Loose;
     if (spans.length > 0) {
       joined = spans[0].text;
       for (let i = 1; i < spans.length; i++) {
@@ -352,7 +352,7 @@ async function runPipeline(prepared: any, opts: any) {
   if (fin.rejected.length > 0) {
     diag("首轮被拒", {
       count: fin.rejected.length,
-      detail: fin.rejected.slice(0, 20).map((r: any) => `#${r.blockIndex} ${r.reason} @${whereOf(r.blockIndex)}`)
+      detail: fin.rejected.slice(0, 20).map((r: Loose) => `#${r.blockIndex} ${r.reason} @${whereOf(r.blockIndex)}`)
     });
   }
   if (!state.aborted && retryRejected > 0) {
@@ -365,8 +365,8 @@ async function runPipeline(prepared: any, opts: any) {
     // 否则报告会同时说「块#0 被拒」和「块#0 已写入」，自相矛盾。
     // 日志里已经留下了「首轮被拒」这一行，追溯不受影响。
     rejected: [
-      ...failed.filter((f: any) => !state.retriedBlocks.includes(f.blockIndex)),
-      ...fin.rejected.filter((r: any) => !state.retriedBlocks.includes(r.blockIndex))
+      ...failed.filter((f: Loose) => !state.retriedBlocks.includes(f.blockIndex)),
+      ...fin.rejected.filter((r: Loose) => !state.retriedBlocks.includes(r.blockIndex))
     ],
     skipped,
     replacements: fin.replacements,

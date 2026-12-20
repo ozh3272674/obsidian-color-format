@@ -3,27 +3,27 @@ import { FloatingBehavior } from "./floatingBehavior";
 import * as obsidian from "obsidian";
 
 var ReviewModal = class extends obsidian.Modal {
-  payload: any;
-  onApply: any;
+  payload: Loose;
+  onApply: Loose;
   /** 视图状态：空白差异与折叠未更改 */
-  ignoreWhitespace: any = false;
-  folded: any = true;
-  cursor: any = 0;
-  diff: any;
-  bodyEl: any = null;
-  summaryEl: any = null;
+  ignoreWhitespace: Loose = false;
+  folded: Loose = true;
+  cursor: Loose = 0;
+  diff: Loose;
+  bodyEl: Loose = null;
+  summaryEl: Loose = null;
   /** 「第几处 / 共几处」的位置指示 */
-  posEl: any = null;
+  posEl: Loose = null;
   /** 悬浮行为：拖动、失焦半透明、滚轮穿透 */
-  behavior: any = null;
+  behavior: Loose = null;
   /** 点正文后的透明度（0=不透明，100=全透明）。可拖滑块调整 */
-  dimOpacity: any = 40;
+  dimOpacity: Loose = 40;
   /**
    * 2026-12-10：删掉第 4 个参数 `onContinue`（原「继续美化」回调）。
    * 按钮与回调一起下线——只删按钮留着参数，会变成「传了没人用」的死参数，
    * 调用点也还在为它拼一个空函数。
    */
-  constructor(app: any, payload: any, onApply: any) {
+  constructor(app: Loose, payload: Loose, onApply: Loose) {
     super(app);
     this.payload = payload;
     this.onApply = onApply;
@@ -36,7 +36,7 @@ var ReviewModal = class extends obsidian.Modal {
     contentEl.createEl("h3", { text: "\u6392\u7248\u5BA1\u9605" });
     this.behavior = new FloatingBehavior(this, {
       getOpacity: () => this.dimOpacity,
-      setOpacity: (v: any) => {
+      setOpacity: (v: Loose) => {
         this.dimOpacity = v;
       },
       // 右上角关闭按钮：与「取消」同一语义（都不写回），
@@ -46,9 +46,9 @@ var ReviewModal = class extends obsidian.Modal {
     this.behavior.install();
     this.renderHeader();
     this.bodyEl = contentEl.createDiv({ cls: "cf-review__diff" });
-    const buttons = new obsidian.Setting(contentEl).addButton((b: any) => b.setButtonText("\u53D6\u6D88").onClick(() => this.close()));
+    const buttons = new obsidian.Setting(contentEl).addButton((b: Loose) => b.setButtonText("\u53D6\u6D88").onClick(() => this.close()));
     buttons.addButton(
-      (b: any) => b.setButtonText(this.payload.partial ? "\u5E94\u7528\u5DF2\u5B8C\u6210\u90E8\u5206" : "\u5E94\u7528").setCta().onClick(() => {
+      (b: Loose) => b.setButtonText(this.payload.partial ? "\u5E94\u7528\u5DF2\u5B8C\u6210\u90E8\u5206" : "\u5E94\u7528").setCta().onClick(() => {
         this.close();
         this.onApply();
       })
@@ -86,15 +86,15 @@ var ReviewModal = class extends obsidian.Modal {
     const next = nav.createEl("button", { cls: "cf-review__navbtn", text: "\u4E0B\u4E00\u5904 \u2192" });
     next.addEventListener("click", () => this.jump(1));
     const views = bar.createDiv({ cls: "cf-review__views" });
-    const mkToggle = (label: any, tip: any, initial: any, onChange: any) => {
+    const mkToggle = (label: Loose, tip: Loose, initial: Loose, onChange: Loose) => {
       const row = views.createDiv({ cls: "cf-review__viewtoggle" });
       const labelEl = row.createSpan({ cls: "cf-review__viewlabel", text: label });
       const wrapEl = row.createDiv({ cls: "cf-review__viewswitch" });
       let current = initial;
-      let toggle: any = null;
-      new obsidian.Setting(wrapEl).addToggle((t: any) => {
+      let toggle: Loose = null;
+      new obsidian.Setting(wrapEl).addToggle((t: Loose) => {
         toggle = t;
-        t.setTooltip(tip).setValue(initial).onChange((v: any) => {
+        t.setTooltip(tip).setValue(initial).onChange((v: Loose) => {
           current = v;
           onChange(v);
         });
@@ -115,22 +115,22 @@ var ReviewModal = class extends obsidian.Modal {
       labelEl.setAttribute("role", "button");
       labelEl.setAttribute("tabindex", "0");
       labelEl.setAttribute("title", "点击切换");
-      labelEl.addEventListener("click", (e: any) => {
+      labelEl.addEventListener("click", (e: Loose) => {
         e.preventDefault();
         toggleNow();
       });
-      labelEl.addEventListener("keydown", (e: any) => {
+      labelEl.addEventListener("keydown", (e: Loose) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           toggleNow();
         }
       });
     };
-    mkToggle("\u5FFD\u7565\u7A7A\u767D\u5DEE\u5F02", "\u628A\u53EA\u5DEE\u7A7A\u767D\u7684\u884C\u89C6\u4E3A\u76F8\u540C", this.ignoreWhitespace, (v: any) => {
+    mkToggle("\u5FFD\u7565\u7A7A\u767D\u5DEE\u5F02", "\u628A\u53EA\u5DEE\u7A7A\u767D\u7684\u884C\u89C6\u4E3A\u76F8\u540C", this.ignoreWhitespace, (v: Loose) => {
       this.ignoreWhitespace = v;
       this.rediff();
     });
-    mkToggle("\u6298\u53E0\u672A\u66F4\u6539", "\u6298\u53E0\u6CA1\u6709\u53D8\u5316\u7684\u884C\uFF0C\u53EA\u770B\u5DEE\u5F02\u9644\u8FD1", this.folded, (v: any) => {
+    mkToggle("\u6298\u53E0\u672A\u66F4\u6539", "\u6298\u53E0\u6CA1\u6709\u53D8\u5316\u7684\u884C\uFF0C\u53EA\u770B\u5DEE\u5F02\u9644\u8FD1", this.folded, (v: Loose) => {
       this.folded = v;
       this.renderDiff();
     });
@@ -149,11 +149,11 @@ var ReviewModal = class extends obsidian.Modal {
     if (this.summaryEl) this.summaryEl.setText(describeDiff(this.diff));
     if (this.posEl) this.posEl.setText(n === 0 ? "\u2014" : `${Math.min(this.cursor + 1, n)}/${n}`);
     const btns = this.contentEl.querySelectorAll(".cf-review__navbtn");
-    btns.forEach((b: any) => {
+    btns.forEach((b: Loose) => {
       b.disabled = n === 0;
     });
   }
-  jump(delta: any) {
+  jump(delta: Loose) {
     const n = this.diff.hunks.length;
     if (n === 0) return;
     this.cursor = (this.cursor + delta + n) % n;
@@ -166,7 +166,7 @@ var ReviewModal = class extends obsidian.Modal {
     if (!hunk) return;
     const el = this.bodyEl.querySelector(`[data-hunk="${hunk.index}"]`);
     if (!el) return;
-    this.bodyEl.querySelectorAll(".cf-review__line--focus").forEach((n: any) => n.removeClass("cf-review__line--focus"));
+    this.bodyEl.querySelectorAll(".cf-review__line--focus").forEach((n: Loose) => n.removeClass("cf-review__line--focus"));
     el.addClass("cf-review__line--focus");
     el.scrollIntoView({ block: "center" });
   }
@@ -193,7 +193,7 @@ var ReviewModal = class extends obsidian.Modal {
       this.bodyEl.createDiv({ cls: "cf-review__folded", text: "\u6392\u7248\u7ED3\u679C\u4E0E\u539F\u6587\u5B8C\u5168\u4E00\u81F4\uFF0C\u6CA1\u6709\u53EF\u5E94\u7528\u7684\u53D8\u5316" });
     }
   }
-  renderLine(line: any, hunk: any) {
+  renderLine(line: Loose, hunk: Loose) {
     if (!this.bodyEl) return;
     const sign = line.kind === "add" ? "+" : line.kind === "del" ? "\u2212" : " ";
     const row = this.bodyEl.createDiv({ cls: `cf-review__line cf-review__line--${line.kind}` });

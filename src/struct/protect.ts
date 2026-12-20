@@ -19,7 +19,7 @@ var RE_CHAPTER_MAIN = new RegExp(`^\u7B2C[${CHAPTER_NUMERALS}]{1,12}[${CHAPTER_U
 var RE_CHAPTER_ALT = /^(目录|序章|楔子|引子|尾声|后记|番外|完结感言)(.*)$/;
 var RE_SENTENCE_PUNCT = /[。！？；：…，、,.!?;:]/;
 var RE_DELIM = /^[ \t\u3000:：、·•—–|（(《「『〔]/;
-function isChapterTitle(text: any) {
+function isChapterTitle(text: Loose) {
   const s = text.trim();
   if (s.length === 0 || s.length > 50) return false;
   const lead = /^[\u3000]*/.exec(s)?.[0] ?? "";
@@ -40,9 +40,9 @@ function isChapterTitle(text: any) {
 var RE_INDENTED = /^(?: {4}|\t)/;
 var RE_TABLE_LINE = /(?:^|[^\\])\|/;
 var HTML_VOID_TAGS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
-function splitLines(text: any) {
+function splitLines(text: Loose) {
   if (text.length === 0) return [];
-  const out: any[] = [];
+  const out: Loose[] = [];
   let start = 0;
   while (start < text.length) {
     const nl = text.indexOf("\n", start);
@@ -55,10 +55,10 @@ function splitLines(text: any) {
   }
   return out;
 }
-function classifyLines(text: any, opts: any = {}) {
+function classifyLines(text: Loose, opts: Loose = {}) {
   const chapterTitles = opts.chapterTitles ?? true;
   const raws = splitLines(text);
-  const lines = raws.map((r: any) => ({ ...r, kind: "text", peelEnd: r.start }));
+  const lines = raws.map((r: Loose) => ({ ...r, kind: "text", peelEnd: r.start }));
   // B-13：只有在前 200 行内找到闭合 --- / ... 才按 frontmatter 处理；未闭合时首行 --- 当普通 hr。
   let inFront = false;
   if (lines.length > 0 && /^---[ \t]*$/.test(lines[0].text)) {
@@ -70,10 +70,10 @@ function classifyLines(text: any, opts: any = {}) {
       }
     }
   }
-  let fence: any = null;
+  let fence: Loose = null;
   let inComment = false;
   let inMath = false;
-  let inHtmlTag: any = null;
+  let inHtmlTag: Loose = null;
   let inIndented = false;
   let prevBlank = true;
   for (let i = 0; i < lines.length; i++) {
@@ -82,7 +82,7 @@ function classifyLines(text: any, opts: any = {}) {
     const trimmed = t.trim();
     const blank = trimmed === "";
     let kind = "text";
-    let reason: any;
+    let reason: Loose;
     let peelLen = 0;
     if (inFront) {
       kind = "frontmatter";

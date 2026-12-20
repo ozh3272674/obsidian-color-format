@@ -44,50 +44,50 @@ var PRESET_OF: Record<string, string> = {
   "format-ads": "ads",
   "format-html": "html"
 };
-function presetOf(handler: any) {
+function presetOf(handler: Loose) {
   return PRESET_OF[handler] ?? null;
 }
 var ColorFormatPlugin = class extends obsidian.Plugin {
-  settings: any = mergeSettings(DEFAULT_SETTINGS);
+  settings: Loose = mergeSettings(DEFAULT_SETTINGS);
   /** 密钥库：API Key 加密存在独立文件里，不进 data.json */
   /** Key 检测是否已通过。只存内存，重启即失效——重启后本来也要重填 Key。 */
-  keyVerified: any = false;
-  settingTab: any = null;
+  keyVerified: Loose = false;
+  settingTab: Loose = null;
   /**
    * H14 扩展：用量账本（日期 → 用量）与最近一次余额快照。
    *
    * 两者都单独存放在插件目录下的 `usage.json`，不进 data.json：
    * 它们是运行时数据（只增不减），混进设置会让设置文件越滚越大。
    */
-  usageLedger: any = {};
+  usageLedger: Loose = {};
   /** 上次成功查询的余额；null 表示从未成功过（不是「余额为 0」） */
-  lastBalance: any = null;
+  lastBalance: Loose = null;
   /** 余额历史记录（打开时 / 关闭时 / 手动刷新）；用于按余额差额估算用量，落盘在 usage.json */
-  balanceHistory: any[] = [];
+  balanceHistory: Loose[] = [];
   /** 余额查询进行中的闸门：按钮与定时器可能同时触发，只放行一个 */
-  balanceInFlight: any = false;
+  balanceInFlight: Loose = false;
   /** 自动刷新定时器 id；null = 没开 */
-  balanceTimer: any = null;
+  balanceTimer: Loose = null;
   /** B-25：启动余额查询 8 秒定时器；必须在 onunload 清理 */
-  startupBalanceTimer: any = null;
+  startupBalanceTimer: Loose = null;
   /** B-35：读盘/写盘串行队列，避免设置与配色互相用旧快照覆盖 */
-  writeChain: any = Promise.resolve();
-  paletteReady: any = false;
+  writeChain: Loose = Promise.resolve();
+  paletteReady: Loose = false;
   /**
    * A 族配色状态（9 个色位 × 亮/暗 + 开关 + 命名方案）。
    *
    * 与 `settings` 分开持有：它由右栏视图改，不经设置页；
    * 但落盘仍在同一个 data.json，见 paletteStore。
    */
-  paletteState: any = structuredClone(DEFAULT_PALETTE_STATE);
-  paletteStore: any = null;
+  paletteState: Loose = structuredClone(DEFAULT_PALETTE_STATE);
+  paletteStore: Loose = null;
   async onload() {
     diag("plugin: onload \u5F00\u59CB", { version: this.manifest?.version ?? "dev" });
     try {
       await this.loadSettings();
       diag("plugin: \u8BBE\u7F6E\u52A0\u8F7D\u5B8C\u6210", {});
       await this.loadUsage();
-    } catch (e: any) {
+    } catch (e: Loose) {
       diag("plugin: \u8BBE\u7F6E\u52A0\u8F7D\u5931\u8D25\uFF08\u7528\u9ED8\u8BA4\u503C\u7EE7\u7EED\uFF09", { error: errText(e) });
       this.settings = mergeSettings(DEFAULT_SETTINGS);
     }
@@ -96,22 +96,22 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       this.paletteState = await this.paletteStore.read();
       this.paletteReady = true;
       diag("palette: \u914D\u8272\u52A0\u8F7D\u5B8C\u6210", { presets: this.paletteState.presets.length });
-    } catch (e: any) {
+    } catch (e: Loose) {
       diag("palette: \u914D\u8272\u52A0\u8F7D\u5931\u8D25\uFF08\u7528\u9ED8\u8BA4\u8272\u677F\u7EE7\u7EED\uFF09", { error: errText(e) });
     }
     try {
       this.registerMarkdownPostProcessor(highlightPostProcessor);
       this.registerEditorExtension(highlightEditorExtension);
       diag("palette: \u516D\u8272\u9AD8\u4EAE\u6E32\u67D3\u5DF2\u6CE8\u518C", {});
-    } catch (e: any) {
+    } catch (e: Loose) {
       diag("palette: \u516D\u8272\u9AD8\u4EAE\u6E32\u67D3\u6CE8\u518C\u5931\u8D25\uFF08\u6587\u4EF6\u4ECD\u53EF\u8BFB\uFF09", { error: errText(e) });
     }
     try {
-      this.registerView(VIEW_TYPE_PREVIEW, (leaf: any) => new PreviewView(leaf, this));
+      this.registerView(VIEW_TYPE_PREVIEW, (leaf: Loose) => new PreviewView(leaf, this));
       const ribbon = this.addRibbonIcon("wand-sparkles", "\u6DF1\u5EA6\u7F8E\u5316\u5C0F\u52A9\u624B", () => void this.openPreview());
       ribbon.addClass("color-format-ribbon");
       diag("plugin: \u53F3\u680F\u9884\u89C8\u89C6\u56FE\u5DF2\u6CE8\u518C", {});
-    } catch (e: any) {
+    } catch (e: Loose) {
       diag("plugin: \u53F3\u680F\u9884\u89C8\u6CE8\u518C\u5931\u8D25\uFF08\u7F8E\u5316\u4ECD\u53EF\u7528\uFF09", { error: errText(e) });
     }
     for (const cmd of availableCommands(MAX_STAGE)) {
@@ -131,19 +131,19 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
     diag("plugin: \u8BBE\u7F6E\u9875\u5DF2\u6CE8\u518C", {});
     try {
       this.registerEvent(
-        this.app.workspace.on("editor-menu", (menu: any, editor: any) => {
+        this.app.workspace.on("editor-menu", (menu: Loose, editor: Loose) => {
           menu.addItem(
-            (item: any) => item.setTitle("\u4E00\u952E\u7F8E\u5316").setIcon("wand-sparkles").onClick(() => void this.runFormatFromMenu(editor))
+            (item: Loose) => item.setTitle("\u4E00\u952E\u7F8E\u5316").setIcon("wand-sparkles").onClick(() => void this.runFormatFromMenu(editor))
           );
         })
       );
       diag("plugin: \u53F3\u952E\u83DC\u5355\u5DF2\u6CE8\u518C", {});
-    } catch (e: any) {
+    } catch (e: Loose) {
       diag("plugin: \u53F3\u952E\u83DC\u5355\u6CE8\u518C\u5931\u8D25\uFF08\u8BBE\u7F6E\u9875\u4ECD\u53EF\u7528\uFF09", { error: errText(e) });
     }
     try {
       registerOrganizerFileMenu(this);
-    } catch (e: any) {
+    } catch (e: Loose) {
       diag("plugin: 文档整理右键菜单注册失败", { error: errText(e) });
     }
     try {
@@ -158,17 +158,17 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       diag("plugin: \u72B6\u6001\u680F\u8FDB\u5EA6\u5DF2\u6302\u8F7D", {});
       // 2026-12-20：自动定时刷新已从设置页移除（配置项删除）；只保留启动 / 关闭 / 手动三种查询。
       this.scheduleStartupBalance();
-    } catch (e: any) {
+    } catch (e: Loose) {
       diag("plugin: \u72B6\u6001\u680F\u6302\u8F7D\u5931\u8D25\uFF08\u6392\u7248\u4ECD\u53EF\u7528\uFF09", { error: errText(e) });
     }
     try {
       // 关闭 Obsidian 前再查一次余额（尽力而为：Obsidian 用 Tasks 等待；超时 8 秒后放行退出）。
       // 官方 API：'quit' 事件在 Workspace 上（obsidian.d.ts: Workspace.on('quit', (tasks: Tasks) => any)）。
-      const ws = (this.app as any)?.workspace;
+      const ws = (this.app as Loose)?.workspace;
       if (ws && typeof ws.on === "function") {
-        this.registerEvent(ws.on("quit", (tasks: any) => this.handleAppQuit(tasks)));
+        this.registerEvent(ws.on("quit", (tasks: Loose) => this.handleAppQuit(tasks)));
       }
-    } catch (e: any) {
+    } catch (e: Loose) {
       diag("plugin: 退出余额查询事件注册失败", { error: errText(e) });
     }
   }
@@ -194,7 +194,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
     return priceInBand(price, bandAt(new Date())) ?? NO_PRICE;
   }
   /** B-35：所有 data.json 写入走串行队列，避免设置/配色并发写互相覆盖。 */
-  enqueueWrite(fn: any) {
+  enqueueWrite(fn: Loose) {
     const run = () => Promise.resolve().then(fn);
     const p = this.writeChain.then(run, run);
     this.writeChain = p.catch(() => {});
@@ -204,7 +204,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
   async savePaletteState() {
     try {
       await this.enqueueWrite(() => this.paletteStore?.write(this.paletteState));
-    } catch (e: any) {
+    } catch (e: Loose) {
       diag("palette: \u914D\u8272\u4FDD\u5B58\u5931\u8D25", { error: errText(e) });
     }
   }
@@ -240,7 +240,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
    * 这与命令面板里的「美化选区」「排版整篇」两条命令是同一套语义，
    * 只是菜单里合成一个更符合直觉的入口。
    */
-  async runFormatFromMenu(editor: any) {
+  async runFormatFromMenu(editor: Loose) {
     const from = editor.getCursor("from");
     const to = editor.getCursor("to");
     const hasSelection = from.line !== to.line || from.ch !== to.ch;
@@ -301,7 +301,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
   async saveSettings() {
     return this.enqueueWrite(async () => {
       // B-35：设置与 readerPalette 合并为一次 saveData（原先 saveSettings + paletteStore 各写一次）。
-      const shape: any = toDiskShape(this.settings);
+      const shape: Loose = toDiskShape(this.settings);
       if (this.paletteReady) shape.readerPalette = toPaletteDiskShape(this.paletteState);
       await this.saveData(shape);
       this.persistApiKey();
@@ -330,7 +330,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       const b = parsed?.balance;
       this.lastBalance = b && Array.isArray(b.infos) ? b : null;
       this.balanceHistory = sanitizeBalanceHistory(parsed?.history);
-    } catch (e: any) {
+    } catch (e: Loose) {
       diag("usage: \u8D26\u672C\u8BFB\u53D6\u5931\u8D25\uFF0C\u6309\u7A7A\u8D26\u672C\u7EE7\u7EED", { err: errText(e) });
       this.usageLedger = {};
       this.lastBalance = null;
@@ -344,12 +344,12 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
         this.usagePath(),
         JSON.stringify({ ledger: this.usageLedger, balance: this.lastBalance, history: this.balanceHistory }, null, 2)
       );
-    } catch (e: any) {
+    } catch (e: Loose) {
       diag("usage: \u8D26\u672C\u5199\u5165\u5931\u8D25", { err: errText(e) });
     }
   }
   /** 消费一笔用量并落盘（管线结束时调用） */
-  async recordUsage(usage: any) {
+  async recordUsage(usage: Loose) {
     const before = this.usageLedger;
     this.usageLedger = addToLedger(this.usageLedger, usage);
     if (this.usageLedger === before) return;
@@ -366,7 +366,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
    * 定时器走 retry=0（不重试）——自动刷新失败一次就下一次再来，
    * 在后台重试只会让用户在不知情的情况下多打几次接口。
    */
-  async refreshBalance(opts: any = {}) {
+  async refreshBalance(opts: Loose = {}) {
     const manual = opts.manual !== false;
     const source = typeof opts.source === "string" && opts.source ? opts.source : manual ? "manual" : "auto";
     if (this.balanceInFlight) return { ok: false, message: "\u4F59\u989D\u6B63\u5728\u5237\u65B0\uFF0C\u8BF7\u7A0D\u5019" };
@@ -394,7 +394,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
         manual,
         source,
         updatedAt: snapshot.updatedAt,
-        infos: snapshot.infos.map((i: any) => `${i.currency} total=${i.total} granted=${i.granted} topped=${i.toppedUp}`)
+        infos: snapshot.infos.map((i: Loose) => `${i.currency} total=${i.total} granted=${i.granted} topped=${i.toppedUp}`)
       });
       return { ok: true, message: "\u4F59\u989D\u5DF2\u66F4\u65B0" };
     } finally {
@@ -435,28 +435,28 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
    * Obsidian 退出前（app 'quit' 事件，带 Tasks）：若开启「关闭时查一次余额」，把查询登记为退出任务，
    * 让 Obsidian 等它完成再退出。官方文档注明 quit 回调仅作 best-effort，不保证一定执行。
    */
-  handleAppQuit(tasks: any) {
+  handleAppQuit(tasks: Loose) {
     try {
       if (!this.settings.balanceRefreshOnQuit) return;
       if (!String(this.settings.model?.apiKey ?? "").trim()) return;
       const run = () => this.refreshBalanceOnQuit(8e3);
       if (tasks && typeof tasks.add === "function") tasks.add(run);
       else void run();
-    } catch (e: any) {
+    } catch (e: Loose) {
       diag("balance: quit \u5904\u7406\u5931\u8D25", { err: errText(e) });
     }
   }
   /** 退出时查询余额：最多等 timeoutMs 毫秒，超时放行退出（查询仍可能已在路上，但结果可能来不及落盘） */
-  async refreshBalanceOnQuit(timeoutMs: any = 8e3) {
-    let timer: any;
+  async refreshBalanceOnQuit(timeoutMs: Loose = 8e3) {
+    let timer: Loose;
     try {
       await Promise.race([
         this.refreshBalance({ manual: false, source: "quit" }),
-        new Promise<void>((resolve: any) => {
+        new Promise<void>((resolve: Loose) => {
           timer = window.setTimeout(() => resolve(void 0), timeoutMs);
         })
       ]);
-    } catch (e: any) {
+    } catch (e: Loose) {
       diag("balance: quit \u67E5\u8BE2\u5931\u8D25", { err: errText(e) });
     } finally {
       if (timer !== void 0) window.clearTimeout(timer);
@@ -491,7 +491,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
    * 用 getActiveViewOfType 取编辑器而不是 activeLeaf.editor：
    * 后者在「焦点不在编辑器、而在侧栏」时会给到 null 或过期引用。
    */
-  dispatch(handler: any) {
+  dispatch(handler: Loose) {
     switch (handler) {
       case "preflight":
         this.runPreflight();
@@ -535,7 +535,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
     new ReportModal(this.app, result.ok ? "\u5F80\u8FD4\u81EA\u68C0\u901A\u8FC7" : "\u5F80\u8FD4\u81EA\u68C0\u5931\u8D25", result.message).open();
   }
   // ---------------- S1 选区美化 ----------------
-  running: any = false;
+  running: Loose = false;
   /**
    * 状态栏进度（H13）。
    *
@@ -544,7 +544,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
    * 而且进度条随之消失，只留一句「上一次还没结束」的提示。
    * 状态栏常驻元素没有这个问题。
    */
-  statusProgress: any = null;
+  statusProgress: Loose = null;
   /**
    * 重入保护。
    * 两条管线同时跑不会写坏笔记（第二次会在指纹比对时自动放弃），
@@ -613,7 +613,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
    * 再点菜单就只看到「上一次还没结束」。现在进度在状态栏，
    * 且**中止后必定走 finally 清标志**，所以这里的提示能兑现。
    */
-  async runFormat(preset: any) {
+  async runFormat(preset: Loose) {
     if (this.running) {
       new obsidian.Notice("\u4E0A\u4E00\u6B21\u7F8E\u5316\u8FD8\u6CA1\u7ED3\u675F\u2014\u2014\u8BF7\u70B9\u72B6\u6001\u680F\uFF08\u53F3\u4E0B\u89D2\uFF09\u7684\u300C\u505C\u6B62\u300D\uFF0C\u6216\u7B49\u5B83\u5B8C\u6210", 6e3);
       return;
@@ -621,7 +621,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
     this.running = true;
     try {
       await this.runFormatOnce(preset);
-    } catch (e: any) {
+    } catch (e: Loose) {
       diag("format: \u9876\u5C42\u5F02\u5E38", { error: errText(e) });
       new obsidian.Notice(`\u5904\u7406\u51FA\u9519\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
     } finally {
@@ -629,7 +629,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       this.statusProgress?.finish();
     }
   }
-  async runFormatOnce(preset: any) {
+  async runFormatOnce(preset: Loose) {
     const view = this.app.workspace.getActiveViewOfType(obsidian.MarkdownView);
     if (!view) {
       new obsidian.Notice("\u8BF7\u5148\u6253\u5F00\u4E00\u7BC7 Markdown \u7B14\u8BB0");
@@ -710,7 +710,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
           // 否则 changes 的偏移会按旧文本计算，应用时整体错位。
           sourceText = applyTextChanges(sourceText, headingChanges);
           diag("format: 自动标注标题", { count: annotateWritten, scope });
-        } catch (e: any) {
+        } catch (e: Loose) {
           diag("format: 自动标注标题失败", { error: errText(e) });
         }
       }
@@ -736,7 +736,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       chapters: prepared.stats.chapterTitleLines.length > 0 ? chapterSpansOf(cleanedText, prepared.stats.chapterTitleLines) : void 0
     });
     const totalChunks = prepared.jobs.reduce(
-      (n: any, j: any) => n + splitBlock(j.masked, chunkMaxChars(this.settings.maxTokens)).length,
+      (n: Loose, j: Loose) => n + splitBlock(j.masked, chunkMaxChars(this.settings.maxTokens)).length,
       0
     );
     const progressTotal = Math.max(1, totalChunks);
@@ -761,15 +761,15 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       // H15：用户自定义技能整篇替换内置提示词
       skill: this.settings.skillSmartFormat.trim() || void 0,
       taskPrompts: this.settings.taskPrompts,
-      onTotal: (total: any) => {
+      onTotal: (total: Loose) => {
         progress?.setTotal(total);
       },
-      onProgress: (_done: any, _total: any, label: any) => progress?.step(label),
+      onProgress: (_done: Loose, _total: Loose, label: Loose) => progress?.step(label),
       // 请求发出前也更新一次文案：失败重试时进度数字不会变，
       // 但「第 N 次尝试」会变 —— 这是唯一能证明「没卡死」的信号。
-      onAttempt: (info: any) => progress?.note(info),
+      onAttempt: (info: Loose) => progress?.note(info),
       shouldAbort: () => progress?.shouldAbort() ?? false
-    }).catch((e: any) => {
+    }).catch((e: Loose) => {
       progress?.finish();
       diag("format: \u7BA1\u7EBF\u629B\u9519", { error: errText(e) });
       new obsidian.Notice(`\u5904\u7406\u51FA\u9519\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
@@ -778,8 +778,8 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
     if (!result) return;
     const finalResult = this.applyPostProcess(result, features, prepared.plan);
     const outcome = decideOutcome(finalResult, prepared);
-    const jobOf = new Map(prepared.jobs.map((j: any) => [j.blockIndex, j]));
-    const locateBlock = (blockIndex: any) => {
+    const jobOf = new Map(prepared.jobs.map((j: Loose) => [j.blockIndex, j]));
+    const locateBlock = (blockIndex: Loose) => {
       const job = jobOf.get(blockIndex);
       if (!job) return "";
       const head = job.raw.trim().slice(0, 16).replace(/\s+/g, "\u2423");
@@ -799,7 +799,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       // 2026-12-02 起不再截断到 5 条：只记前 5 条时，真正出问题的块
       // 若排在第 6 位就彻底看不见了。改为记全量，但每条带定位信息。
       reasons: finalResult.rejected.map(
-        (r: any) => `#${r.blockIndex}[${r.kind ?? "\u6821\u9A8C"}] ${r.reason}${locateBlock(r.blockIndex)}`
+        (r: Loose) => `#${r.blockIndex}[${r.kind ?? "\u6821\u9A8C"}] ${r.reason}${locateBlock(r.blockIndex)}`
       )
     });
     if (outcome.kind === "skip") {
@@ -845,7 +845,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
         new obsidian.Notice(
           `\u5DF2\u5199\u5165 ${written} \u5904\u4FEE\u6539${usageText ? `\uFF1B${usageText}` : ""}\uFF0C\u6309 Ctrl+Z \u53EF\u6574\u4F53\u64A4\u9500`
         );
-      } catch (e: any) {
+      } catch (e: Loose) {
         diag("format: 应用失败", { error: errText(e) });
         new obsidian.Notice(`\u5199\u56DE\u5931\u8D25\uFF0C\u6B63\u6587\u672A\u6539\u52A8\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
       }
@@ -870,8 +870,8 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
     }
   }
   /** H09 + H10 后置处理：对通过校验的块文本再跑一遍确定性规则 */
-  applyPostProcess(result: any, features: any, plan: any = null) {
-    const post = (s: any) => postProcess(s, { compressBlank: features.blankLines, indent: features.indent });
+  applyPostProcess(result: Loose, features: Loose, plan: Loose = null) {
+    const post = (s: Loose) => postProcess(s, { compressBlank: features.blankLines, indent: features.indent });
     const replacements = /* @__PURE__ */ new Map();
     for (const [k, v] of result.replacements) replacements.set(k, post(v));
     // B-19：预览必须按 plan 用后处理后的 replacements 重排；直接对整篇 preview 做后处理会改到保护区。
@@ -879,14 +879,14 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
     return { ...result, replacements, preview };
   }
   /** H14：把 usage 转成人话；未回报用量时返回空串，不显示假数据 */
-  describeRunUsage(result: any) {
+  describeRunUsage(result: Loose) {
     const u = result.usage;
     if (u.input + u.cachedInput + u.output === 0) return "";
     void this.recordUsage(u);
     return `\u7D2F\u8BA1\u6D88\u8017 Token\uFF1A${describeUsage(u, this.currentUsagePrice())}`;
   }
-  openSettings(tab: any = "ai") {
-    const setting = (this.app as any).setting;
+  openSettings(tab: Loose = "ai") {
+    const setting = (this.app as Loose).setting;
     this.settingTab?.focusTab(tab);
     if (!setting || typeof setting.open !== "function") {
       diag("settings: \u65E0\u6CD5\u81EA\u52A8\u6253\u5F00\u8BBE\u7F6E\u9875", { available: Boolean(setting) });
@@ -897,19 +897,19 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
     if (typeof setting.openTabById === "function") {
       try {
         setting.openTabById("color-format");
-      } catch (e: any) {
+      } catch (e: Loose) {
         diag("settings: openTabById \u5931\u8D25", { error: errText(e) });
         new obsidian.Notice("\u5DF2\u6253\u5F00\u8BBE\u7F6E\u9875\uFF0C\u8BF7\u624B\u52A8\u9009\u62E9 color-format");
       }
     }
   }
 };
-function applyChangesWithPreflight(app: any, file: any, editor: any, changes: any, baseOffset: any = 0) {
+function applyChangesWithPreflight(app: Loose, file: Loose, editor: Loose, changes: Loose, baseOffset: Loose = 0) {
   editorWritePreflight(app, file);
   return applyChanges(editor, changes, baseOffset);
 }
 
-async function runLocalFormat(plugin: any, preset: any, editor: any, hasSelection: any, selection: any, selFrom: any, file: any = null) {
+async function runLocalFormat(plugin: Loose, preset: Loose, editor: Loose, hasSelection: Loose, selection: Loose, selFrom: Loose, file: Loose = null) {
   const sourceText = hasSelection ? selection : editor.getValue();
   const baseOffset = hasSelection ? selFrom : 0;
   const docBefore = editor.getValue();
@@ -944,7 +944,7 @@ async function runLocalFormat(plugin: any, preset: any, editor: any, hasSelectio
     const targetFile = file ?? plugin.app?.workspace?.getActiveFile?.() ?? null;
     const written = applyChangesWithPreflight(plugin.app, targetFile, editor, changes, baseOffset);
     new obsidian.Notice(`\u5DF2\u5199\u5165 ${written} \u5904\u4FEE\u6539\uFF08\u672C\u5730\u89C4\u5219\uFF0C\u672A\u6D88\u8017 Token\uFF09\uFF0C\u6309 Ctrl+Z \u53EF\u6574\u4F53\u64A4\u9500`);
-  } catch (e: any) {
+  } catch (e: Loose) {
     new obsidian.Notice(`\u5199\u56DE\u5931\u8D25\uFF0C\u6B63\u6587\u672A\u6539\u52A8\uFF1A${e instanceof Error ? e.message : String(e)}`, 1e4);
   }
 }
@@ -959,15 +959,15 @@ var KIND_ADVICE: Record<string, string> = {
   truncated: "\u8F93\u51FA\u88AB token \u4E0A\u9650\u622A\u65AD\u3002\u8BF7\u8C03\u9AD8\u300C\u5355\u6BB5\u8F93\u51FA\u4E0A\u9650\u300D\uFF08\u5F53\u524D\u5EFA\u8BAE 8192\uFF09\uFF0C\u6216\u5148\u9009\u4E2D\u8F83\u77ED\u7684\u4E00\u6BB5\u518D\u7F8E\u5316\u3002",
   empty: "\u670D\u52A1\u7AEF\u8FD4\u56DE\u7A7A\u5185\u5BB9\u3002\u591A\u534A\u662F\u88AB\u9650\u6D41\u6216\u89E6\u53D1\u4E86\u5185\u5BB9\u5BA1\u6838\uFF0C\u7A0D\u540E\u91CD\u8BD5\u3002"
 };
-function rejectSummary(rejected: any, skipped: any = [], locate: any) {
-  const lines: any[] = [];
+function rejectSummary(rejected: Loose, skipped: Loose = [], locate: Loose) {
+  const lines: Loose[] = [];
   if (rejected.length > 0) {
     lines.push(`\u5171 ${rejected.length} \u4E2A\u5757\u672A\u901A\u8FC7\uFF0C\u6B63\u6587\u4FDD\u6301\u539F\u6837\uFF1A`, "");
     for (const r of rejected.slice(0, 40)) {
       lines.push(`\u5757#${r.blockIndex}${r.kind ? `\uFF3B${r.kind}\uFF3D` : ""}\uFF1A${r.reason}${locate?.(r.blockIndex) ?? ""}`);
     }
     if (rejected.length > 40) lines.push(`\u2026\u7B49\u5171 ${rejected.length} \u6761`);
-    const kinds: any[] = [...new Set<any>(rejected.map((r: any) => r.kind).filter(Boolean))];
+    const kinds: Loose[] = [...new Set<Loose>(rejected.map((r: Loose) => r.kind).filter(Boolean))];
     if (kinds.length > 0) {
       lines.push("", "\u8BE5\u600E\u4E48\u5904\u7406\uFF1A");
       for (const k of kinds) {

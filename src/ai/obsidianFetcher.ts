@@ -1,9 +1,9 @@
 import * as obsidian from "obsidian";
 
 var REQUEST_TIMEOUT_MS = 45e3;
-var obsidianFetcher = async (url: any, init: any) => {
-  let timer: any;
-  const timeout = new Promise<never>((_: any, reject: any) => {
+var obsidianFetcher = async (url: Loose, init: Loose) => {
+  let timer: Loose;
+  const timeout = new Promise<never>((_: Loose, reject: Loose) => {
     timer = window.setTimeout(
       () => reject(new Error(`\u8BF7\u6C42\u8D85\u65F6\uFF08>${REQUEST_TIMEOUT_MS / 1e3}s \u65E0\u54CD\u5E94\uFF09`)),
       REQUEST_TIMEOUT_MS

@@ -2,16 +2,16 @@ import { BUILTIN_PRICE_TABLE, findModelPrice } from "./pricingTable";
 import { EMPTY_USAGE, bandAt, estimateTimedCost } from "../pipeline/segment";
 import { isHoliday } from "./holidays";
 import { ledgerEntries, localDay, localMonth, untimedUsage } from "../pipeline/usageLedger";
-function isManualPriceSet(p: any) {
+function isManualPriceSet(p: Loose) {
   return p.output > 0 && (p.inputMiss > 0 || p.inputHit > 0);
 }
-function toTokenPrice(m: any) {
+function toTokenPrice(m: Loose) {
   return {
     peak: { ...m.peak },
     offPeak: { ...m.offPeak }
   };
 }
-function resolvePrice(opts: any) {
+function resolvePrice(opts: Loose) {
   const manual = opts.manual;
   if (manual && isManualPriceSet(manual)) {
     return { source: "manual", peak: { ...manual }, offPeak: { ...manual } };
@@ -28,14 +28,14 @@ function resolvePrice(opts: any) {
     offPeak: { inputMiss: 0, inputHit: 0, output: 0 }
   };
 }
-function priceInBand(price: any, band: any) {
+function priceInBand(price: Loose, band: Loose) {
   if (price.source === "none") return null;
   return band === "peak" ? price.peak : price.offPeak;
 }
-function bandOf(at: any) {
+function bandOf(at: Loose) {
   return bandAt(at, isHoliday);
 }
-function summarizeCost(ledger: any, price: any, opts: any = {}) {
+function summarizeCost(ledger: Loose, price: Loose, opts: Loose = {}) {
   const at = opts.at ?? /* @__PURE__ */ new Date();
   const todayKey = localDay(at);
   const monthKey = localMonth(at);
@@ -48,7 +48,7 @@ function summarizeCost(ledger: any, price: any, opts: any = {}) {
   let unpriced = 0;
   for (const e of ledgerEntries(ledger)) {
     const usage = { input: e.input, cachedInput: e.cachedInput, output: e.output };
-    const cost = estimateTimedCost(usage, (ms: any) => priceInBand(price, bandOf(new Date(ms))), e.at);
+    const cost = estimateTimedCost(usage, (ms: Loose) => priceInBand(price, bandOf(new Date(ms))), e.at);
     if (cost === null) {
       unpriced += 1;
     } else {
@@ -64,7 +64,7 @@ function summarizeCost(ledger: any, price: any, opts: any = {}) {
     };
     if (!e.estimated) entries += 1;
   }
-  const round = (v: any) => priced > 0 ? v : null;
+  const round = (v: Loose) => priced > 0 ? v : null;
   return {
     today: round(today),
     month: round(month),
@@ -75,7 +75,7 @@ function summarizeCost(ledger: any, price: any, opts: any = {}) {
     untimed: untimedUsage(ledger)
   };
 }
-function currentBand(price: any, at: any = /* @__PURE__ */ new Date()) {
+function currentBand(price: Loose, at: Loose = /* @__PURE__ */ new Date()) {
   const band = bandOf(at);
   return {
     band,
@@ -83,7 +83,7 @@ function currentBand(price: any, at: any = /* @__PURE__ */ new Date()) {
     price: priceInBand(price, band)
   };
 }
-function describePricing(price: any, at: any = /* @__PURE__ */ new Date()) {
+function describePricing(price: Loose, at: Loose = /* @__PURE__ */ new Date()) {
   const b = currentBand(price, at);
   if (price.source === "none") return "\u672A\u5339\u914D\u5230\u4EF7\u683C\u8868\u91CC\u7684\u6A21\u578B\uFF0C\u4E5F\u672A\u624B\u586B\u5355\u4EF7 \u2014\u2014 \u7B97\u4E0D\u51FA\u91D1\u989D";
   const bandText = `${b.label}\u65F6\u6BB5`;

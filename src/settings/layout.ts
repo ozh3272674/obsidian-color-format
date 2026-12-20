@@ -42,7 +42,7 @@ var RISK_DETAIL: Record<string, string> = {
   watermark: "删除夹在句子中间的防盗版符号。若符号本身有意义（如书名号内的装饰），会一并被删。",
   ads: "删除整行的站点推广与引流文案。行内有正文的作者按语也可能被判为站宣而整行删掉。",
 };
-function riskOf(f: any) {
+function riskOf(f: Loose) {
   if (!f.risky) return void 0;
   return { label: "会改原文", detail: RISK_DETAIL[f.key] ?? "这一步的改动无法从结果反推原文。" };
 }
@@ -60,7 +60,7 @@ var FEATURE_STATES = [
  *   included = 已启用，且（oneClickPicks 为空 = 全部启用项）或显式包含 key
  *   on       = 已启用，但被显式排除在一键美化之外
  */
-function featureStateOf(settings: any, key: string) {
+function featureStateOf(settings: Loose, key: string) {
   const on = settings?.features?.[key] === true;
   if (!on) return "off";
   const picks = Array.isArray(settings?.oneClickPicks) ? settings.oneClickPicks : [];
@@ -76,7 +76,7 @@ function featureStateOf(settings: any, key: string) {
  *   - 再按选择增 / 删 key。
  * 空选 = 全部已启用项 的语义保持不变。
  */
-function applyFeatureState(settings: any, key: string, next: string) {
+function applyFeatureState(settings: Loose, key: string, next: string) {
   const features = { ...(settings?.features ?? {}) };
   const curPicks = Array.isArray(settings?.oneClickPicks) ? [...settings.oneClickPicks] : [];
   let picks = curPicks;
@@ -87,7 +87,7 @@ function applyFeatureState(settings: any, key: string, next: string) {
     features[key] = true;
     const base =
       curPicks.length === 0
-        ? FEATURE_META.filter((f: any) => features[f.key] === true).map((f: any) => f.key)
+        ? FEATURE_META.filter((f: Loose) => features[f.key] === true).map((f: Loose) => f.key)
         : curPicks;
     picks = next === "included" ? [...base.filter((k: string) => k !== key), key] : base.filter((k: string) => k !== key);
   }
@@ -98,7 +98,7 @@ function applyFeatureState(settings: any, key: string, next: string) {
  * 功能行：一个三态下拉同时表达「启用」与「纳入一键美化」。
  * 字段仍是 features.<key>（path 供 allControls / 旧测试做可解析性检查）。
  */
-function featureControl(f: any) {
+function featureControl(f: Loose) {
   return {
     kind: "state",
     featureKey: f.key,
@@ -109,7 +109,7 @@ function featureControl(f: any) {
     after: "save",
   };
 }
-function featurePromptControl(f: any) {
+function featurePromptControl(f: Loose) {
   return {
     kind: "prompt",
     path: `taskPrompts.${f.key}`,
@@ -120,14 +120,14 @@ function featurePromptControl(f: any) {
     after: "save",
   };
 }
-function featureWithPrompt(f: any) {
+function featureWithPrompt(f: Loose) {
   const head = featureControl(f);
   if (f.engine !== "ai") return [head];
   return [head, featurePromptControl(f)];
 }
 
-var RULE_FEATURES = FEATURE_META.filter((f: any) => f.engine === "rule");
-var AI_FEATURES = FEATURE_META.filter((f: any) => f.engine === "ai");
+var RULE_FEATURES = FEATURE_META.filter((f: Loose) => f.engine === "rule");
+var AI_FEATURES = FEATURE_META.filter((f: Loose) => f.engine === "ai");
 
 var PALETTE_RULE_CONTROLS = [
   {
@@ -519,22 +519,22 @@ function buildLayout() {
   ];
 }
 
-function allControls(tabs: any = buildLayout()) {
-  return tabs.flatMap((t: any) => t.sections.flatMap((s: any) => s.controls ?? []));
+function allControls(tabs: Loose = buildLayout()) {
+  return tabs.flatMap((t: Loose) => t.sections.flatMap((s: Loose) => s.controls ?? []));
 }
-function getByPath(obj: any, path: string) {
-  return path.split(".").reduce((acc: any, k: any) => {
+function getByPath(obj: Loose, path: string) {
+  return path.split(".").reduce((acc: Loose, k: Loose) => {
     if (acc && typeof acc === "object" && k in acc) {
       return acc[k];
     }
     return void 0;
   }, obj);
 }
-function setByPath(obj: any, path: string, value: any) {
+function setByPath(obj: Loose, path: string, value: Loose) {
   const keys = path.split(".");
   const last = keys.pop();
   if (!last) return false;
-  let cur: any;
+  let cur: Loose;
   let node = obj;
   for (const k of keys) {
     if (!node || typeof node !== "object") return false;
@@ -545,11 +545,11 @@ function setByPath(obj: any, path: string, value: any) {
   node[last] = value;
   return true;
 }
-function optionsFor(c: any, runtime: any = {}) {
+function optionsFor(c: Loose, runtime: Loose = {}) {
   if (c.optionsFrom === "modelList") {
     const list = runtime.modelList ?? [];
     const base = list.length > 0 ? list : ["deepseek-chat", "deepseek-reasoner"];
-    return base.map((m: any) => ({ value: m, label: m }));
+    return base.map((m: Loose) => ({ value: m, label: m }));
   }
   return c.options ?? [];
 }

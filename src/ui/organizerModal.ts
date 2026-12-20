@@ -3,14 +3,14 @@ import * as obsidian from "obsidian";
 import { planSummaryCounts } from "../organizer/core";
 
 export var OrganizerPreviewModal = class extends obsidian.Modal {
-  plan: any;
-  localPlan: any;
-  opts: any;
-  aiEnabled: any = false;
-  aiBusy: any = false;
-  aiNote: any = "";
+  plan: Loose;
+  localPlan: Loose;
+  opts: Loose;
+  aiEnabled: Loose = false;
+  aiBusy: Loose = false;
+  aiNote: Loose = "";
 
-  constructor(app: any, plan: any, opts: any) {
+  constructor(app: Loose, plan: Loose, opts: Loose) {
     super(app);
     this.plan = plan;
     this.localPlan = plan;
@@ -66,7 +66,7 @@ export var OrganizerPreviewModal = class extends obsidian.Modal {
         }
       }
     }
-    if ((plan.cleanup || null) && Object.values(plan.cleanup).some((n: any) => Number(n) > 0)) {
+    if ((plan.cleanup || null) && Object.values(plan.cleanup).some((n: Loose) => Number(n) > 0)) {
       const c = plan.cleanup;
       el.createEl("p", {
         cls: "cf-organizer-note",
@@ -91,7 +91,7 @@ export var OrganizerPreviewModal = class extends obsidian.Modal {
     });
 
     const tasks = plan.aiTasks || [];
-    if (tasks.length > 0 || this.aiEnabled || plan.operations?.some((op: any) => op.aiUsed)) {
+    if (tasks.length > 0 || this.aiEnabled || plan.operations?.some((op: Loose) => op.aiUsed)) {
       const aiSetting = new obsidian.Setting(el)
         .setName("AI 辅助判断（仅规则不确定项）")
         .setDesc(
@@ -99,10 +99,10 @@ export var OrganizerPreviewModal = class extends obsidian.Modal {
             ? `当前不可用：${this.opts.aiUnavailable}`
             : `发现 ${tasks.length} 处本地无法确定的标题缺失。默认不调用模型；勾选后才发送少量正文片段给已配置模型（需 API Key 与发送确认），结果先更新预览，确认后才写入。`
         );
-      aiSetting.addToggle((t: any) => {
+      aiSetting.addToggle((t: Loose) => {
         t.setValue(Boolean(this.aiEnabled));
         if (this.opts.aiUnavailable || this.aiBusy) t.setDisabled?.(true);
-        t.onChange(async (v: any) => {
+        t.onChange(async (v: Loose) => {
           if (this.aiBusy) return;
           if (!v) {
             this.aiEnabled = false;
@@ -119,7 +119,7 @@ export var OrganizerPreviewModal = class extends obsidian.Modal {
             this.plan = nextPlan;
             this.aiEnabled = true;
             this.aiNote = "已应用 AI 辅助结果（可在上方预览中核对）。";
-          } catch (err: any) {
+          } catch (err: Loose) {
             this.plan = this.localPlan;
             this.aiEnabled = false;
             this.aiNote = `AI 辅助失败：${err?.message || String(err)}`;
@@ -134,8 +134,8 @@ export var OrganizerPreviewModal = class extends obsidian.Modal {
     }
 
     const actions = new obsidian.Setting(el);
-    actions.addButton((b: any) => b.setButtonText("取消").onClick(() => this.close()));
-    actions.addButton((b: any) => {
+    actions.addButton((b: Loose) => b.setButtonText("取消").onClick(() => this.close()));
+    actions.addButton((b: Loose) => {
       b.setButtonText(this.aiBusy ? "请稍候…" : "确认执行").setCta();
       if (!plan.validation?.ok || (plan.operations || []).length === 0 || this.aiBusy) {
         b.setDisabled?.(true);

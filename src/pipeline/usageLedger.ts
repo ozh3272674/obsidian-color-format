@@ -1,16 +1,16 @@
 import { EMPTY_USAGE } from "./segment";
 var MAX_LEDGER_DAYS = 180;
 var MAX_LEDGER_ENTRIES_PER_DAY = 200;
-function localDay(d: any = /* @__PURE__ */ new Date()) {
+function localDay(d: Loose = /* @__PURE__ */ new Date()) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 }
-function localMonth(d: any = /* @__PURE__ */ new Date()) {
+function localMonth(d: Loose = /* @__PURE__ */ new Date()) {
   return localDay(d).slice(0, 7);
 }
-function addToLedger(ledger: any, usage: any, at: any = /* @__PURE__ */ new Date()) {
+function addToLedger(ledger: Loose, usage: Loose, at: Loose = /* @__PURE__ */ new Date()) {
   if (usage.input <= 0 && usage.cachedInput <= 0 && usage.output <= 0) return ledger;
   const key = localDay(at);
   const prev = ledger[key] ?? EMPTY_USAGE;
@@ -22,7 +22,7 @@ function addToLedger(ledger: any, usage: any, at: any = /* @__PURE__ */ new Date
   };
   // B-41：账本容量封顶（每天最多 N 条、保留最近 M 天），避免 usage.json 无限膨胀。
   const entries = [...prev.entries ?? [], entry].slice(-MAX_LEDGER_ENTRIES_PER_DAY);
-  const next: any = {
+  const next: Loose = {
     ...ledger,
     [key]: {
       input: prev.input + usage.input,
@@ -35,9 +35,9 @@ function addToLedger(ledger: any, usage: any, at: any = /* @__PURE__ */ new Date
   while (days.length > MAX_LEDGER_DAYS) delete next[days.shift()!];
   return next;
 }
-function ledgerEntries(ledger: any) {
-  const out: any[] = [];
-  for (const [day, u] of Object.entries(ledger as Record<string, any>)) {
+function ledgerEntries(ledger: Loose) {
+  const out: Loose[] = [];
+  for (const [day, u] of Object.entries(ledger as Record<string, Loose>)) {
     if (u.entries && u.entries.length > 0) {
       for (const e of u.entries) out.push({ ...e, day, estimated: false });
       continue;
@@ -54,9 +54,9 @@ function ledgerEntries(ledger: any) {
   }
   return out;
 }
-function untimedUsage(ledger: any) {
+function untimedUsage(ledger: Loose) {
   let acc = { ...EMPTY_USAGE };
-  for (const u of Object.values(ledger as Record<string, any>)) {
+  for (const u of Object.values(ledger as Record<string, Loose>)) {
     if (hasAnyEntry(u)) continue;
     acc = {
       input: acc.input + u.input,
@@ -66,19 +66,19 @@ function untimedUsage(ledger: any) {
   }
   return acc;
 }
-function hasAnyEntry(u: any) {
+function hasAnyEntry(u: Loose) {
   return Array.isArray(u.entries) && u.entries.length > 0;
 }
-function sanitizeLedger(raw: any) {
-  const out: any = {};
+function sanitizeLedger(raw: Loose) {
+  const out: Loose = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
-  const validDays = Object.keys(raw as Record<string, any>).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && isRealDay(k)).sort().slice(-MAX_LEDGER_DAYS);
+  const validDays = Object.keys(raw as Record<string, Loose>).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && isRealDay(k)).sort().slice(-MAX_LEDGER_DAYS);
   const validSet = new Set(validDays);
-  for (const [dayKey, v] of Object.entries(raw as Record<string, any>)) {
+  for (const [dayKey, v] of Object.entries(raw as Record<string, Loose>)) {
     if (!validSet.has(dayKey)) continue;
     if (!v || typeof v !== "object") continue;
-    const o: any = v;
-    const day: any = {
+    const o: Loose = v;
+    const day: Loose = {
       input: nonNeg(o.input),
       cachedInput: nonNeg(o.cachedInput),
       output: nonNeg(o.output)
@@ -89,12 +89,12 @@ function sanitizeLedger(raw: any) {
   }
   return out;
 }
-function sanitizeEntries(raw: any) {
+function sanitizeEntries(raw: Loose) {
   if (!Array.isArray(raw)) return [];
-  const out: any[] = [];
+  const out: Loose[] = [];
   for (const item of raw) {
     if (!item || typeof item !== "object") continue;
-    const o: any = item;
+    const o: Loose = item;
     const at = nonNeg(o.at);
     if (at <= 0) continue;
     const entry = {
@@ -106,14 +106,14 @@ function sanitizeEntries(raw: any) {
     if (entry.input + entry.cachedInput + entry.output === 0) continue;
     out.push(entry);
   }
-  return out.sort((a: any, b: any) => a.at - b.at);
+  return out.sort((a: Loose, b: Loose) => a.at - b.at);
 }
-function isRealDay(day: any) {
+function isRealDay(day: Loose) {
   const [y, m, d] = day.split("-").map(Number);
   const dt = new Date(y, m - 1, d);
   return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
 }
-function nonNeg(v: any) {
+function nonNeg(v: Loose) {
   return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
 }
 

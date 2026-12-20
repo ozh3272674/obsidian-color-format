@@ -1,13 +1,13 @@
 // 文档整理小助手 · 事务执行器（备份 → 临时目录 → 写入 → 删源 / 回滚）
 import { validateOrganizerPlan } from "./core";
 
-function toBytesOfText(text: any) {
+function toBytesOfText(text: Loose) {
   return new TextEncoder().encode(String(text ?? ""));
 }
 
-function uniqueByPath(entries: any[]) {
+function uniqueByPath(entries: Loose[]) {
   const seen = new Set();
-  const out: any[] = [];
+  const out: Loose[] = [];
   for (const e of entries) {
     const key = String(e.path).toLowerCase();
     if (seen.has(key)) continue;
@@ -17,8 +17,8 @@ function uniqueByPath(entries: any[]) {
   return out;
 }
 
-function outputPlan(plan: any) {
-  const writes: any[] = [];
+function outputPlan(plan: Loose) {
+  const writes: Loose[] = [];
   for (const op of plan.operations || []) {
     if (op.kind === "split") {
       for (const out of op.outputs || []) writes.push({ path: out.path, bytes: toBytesOfText(out.content), kind: "split", op });
@@ -29,7 +29,7 @@ function outputPlan(plan: any) {
   return writes;
 }
 
-function baseReport(plan: any): any {
+function baseReport(plan: Loose): Loose {
   return {
     ok: false,
     targetPath: plan.targetPath,
@@ -40,13 +40,13 @@ function baseReport(plan: any): any {
     anomalies: plan.anomalies || [],
     cleanup: plan.cleanup,
     overwrites: plan.overwrites || [],
-    aiUsed: (plan.operations || []).some((op: any) => op.aiUsed),
-    sources: (plan.operations || []).map((op: any) => ({
+    aiUsed: (plan.operations || []).some((op: Loose) => op.aiUsed),
+    sources: (plan.operations || []).map((op: Loose) => ({
       kind: op.kind,
       sourcePath: op.sourcePath,
       targetPath: op.targetPath,
       title: op.title,
-      outputs: op.kind === "split" ? (op.outputs || []).map((o: any) => ({ path: o.path, title: o.title })) : [],
+      outputs: op.kind === "split" ? (op.outputs || []).map((o: Loose) => ({ path: o.path, title: o.title })) : [],
     })),
     validationErrors: [],
     errors: [],
@@ -55,8 +55,8 @@ function baseReport(plan: any): any {
   };
 }
 
-export async function executeOrganizerPlan(plan: any, io: any) {
-  const report: any = baseReport(plan);
+export async function executeOrganizerPlan(plan: Loose, io: Loose) {
+  const report: Loose = baseReport(plan);
   const validation = validateOrganizerPlan(plan);
   report.validationErrors = validation.errors;
   if (!validation.ok) {
@@ -75,11 +75,11 @@ export async function executeOrganizerPlan(plan: any, io: any) {
     return report;
   }
   const ops = plan.operations || [];
-  const sourcePaths = ops.map((op: any) => String(op.sourcePath));
+  const sourcePaths = ops.map((op: Loose) => String(op.sourcePath));
   const sourceKeySet = new Set(sourcePaths.map((p: string) => p.toLowerCase()));
 
   // 1) 备份：源文件 + 将被覆盖的既有目标
-  const backupEntries: any[] = [];
+  const backupEntries: Loose[] = [];
   const preExisting = new Map();
   let stagePath = "";
   try {
@@ -99,7 +99,7 @@ export async function executeOrganizerPlan(plan: any, io: any) {
     }
     const dedupedBackups = uniqueByPath(backupEntries);
     report.backupPath = await io.backupFiles(dedupedBackups);
-  } catch (err: any) {
+  } catch (err: Loose) {
     report.errors.push(`备份失败：${err?.message || String(err)}`);
     report.summary = "备份失败：未写入任何文件、源文件未删除。";
     return report;
@@ -107,8 +107,8 @@ export async function executeOrganizerPlan(plan: any, io: any) {
 
   // 2) 写入临时目录；全部成功后才进入替换阶段
   try {
-    stagePath = await io.stageFiles(writes.map((w: any) => ({ path: w.path, bytes: w.bytes })));
-  } catch (err: any) {
+    stagePath = await io.stageFiles(writes.map((w: Loose) => ({ path: w.path, bytes: w.bytes })));
+  } catch (err: Loose) {
     report.errors.push(`临时目录写入失败：${err?.message || String(err)}`);
     report.summary = "临时目录写入失败：目标文件与源文件均未改动。";
     return report;
@@ -121,7 +121,7 @@ export async function executeOrganizerPlan(plan: any, io: any) {
     try {
       await io.writeFile(w.path, w.bytes);
       written.push(w.path);
-    } catch (err: any) {
+    } catch (err: Loose) {
       writeErrors.push(`${w.path}：${err?.message || String(err)}`);
       break;
     }
@@ -151,7 +151,7 @@ export async function executeOrganizerPlan(plan: any, io: any) {
     for (const p of op.trashPaths || []) {
       try {
         await io.trash(p);
-      } catch (err: any) {
+      } catch (err: Loose) {
         trashErrors.push(`源文件移入回收站失败 ${p}：${err?.message || String(err)}`);
       }
     }

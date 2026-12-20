@@ -1,14 +1,14 @@
 import { TASK_ORDER, resolveTaskSection } from "./tasks";
 import { SKILL_SMART_FORMAT } from "./skills";
 var MAX_SKILL_CHARS = 32e3;
-function enabledTasks(features: any) {
-  return TASK_ORDER.filter((k: any) => features[k]);
+function enabledTasks(features: Loose) {
+  return TASK_ORDER.filter((k: Loose) => features[k]);
 }
-function hasContext(ctx: any) {
+function hasContext(ctx: Loose) {
   return Boolean((ctx.contextBefore ?? "").trim() || (ctx.contextAfter ?? "").trim());
 }
-function buildUserMessage(ctx: any) {
-  const parts: any[] = [];
+function buildUserMessage(ctx: Loose) {
+  const parts: Loose[] = [];
   const before = (ctx.contextBefore ?? "").trim();
   const after = (ctx.contextAfter ?? "").trim();
   if (before) parts.push("\u3010\u4E0A\u6587\u53C2\u8003\uFF0C\u52FF\u4FEE\u6539\u3011", before, "");
@@ -20,12 +20,12 @@ function buildUserMessage(ctx: any) {
   if (after) parts.push("", "\u3010\u4E0B\u6587\u53C2\u8003\uFF0C\u52FF\u4FEE\u6539\u3011", after);
   return parts.join("\n");
 }
-function assembleSystemPrompt(ctx: any) {
+function assembleSystemPrompt(ctx: Loose) {
   const tasks = enabledTasks(ctx.features);
   const skill = (ctx.skill?.trim() || SKILL_SMART_FORMAT).slice(0, MAX_SKILL_CHARS);
   const allowDelete = ctx.features.ads || ctx.features.watermark;
   const punctuationOnly = ctx.features.punctuation && !allowDelete && !ctx.features.paragraphs && !ctx.features.mergeLines;
-  const constraints: any[] = [];
+  const constraints: Loose[] = [];
   if (punctuationOnly) {
     constraints.push("\u6C49\u5B57\u5B57\u5E8F\u5FC5\u987B\u4E0E\u8F93\u5165\u5B8C\u5168\u4E00\u81F4\uFF0C\u4E0D\u5F97\u589E\u5220\u4EFB\u4F55\u6C49\u5B57\u3002");
   } else if (allowDelete) {
@@ -39,7 +39,7 @@ function assembleSystemPrompt(ctx: any) {
   constraints.push("\u65E0\u6CD5\u5224\u65AD\u65F6\u4FDD\u6301\u539F\u6837\uFF1B\u4E0D\u786E\u5B9A\u65F6\u4FDD\u7559\uFF0C\u4E0D\u8981\u7F16\u9020\u3002");
   if (ctx.keepHtml) constraints.push("\u4FDD\u7559\u8F93\u5165\u4E2D\u7684 HTML \u6807\u7B7E\u4E0E\u5B9E\u4F53\uFF0C\u4E0D\u8981\u5220\u9664\u6216\u6539\u5199\u3002");
   constraints.push("\u53EA\u8F93\u51FA\u6574\u7406\u540E\u7684\u6B63\u6587\u672C\u8EAB\uFF0C\u4E0D\u8981\u89E3\u91CA\u3001\u4E0D\u8981\u52A0\u524D\u540E\u7F00\u3001\u4E0D\u8981\u7528\u4EE3\u7801\u5757\u5305\u88F9\u3002");
-  const scope = tasks.length > 0 ? `\u672C\u6B21\u53EA\u505A\u8FD9\u4E9B\u4E8B\uFF1A${tasks.map((t: any) => resolveTaskSection(t, ctx.taskPrompts, skill)).join("\n")}` : "\u672C\u6B21\u4E0D\u505A\u4EFB\u4F55\u4FEE\u6539\uFF0C\u539F\u6837\u8FD4\u56DE\u8F93\u5165\u3002";
+  const scope = tasks.length > 0 ? `\u672C\u6B21\u53EA\u505A\u8FD9\u4E9B\u4E8B\uFF1A${tasks.map((t: Loose) => resolveTaskSection(t, ctx.taskPrompts, skill)).join("\n")}` : "\u672C\u6B21\u4E0D\u505A\u4EFB\u4F55\u4FEE\u6539\uFF0C\u539F\u6837\u8FD4\u56DE\u8F93\u5165\u3002";
   return [
     skill,
     "",
@@ -52,10 +52,10 @@ function assembleSystemPrompt(ctx: any) {
 ${scope}`,
     "",
     "\u3010\u786C\u6027\u7EA6\u675F\uFF08\u672C\u6B21\uFF09\u3011",
-    constraints.map((c: any, i: any) => `${i + 1}. ${c}`).join("\n")
+    constraints.map((c: Loose, i: Loose) => `${i + 1}. ${c}`).join("\n")
   ].join("\n");
 }
-function rangeLabel(range2: any) {
+function rangeLabel(range2: Loose) {
   if (range2 === "selection") return "\u4EC5\u9009\u4E2D\u7684\u7247\u6BB5";
   if (range2 === "chapter") return "\u5F53\u524D\u7AE0\u8282";
   return "\u5168\u6587\u5206\u6BB5\u5904\u7406";

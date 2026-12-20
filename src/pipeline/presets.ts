@@ -1,11 +1,11 @@
 import { enabledTasks } from "../prompt/assemble";
-function only(base: any, keys: any) {
+function only(base: Loose, keys: Loose) {
   const out = { ...base };
   for (const k of Object.keys(out)) out[k] = false;
   for (const k of keys) out[k] = true;
   return out;
 }
-function resolveOneClick(features: any, picked: any) {
+function resolveOneClick(features: Loose, picked: Loose) {
   const out = { ...features };
   const useAll = picked.length === 0;
   for (const k of Object.keys(out)) {
@@ -13,13 +13,13 @@ function resolveOneClick(features: any, picked: any) {
   }
   return out;
 }
-function resolveFeatures(preset: any, base: any, picked: any) {
+function resolveFeatures(preset: Loose, base: Loose, picked: Loose) {
   if (preset === "selection" || preset === "document") {
     return resolveOneClick(base, picked ?? []);
   }
   return singleFeature(preset, base);
 }
-function singleFeature(preset: any, base: any) {
+function singleFeature(preset: Loose, base: Loose) {
   switch (preset) {
     case "punctuation":
       return only(base, ["punctuation"]);
@@ -52,7 +52,7 @@ function singleFeature(preset: any, base: any) {
       return { ...base };
   }
 }
-function hasWork(features: any) {
+function hasWork(features: Loose) {
   return enabledTasks(features).length > 0;
 }
 

@@ -1,5 +1,5 @@
 var API_KEY_SECRET_ID = "color-format-api-key";
-function readStoredKey(store: any) {
+function readStoredKey(store: Loose) {
   if (!store) return "";
   try {
     const v = store.getSecret(API_KEY_SECRET_ID);
@@ -8,7 +8,7 @@ function readStoredKey(store: any) {
     return "";
   }
 }
-function writeStoredKey(store: any, key: any) {
+function writeStoredKey(store: Loose, key: Loose) {
   if (!store) return false;
   try {
     store.setSecret(API_KEY_SECRET_ID, key);

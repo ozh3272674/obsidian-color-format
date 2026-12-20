@@ -1,24 +1,24 @@
 import { describeUsage } from "../pipeline/segment";
 var StatusProgress = class {
-  el: any = null;
-  opts: any;
-  running: any = false;
-  stopped: any = false;
-  done: any = 0;
-  total: any = 0;
-  usage: any = { input: 0, cachedInput: 0, output: 0 };
+  el: Loose = null;
+  opts: Loose;
+  running: Loose = false;
+  stopped: Loose = false;
+  done: Loose = 0;
+  total: Loose = 0;
+  usage: Loose = { input: 0, cachedInput: 0, output: 0 };
   /** 当前阶段的说明（render 会保留它，不再被覆盖） */
-  currentLabel: any = null;
+  currentLabel: Loose = null;
   /** 进度文本节点与停止按钮 */
-  labelEl: any = null;
-  barEl: any = null;
-  fillEl: any = null;
-  stopEl: any = null;
-  constructor(opts: any) {
+  labelEl: Loose = null;
+  barEl: Loose = null;
+  fillEl: Loose = null;
+  stopEl: Loose = null;
+  constructor(opts: Loose) {
     this.opts = opts;
   }
   /** 在 onload 里调用一次；传入 addStatusBarItem() 返回的元素 */
-  mount(el: any) {
+  mount(el: Loose) {
     this.el = el;
     el.addClass("cf-status");
     el.addClass("cf-progress");
@@ -29,7 +29,7 @@ var StatusProgress = class {
     this.stopEl = el.createSpan({ cls: "cf-status__stop", text: "\u505C\u6B62" });
     this.stopEl.setAttribute("role", "button");
     this.stopEl.setAttribute("aria-label", "\u505C\u6B62\u7F8E\u5316");
-    this.stopEl.addEventListener("click", (e: any) => {
+    this.stopEl.addEventListener("click", (e: Loose) => {
       e.stopPropagation();
       this.requestStop();
     });
@@ -46,7 +46,7 @@ var StatusProgress = class {
     return this.stopped;
   }
   /** 开始一次任务 */
-  begin(total: any) {
+  begin(total: Loose) {
     this.running = true;
     this.stopped = false;
     this.done = 0;
@@ -57,7 +57,7 @@ var StatusProgress = class {
     this.render();
   }
   /** 修正总段数（runPipeline 内部按实际块算出，可能与预估值不同） */
-  setTotal(total: any) {
+  setTotal(total: Loose) {
     if (total > 0) this.total = total;
     this.render();
   }
@@ -67,7 +67,7 @@ var StatusProgress = class {
    * 用途：请求发出前调用。失败重试时 `done` 不动，光看数字像卡死；
    * 这里显示「块#0 第2/11段（第1次尝试）」，用户能确认程序还在工作。
    */
-  note(info: any) {
+  note(info: Loose) {
     if (!this.running) return;
     const { blockIndex, chunkIndex, chunkCount, attempt, retryReason } = info;
     const part = chunkCount > 1 ? `${chunkIndex + 1}/${chunkCount}\u6BB5` : "";
@@ -76,7 +76,7 @@ var StatusProgress = class {
     this.render();
   }
   /** 推进一段 */
-  step(label: any, usageDelta: any) {
+  step(label: Loose, usageDelta: Loose) {
     this.done++;
     if (usageDelta) {
       this.usage = {

@@ -32,7 +32,7 @@ var TASK_ORDER = [
   "blankLines",
   "indent"
 ];
-function resolveTaskSection(key: any, overrides: any = {}, skill: any = "") {
+function resolveTaskSection(key: Loose, overrides: Loose = {}, skill: Loose = "") {
   const own = (overrides[key] ?? "").trim();
   if (own) return own;
   const custom = skill.trim();
@@ -40,7 +40,7 @@ function resolveTaskSection(key: any, overrides: any = {}, skill: any = "") {
   if (own2) return own2;
   return TASK_SECTIONS[key];
 }
-function customSection(skill: any, section: any) {
+function customSection(skill: Loose, section: Loose) {
   const m = /^【[^】]+】/.exec(section);
   if (!m) return "";
   const at = skill.indexOf(m[0]);
@@ -50,7 +50,7 @@ function customSection(skill: any, section: any) {
   const text = (next < 0 ? rest : rest.slice(0, next + 1)).trim();
   return text;
 }
-function mentionsFeature(skill: any, section: any) {
+function mentionsFeature(skill: Loose, section: Loose) {
   const m = /^【[^】]+】/.exec(section);
   if (!m) return false;
   return skill.includes(m[0]);

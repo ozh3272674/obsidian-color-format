@@ -2,14 +2,14 @@ var SEG_PUNCT = /* @__PURE__ */ new Set(["\u3002", "\uFF01", "\uFF1F", "\u2026",
 var DEFAULT_MIN_PARA_LEN = 300;
 var DEFAULT_MIN_HITS = 2;
 var SHORT_PARA_MIN_LEN = 80;
-function minHitsFor(line: any, minParaLen: any, minHits: any) {
+function minHitsFor(line: Loose, minParaLen: Loose, minHits: Loose) {
   if (minParaLen <= 1) return line.length >= 1 ? minHits : 0;
   if (line.length >= minParaLen) return minHits;
   if (line.length >= SHORT_PARA_MIN_LEN) return Math.max(2, minHits);
   return 0;
 }
 var DEFAULT_CHUNK_CHARS = 0;
-function isBreakAt(text: any, i: any) {
+function isBreakAt(text: Loose, i: Loose) {
   const punctIdx = i - 1;
   if (punctIdx < 0) return 0;
   const punct = text[punctIdx];
@@ -34,17 +34,17 @@ function isBreakAt(text: any, i: any) {
   if (before === " " || before === "	" || before === "\u3000") return 0;
   return wsLen;
 }
-function nonWs(s: any) {
+function nonWs(s: Loose) {
   return s.replace(/\s/g, "").length;
 }
-function splitByPunctGap(text: any, opts: any = {}) {
+function splitByPunctGap(text: Loose, opts: Loose = {}) {
   const minParaLen = opts.minParaLen ?? DEFAULT_MIN_PARA_LEN;
   const minHits = opts.minHits ?? DEFAULT_MIN_HITS;
   const chunkChars = opts.chunkChars ?? DEFAULT_CHUNK_CHARS;
   const lines = text.split("\n");
-  const outLines: any[] = [];
-  const breakOffsets: any[] = [];
-  const breaksAt: any[] = [];
+  const outLines: Loose[] = [];
+  const breakOffsets: Loose[] = [];
+  const breaksAt: Loose[] = [];
   let inserted = 0;
   let outOffset = 0;
   let sinceBreak = 0;
@@ -55,7 +55,7 @@ function splitByPunctGap(text: any, opts: any = {}) {
       outOffset += line.length + 1;
       continue;
     }
-    const hits: any[] = [];
+    const hits: Loose[] = [];
     for (let i = 0; i < line.length; i++) {
       const wsLen = isBreakAt(line, i);
       if (wsLen > 0) hits.push(i);
@@ -114,7 +114,7 @@ function splitByPunctGap(text: any, opts: any = {}) {
     }
     sinceBreak += 1;
   }
-  const parts: any[] = [];
+  const parts: Loose[] = [];
   let start = 0;
   for (const b of breaksAt) {
     parts.push(outLines.slice(start, b).join("\n"));
@@ -123,19 +123,19 @@ function splitByPunctGap(text: any, opts: any = {}) {
   parts.push(outLines.slice(start).join("\n"));
   return { text: outLines.join("\n"), parts, inserted, breakOffsets };
 }
-function reapplyPunctGaps(text: any, opts: any = {}) {
+function reapplyPunctGaps(text: Loose, opts: Loose = {}) {
   const minParaLen = opts.minParaLen ?? DEFAULT_MIN_PARA_LEN;
   const minHits = opts.minHits ?? DEFAULT_MIN_HITS;
   const lines = text.split("\n");
   let changed = false;
-  const out: any[] = [];
+  const out: Loose[] = [];
   for (const line of lines) {
     const need = minHitsFor(line, minParaLen, minHits);
     if (need === 0) {
       out.push(line);
       continue;
     }
-    const hits: any[] = [];
+    const hits: Loose[] = [];
     for (let i = 0; i < line.length; i++) {
       if (isBreakAt(line, i) > 0) hits.push(i);
     }
@@ -144,7 +144,7 @@ function reapplyPunctGaps(text: any, opts: any = {}) {
       continue;
     }
     let cursor = 0;
-    const pieces: any[] = [];
+    const pieces: Loose[] = [];
     for (const at of hits) {
       const piece = line.slice(cursor, at);
       if (piece.trim() === "") continue;

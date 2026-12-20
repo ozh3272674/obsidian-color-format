@@ -9,10 +9,10 @@ var DEFAULT_PALETTE_STATE = {
   headingStyle: "digit",
   headingLevel: { enabled: true }
 };
-function pickPaletteState(raw: any) {
+function pickPaletteState(raw: Loose) {
   const o = raw ?? {};
   const sel = o.selectedId ?? {};
-  const pickId = (v: any) => typeof v === "string" && v.trim() ? v.trim() : null;
+  const pickId = (v: Loose) => typeof v === "string" && v.trim() ? v.trim() : null;
   return {
     light: pickPalette(o.light, "light"),
     dark: pickPalette(o.dark, "dark"),
@@ -27,20 +27,20 @@ function pickPaletteState(raw: any) {
     headingLevel: pickHeadingLevel(o.headingLevel)
   };
 }
-function pickHeadingLevel(raw: any) {
+function pickHeadingLevel(raw: Loose) {
   const o = raw ?? {};
   return { enabled: o.enabled !== false };
 }
-function pickHeadingStyle(raw: any) {
+function pickHeadingStyle(raw: Loose) {
   return raw === "chinese" || raw === "digit" || raw === "plain" ? raw : "digit";
 }
-function toPaletteDiskShape(state: any) {
+function toPaletteDiskShape(state: Loose) {
   return {
     light: { ...state.light },
     dark: { ...state.dark },
     switches: { ...state.switches },
     selectedId: { ...state.selectedId },
-    presets: state.presets.map((p: any) => ({ ...p, palette: { ...p.palette } })),
+    presets: state.presets.map((p: Loose) => ({ ...p, palette: { ...p.palette } })),
     crossLine: state.crossLine !== false,
     headingStyle: state.headingStyle ?? "digit",
     headingLevel: { enabled: state.headingLevel?.enabled !== false }
@@ -48,8 +48,8 @@ function toPaletteDiskShape(state: any) {
 }
 var PaletteStore = class {
   // 参数属性在 `erasableSyntaxOnly` 下不允许（tsconfig 开了），显式声明字段
-  plugin: any;
-  constructor(plugin: any) {
+  plugin: Loose;
+  constructor(plugin: Loose) {
     this.plugin = plugin;
   }
   async read() {
@@ -57,7 +57,7 @@ var PaletteStore = class {
     return pickPaletteState(raw?.readerPalette);
   }
   /** 只更新 readerPalette 这一块，其余键原样保留 */
-  async write(state: any) {
+  async write(state: Loose) {
     const raw = await this.plugin.loadData() ?? {};
     raw.readerPalette = toPaletteDiskShape(state);
     await this.plugin.saveData(raw);

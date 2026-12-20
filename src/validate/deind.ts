@@ -1,11 +1,11 @@
 var PARTICLES = /* @__PURE__ */ new Set(["\u7684", "\u5730", "\u5F97"]);
-var isParticle = (ch: any) => PARTICLES.has(ch);
-function particlePositions(s: any) {
-  const out: any[] = [];
+var isParticle = (ch: Loose) => PARTICLES.has(ch);
+function particlePositions(s: Loose) {
+  const out: Loose[] = [];
   for (let i = 0; i < s.length; i++) if (isParticle(s[i])) out.push(i);
   return out;
 }
-function coreAfter(s: any, from: any, count2: any) {
+function coreAfter(s: Loose, from: Loose, count2: Loose) {
   let out = "";
   for (let i = from; i < s.length && out.length < count2; i++) {
     if (/[\p{P}\p{S}\p{Z}\s]/u.test(s[i])) continue;
@@ -13,7 +13,7 @@ function coreAfter(s: any, from: any, count2: any) {
   }
   return out;
 }
-function revertParticleSubstitutions(orig: any, next: any) {
+function revertParticleSubstitutions(orig: Loose, next: Loose) {
   const po = particlePositions(orig);
   const pn = particlePositions(next);
   if (po.length === 0 || po.length !== pn.length) {

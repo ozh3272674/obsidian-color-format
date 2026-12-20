@@ -1,14 +1,14 @@
-function extractCoreChars(text: any) {
+function extractCoreChars(text: Loose) {
   return text.replace(/[\p{P}\p{S}\p{Z}\s]/gu, "");
 }
-function isSubsequence(b: any, a: any) {
+function isSubsequence(b: Loose, a: Loose) {
   let j = 0;
   for (let i = 0; i < a.length && j < b.length; i++) {
     if (a[i] === b[j]) j++;
   }
   return j === b.length;
 }
-function similarity(a: any, b: any) {
+function similarity(a: Loose, b: Loose) {
   if (a === b) return 1;
   if (a.length === 0 || b.length === 0) return 0;
   const m = a.length;
@@ -30,7 +30,7 @@ function similarity(a: any, b: any) {
   const dist = prev[n];
   return 1 - dist / Math.max(m, n);
 }
-function validatePreserved(orig: any, next: any, opts: any = {}) {
+function validatePreserved(orig: Loose, next: Loose, opts: Loose = {}) {
   const maxGrow = opts.maxGrow ?? 0.15;
   const maxShrink = opts.maxShrink ?? 0.15;
   const minSimilarity = opts.minSimilarity ?? 1;

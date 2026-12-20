@@ -3,7 +3,7 @@ import { applyOrganizerAiSuggestions } from "./core";
 import { chat } from "../ai/transport";
 import { obsidianFetcher } from "../ai/obsidianFetcher";
 
-export function cleanAiTitle(raw: any, marker: string) {
+export function cleanAiTitle(raw: Loose, marker: string) {
   let s = String(raw ?? "").trim()
     .replace(/^```[a-zA-Z]*\s*/, "")
     .replace(/\s*```$/, "")
@@ -17,7 +17,7 @@ export function cleanAiTitle(raw: any, marker: string) {
   return s.slice(0, 60);
 }
 
-export async function runOrganizerAiAssist(plan: any, options: any) {
+export async function runOrganizerAiAssist(plan: Loose, options: Loose) {
   const tasks = Array.isArray(plan.aiTasks) ? plan.aiTasks : [];
   if (tasks.length === 0) {
     return { plan, used: false, requests: 0, errors: [], suggestions: [] };
@@ -30,7 +30,7 @@ export async function runOrganizerAiAssist(plan: any, options: any) {
   }
   const fetcher = options.fetcher || obsidianFetcher;
   const maxTasks = Math.max(1, Math.min(20, options.maxTasks ?? 10));
-  const suggestions: any[] = [];
+  const suggestions: Loose[] = [];
   const errors: string[] = [];
   let requests = 0;
   for (const task of tasks.slice(0, maxTasks)) {
@@ -57,7 +57,7 @@ export async function runOrganizerAiAssist(plan: any, options: any) {
       }
       const title = cleanAiTitle(res.text, task.marker);
       if (title) suggestions.push({ taskId: task.id, title });
-    } catch (err: any) {
+    } catch (err: Loose) {
       errors.push(`${task.sourcePath}：${err?.message || String(err)}`);
     }
   }

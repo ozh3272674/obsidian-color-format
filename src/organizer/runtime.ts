@@ -13,7 +13,7 @@ import {
 import { executeOrganizerPlan } from "./executor";
 import { runOrganizerAiAssist } from "./ai";
 
-declare const require: ((id: string) => any) | undefined;
+declare const require: ((id: string) => Loose) | undefined;
 
 function nodeFs() {
   try {
@@ -30,7 +30,7 @@ function nodePath() {
   }
 }
 
-function pad2(n: any) {
+function pad2(n: Loose) {
   return String(n).padStart(2, "0");
 }
 function timestamp() {
@@ -38,7 +38,7 @@ function timestamp() {
   return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}-${String(d.getMilliseconds()).padStart(3, "0")}`;
 }
 
-function isFolderTarget(target: any) {
+function isFolderTarget(target: Loose) {
   return target instanceof obsidian.TFolder || Array.isArray(target?.children);
 }
 
@@ -46,16 +46,16 @@ function isOrganizerDesktop() {
   return !(obsidian.Platform && obsidian.Platform.isDesktopApp === false);
 }
 
-export function registerOrganizerFileMenu(plugin: any) {
+export function registerOrganizerFileMenu(plugin: Loose) {
   if (!isOrganizerDesktop()) return;
   plugin.registerEvent(
-    plugin.app.workspace.on("file-menu", (menu: any, file: any, source: any) => {
+    plugin.app.workspace.on("file-menu", (menu: Loose, file: Loose, source: Loose) => {
       if (!isFileExplorerMenuSource(source)) return;
       const isFile = file instanceof obsidian.TFile;
       const isFolder = file instanceof obsidian.TFolder || Array.isArray(file?.children);
       if (!isFile && !isFolder) return;
       if (isFile && file.extension !== "md") return;
-      menu.addItem((item: any) =>
+      menu.addItem((item: Loose) =>
         item
           .setTitle("一键整理")
           .setIcon("folder-tree")
@@ -68,18 +68,18 @@ export function registerOrganizerFileMenu(plugin: any) {
   diag("organizer: 文件栏右键菜单已注册", {});
 }
 
-function defaultOrganizerSettings(plugin: any) {
+function defaultOrganizerSettings(plugin: Loose) {
   return Object.assign(
     { previewBeforeApply: true, recursive: true, backupDir: DEFAULT_ORGANIZER_BACKUP_DIR },
     plugin.settings?.docOrganizer || {}
   );
 }
 
-async function collectSources(app: any, target: any, settings: any) {
+async function collectSources(app: Loose, target: Loose, settings: Loose) {
   const file = target;
   const folderTarget = isFolderTarget(target);
   const allFiles = app.vault.getFiles ? app.vault.getFiles() : app.vault.getMarkdownFiles ? app.vault.getMarkdownFiles() : [];
-  const existingPaths = allFiles.map((f: any) => f.path);
+  const existingPaths = allFiles.map((f: Loose) => f.path);
   if (!folderTarget) {
     if (!file || file.extension !== "md") throw new Error("只能整理 Markdown（.md）文档");
     const bytes = await app.vault.readBinary(file);
@@ -93,7 +93,7 @@ async function collectSources(app: any, target: any, settings: any) {
   const folderPath = String(file.path || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
   const backupDir = String(settings.backupDir || "").replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
   const backupIsRelative = backupDir && !/^[A-Za-z]:\//.test(backupDir) && !backupDir.startsWith("/");
-  const mdFiles = (app.vault.getMarkdownFiles ? app.vault.getMarkdownFiles() : allFiles).filter((f: any) => {
+  const mdFiles = (app.vault.getMarkdownFiles ? app.vault.getMarkdownFiles() : allFiles).filter((f: Loose) => {
     const p = String(f.path).replace(/\\/g, "/");
     if (folderPath && !p.startsWith(folderPath + "/")) return false;
     if (settings.recursive === false && folderPath) {
@@ -104,7 +104,7 @@ async function collectSources(app: any, target: any, settings: any) {
     if (p.startsWith(".obsidian/")) return false;
     return /\.md$/i.test(p);
   });
-  const files: any[] = [];
+  const files: Loose[] = [];
   for (const f of mdFiles) {
     const bytes = await app.vault.readBinary(f);
     files.push({ path: f.path, bytes });
@@ -117,7 +117,7 @@ async function collectSources(app: any, target: any, settings: any) {
   };
 }
 
-function createVaultOrganizerIO(plugin: any) {
+function createVaultOrganizerIO(plugin: Loose) {
   const app = plugin.app;
   const fs = nodeFs();
   const path = nodePath();
@@ -139,13 +139,13 @@ function createVaultOrganizerIO(plugin: any) {
     // 临时目录也迁出插件目录（与备份同属 _backups/doc-organizer/.tmp）
     return path.join(basePath || ".", "_backups", "doc-organizer", ".tmp");
   }
-  function toBytes(input: any) {
+  function toBytes(input: Loose) {
     if (input instanceof Uint8Array) return input;
     if (input instanceof ArrayBuffer) return new Uint8Array(input);
     if (ArrayBuffer.isView(input)) return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
     return new Uint8Array(input || []);
   }
-  function toText(bytes: any) {
+  function toText(bytes: Loose) {
     return new TextDecoder("utf-8").decode(toBytes(bytes));
   }
   async function ensureParentFolder(filePath: string) {
@@ -158,7 +158,7 @@ function createVaultOrganizerIO(plugin: any) {
       if (app.vault.getAbstractFileByPath(cur)) continue;
       try {
         await app.vault.createFolder(cur);
-      } catch (e: any) {
+      } catch (e: Loose) {
         if (!app.vault.getAbstractFileByPath(cur)) throw e;
       }
     }
@@ -186,7 +186,7 @@ function createVaultOrganizerIO(plugin: any) {
       }
       throw new Error(`读取失败：${p}`);
     },
-    async writeFile(p: string, bytes: any) {
+    async writeFile(p: string, bytes: Loose) {
       const text = toText(bytes);
       const hit = app.vault.getAbstractFileByPath(p);
       if (hit instanceof obsidian.TFile) {
@@ -206,7 +206,7 @@ function createVaultOrganizerIO(plugin: any) {
       // B-06/B-39：旧版 Obsidian 无 trashFile 时禁止回退 vault.delete（会不可恢复硬删除）。
       throw new Error(`无法移入回收站：${p}（当前环境不支持 FileManager.trashFile）`);
     },
-    async backupFiles(entries: any[]) {
+    async backupFiles(entries: Loose[]) {
       if (!fs || !path) throw new Error("桌面文件系统模块不可用");
       const root = resolveBackupRoot();
       let dir = path.join(root, timestamp());
@@ -216,7 +216,7 @@ function createVaultOrganizerIO(plugin: any) {
         n += 1;
       }
       fs.mkdirSync(dir, { recursive: true });
-      const manifest: any[] = [];
+      const manifest: Loose[] = [];
       for (const entry of entries) {
         const rel = String(entry.path).replace(/\\/g, "/").replace(/^\/+/, "");
         if (rel.split("/").some((seg: string) => seg === "..")) throw new Error(`非法备份路径：${entry.path}`);
@@ -229,7 +229,7 @@ function createVaultOrganizerIO(plugin: any) {
       fs.writeFileSync(path.join(dir, ORGANIZER_BACKUP_MANIFEST_NAME), JSON.stringify({ createdAt: new Date().toISOString(), files: manifest }, null, 2), "utf8");
       return dir;
     },
-    async stageFiles(entries: any[]) {
+    async stageFiles(entries: Loose[]) {
       if (!fs || !path) throw new Error("桌面文件系统模块不可用");
       const dir = path.join(resolveTempRoot(), `doc-organizer-${timestamp()}`);
       fs.mkdirSync(dir, { recursive: true });
@@ -261,7 +261,7 @@ function createVaultOrganizerIO(plugin: any) {
   };
 }
 
-async function executeOrganizerFinal(plugin: any, plan: any) {
+async function executeOrganizerFinal(plugin: Loose, plan: Loose) {
   const report = await executeOrganizerPlan(plan, createVaultOrganizerIO(plugin));
   report.targetPath = plan.targetPath;
   diag("organizer: 执行结束", {
@@ -278,7 +278,7 @@ async function executeOrganizerFinal(plugin: any, plan: any) {
 }
 
 export { createVaultOrganizerIO };
-export async function runOrganizerForTarget(plugin: any, target: any) {
+export async function runOrganizerForTarget(plugin: Loose, target: Loose) {
   try {
     diag("organizer: 开始", { target: target?.path || "", isFolder: isFolderTarget(target) });
     const settings = defaultOrganizerSettings(plugin);
@@ -290,10 +290,10 @@ export async function runOrganizerForTarget(plugin: any, target: any) {
       existingPaths: collected.existingPaths,
       settings,
     });
-    const finish = async (finalPlan: any) => {
+    const finish = async (finalPlan: Loose) => {
       try {
         await executeOrganizerFinal(plugin, finalPlan);
-      } catch (err: any) {
+      } catch (err: Loose) {
         diag("organizer: 执行异常", { error: errText(err) });
         new obsidian.Notice(`一键整理失败：${err?.message || String(err)}`, 8e3);
         const failReport = {
@@ -323,7 +323,7 @@ export async function runOrganizerForTarget(plugin: any, target: any) {
     const modal = new OrganizerPreviewModal(plugin.app, plan, {
       aiUnavailable,
       onConfirm: finish,
-      onAiAssist: async (localPlan: any) => {
+      onAiAssist: async (localPlan: Loose) => {
         const res = await runOrganizerAiAssist(localPlan, {
           apiKey,
           consentAccepted: Boolean(plugin.settings?.consentAccepted),
@@ -339,7 +339,7 @@ export async function runOrganizerForTarget(plugin: any, target: any) {
       },
     });
     modal.open();
-  } catch (err: any) {
+  } catch (err: Loose) {
     diag("organizer: 规划失败", { error: errText(err) });
     new obsidian.Notice(`一键整理失败：${err?.message || String(err)}`, 8e3);
   }

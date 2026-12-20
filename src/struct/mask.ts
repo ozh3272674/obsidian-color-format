@@ -28,10 +28,10 @@ var RULES = [
   // 标签
   { kind: "tag", re: /(?<![\p{L}\p{N}_#])#[\p{L}\p{N}_/-]+/gu }
 ];
-function maskInline(text: any, protectedRanges: any[] = []) {
+function maskInline(text: Loose, protectedRanges: Loose[] = []) {
   const taken = new Uint8Array(text.length);
-  const found: any[] = [];
-  const claim = (from: any, to: any, kind: any) => {
+  const found: Loose[] = [];
+  const claim = (from: Loose, to: Loose, kind: Loose) => {
     if (to <= from) return;
     for (let i = from; i < to; i++) if (taken[i]) return;
     taken.fill(1, from, to);
@@ -49,7 +49,7 @@ function maskInline(text: any, protectedRanges: any[] = []) {
   }
   for (const rule of RULES) {
     rule.re.lastIndex = 0;
-    let m: any;
+    let m: Loose;
     while ((m = rule.re.exec(text)) !== null) {
       if (m[0].length === 0) {
         rule.re.lastIndex++;
@@ -66,8 +66,8 @@ function maskInline(text: any, protectedRanges: any[] = []) {
       reason: `\u884C\u5185 token \u6570 ${found.length} \u8D85\u8FC7\u5360\u4F4D\u7B26\u4E0A\u9650 ${MAX_TOKENS_PER_BLOCK}\uFF0C\u8BE5\u5757\u4E0D\u53D1\u9001`
     };
   }
-  found.sort((a: any, b: any) => a.from - b.from);
-  const tokens: any[] = [];
+  found.sort((a: Loose, b: Loose) => a.from - b.from);
+  const tokens: Loose[] = [];
   let masked = "";
   let cursor = 0;
   for (let i = 0; i < found.length; i++) {
@@ -80,7 +80,7 @@ function maskInline(text: any, protectedRanges: any[] = []) {
   masked += text.slice(cursor);
   return { ok: true, masked, tokens };
 }
-function unmask(masked: any, tokens: any) {
+function unmask(masked: Loose, tokens: Loose) {
   let out = "";
   for (const ch of masked) {
     const code = ch.codePointAt(0) ?? 0;
@@ -93,8 +93,8 @@ function unmask(masked: any, tokens: any) {
   }
   return out;
 }
-function checkPlaceholders(maskedOutput: any, tokens: any, inputMasked: any = "") {
-  const codes: any[] = [];
+function checkPlaceholders(maskedOutput: Loose, tokens: Loose, inputMasked: Loose = "") {
+  const codes: Loose[] = [];
   const limit = PUA_START + tokens.length;
   let extrasInOutput = 0;
   for (const ch of maskedOutput) {

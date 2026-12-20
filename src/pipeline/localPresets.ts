@@ -9,10 +9,10 @@ var LOCAL_ONLY_PRESETS = /* @__PURE__ */ new Set([
   "indent"
   // H10 行首全角缩进
 ]);
-function isLocalOnlyPreset(preset: any) {
+function isLocalOnlyPreset(preset: Loose) {
   return LOCAL_ONLY_PRESETS.has(preset);
 }
-function applyLocalPreset(text: any, preset: any) {
+function applyLocalPreset(text: Loose, preset: Loose) {
   switch (preset) {
     case "html":
       return cleanHtmlResidue(text);

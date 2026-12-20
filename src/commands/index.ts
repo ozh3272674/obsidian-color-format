@@ -23,9 +23,9 @@ var COMMAND_TABLE = [
   { id: "format-settings", name: "\u6253\u5F00\u8BBE\u7F6E", icon: "settings", group: "\u754C\u9762", category: "tool", writes: false, stage: 0, handler: "settings" }
 ];
 var MAX_STAGE = 1;
-function availableCommands(maxStage: any = 0, isEnabled?: any) {
+function availableCommands(maxStage: Loose = 0, isEnabled?: Loose) {
   return COMMAND_TABLE.filter(
-    (c: any) => c.stage <= maxStage && c.handler !== "none" && (isEnabled ? isEnabled(c.id) : true)
+    (c: Loose) => c.stage <= maxStage && c.handler !== "none" && (isEnabled ? isEnabled(c.id) : true)
   );
 }
 

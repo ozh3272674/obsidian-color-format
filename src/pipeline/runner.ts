@@ -250,11 +250,14 @@ async function runPipeline(prepared: any, opts: any) {
       blocks: [...rejectReasonByBlock.keys()].filter((i: any) => !acceptedSoFar.has(i) && !errorByBlock.has(i)).length,
       reasons: [...rejectReasonByBlock.entries()].filter(([i]: any) => !acceptedSoFar.has(i) && !errorByBlock.has(i)).slice(0, 8).map(([i, r]: any) => `#${i} ${r}`)
     });
+    const unitCountByBlock = /* @__PURE__ */ new Map();
+    for (const u of units) unitCountByBlock.set(u.job.blockIndex, (unitCountByBlock.get(u.job.blockIndex) ?? 0) + 1);
     for (let round = 1; round <= retryRejected; round++) {
       const pending = /* @__PURE__ */ new Map();
       for (const unit of units) {
         const idx = unit.job.blockIndex;
         if (acceptedSoFar.has(idx) || errorByBlock.has(idx)) continue;
+        if ((unitCountByBlock.get(idx) ?? 0) > 1) continue;
         if (!rejectReasonByBlock.has(idx)) continue;
         if (!pending.has(idx)) pending.set(idx, unit);
       }

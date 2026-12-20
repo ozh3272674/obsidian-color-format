@@ -130,7 +130,8 @@ var StatusProgress = class {
   describeUsageShort() {
     const u = this.usage;
     if (u.input + u.cachedInput + u.output === 0) return "";
-    return describeUsage(u, this.opts.price);
+    const price = typeof this.opts.price === "function" ? this.opts.price() : this.opts.price;
+    return describeUsage(u, price);
   }
 };
 

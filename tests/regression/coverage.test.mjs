@@ -213,6 +213,148 @@ test("paletteStore: toPaletteDiskShape 深拷贝配色且保留标题/开关设�
   assert.equal(state.light.chapterTitle, before);
 });
 
+test("B-23（裁决11）: requireReview/oneClickPicks 补 UI，detectChapterTitles 固定内部，删除 scope/slider", () => {
+  const typeset = cf.SETTINGS_TABS.find((t) => t.id === "typeset");
+  const controls = typeset.sections.flatMap((s) => s.controls || []);
+  assert.ok(controls.some((c) => c.path === "requireReview" && c.kind === "toggle"));
+  assert.ok(controls.some((c) => c.kind === "pick" && c.path === "oneClickPicks" && c.pickKey));
+  assert.equal(controls.some((c) => c.kind === "slider"), false);
+  const merged = cf.mergeSettings({ detectChapterTitles: false, scope: "selection" });
+  assert.equal(merged.detectChapterTitles, true);
+  assert.equal("scope" in merged, false);
+  assert.equal("scope" in cf.DEFAULT_SETTINGS, false);
+});
+
+test("B-36: 文本输入防抖，连续输入只提交最后一次", () => {
+  const oldWindow = globalThis.window;
+  let pending = null;
+  let cleared = 0;
+  globalThis.window = {
+    setTimeout(fn) { pending = fn; return 99; },
+    clearTimeout(id) { if (id === 99) cleared += 1; },
+  };
+  const ctx = {
+    commitTimers: new Map(),
+    scheduleCommit: cf.FormatSettingTab.prototype.scheduleCommit,
+    commits: [],
+    commit(spec, value) { this.commits.push([spec.path, value]); },
+  };
+  try {
+    ctx.scheduleCommit({ path: "skillSmartFormat" }, "a");
+    ctx.scheduleCommit({ path: "skillSmartFormat" }, "ab");
+    assert.equal(cleared, 1);
+    pending();
+    assert.deepEqual(ctx.commits, [["skillSmartFormat", "ab"]]);
+  } finally {
+    globalThis.window = oldWindow;
+  }
+});
+
+test("B-35: saveSettings 合并设置与配色为一次 saveData，不再双写", async () => {
+  const ctx = {
+    writeChain: Promise.resolve(),
+    enqueueWrite: cf.ColorFormatPlugin.prototype.enqueueWrite,
+    paletteReady: true,
+    settings: cf.mergeSettings(),
+    paletteState: cf.pickPaletteState({}),
+    saves: [],
+    async saveData(data) { this.saves.push(data); },
+    persistApiKey() { this.keyPersisted = true; },
+  };
+  await cf.ColorFormatPlugin.prototype.saveSettings.call(ctx);
+  assert.equal(ctx.saves.length, 1);
+  assert.ok(ctx.saves[0].readerPalette);
+  assert.equal(ctx.saves[0].model.apiKey, "");
+  assert.equal(ctx.keyPersisted, true);
+});
+
+test("B-25/B-26: onunload 清理启动余额定时器并分离预览叶子", () => {
+  const cleared = [];
+  const oldWindow = globalThis.window;
+  const oldClearInterval = oldWindow.clearInterval;
+  const oldClearTimeout = oldWindow.clearTimeout;
+  oldWindow.clearInterval = (id) => cleared.push(["interval", id]);
+  oldWindow.clearTimeout = (id) => cleared.push(["timeout", id]);
+  let detached = 0;
+  const ctx = {
+    balanceTimer: 11,
+    startupBalanceTimer: 22,
+    app: { workspace: { detachLeavesOfType: (type) => { if (type === cf.VIEW_TYPE_PREVIEW) detached += 1; } } },
+  };
+  try {
+    cf.ColorFormatPlugin.prototype.onunload.call(ctx);
+    assert.deepEqual(cleared, [["interval", 11], ["timeout", 22]]);
+    assert.equal(ctx.balanceTimer, null);
+    assert.equal(ctx.startupBalanceTimer, null);
+    assert.equal(detached, 1);
+  } finally {
+    oldWindow.clearInterval = oldClearInterval;
+    oldWindow.clearTimeout = oldClearTimeout;
+  }
+});
+
+test("B-34: 运行提示/状态栏与设置页统一使用当前峰谷价或手工单价", () => {
+  const autoCtx = { settings: { model: { model: "deepseek-flash" }, tokenPrice: { inputMiss: 0, inputHit: 0, output: 0 } } };
+  const auto = cf.ColorFormatPlugin.prototype.currentUsagePrice.call(autoCtx);
+  assert.ok(auto && auto.output > 0);
+  const manualCtx = { settings: { model: { model: "unknown-model" }, tokenPrice: { inputMiss: 1, inputHit: 0, output: 2 } } };
+  const manual = cf.ColorFormatPlugin.prototype.currentUsagePrice.call(manualCtx);
+  assert.equal(manual.output, 2);
+  assert.equal(manual.inputMiss, 1);
+});
+
+test("B-37/B-38/B-40: secret 读回校验、diag 路径派生、超时文案 45 秒", () => {
+  assert.equal(cf.writeStoredKey({ setSecret() {}, getSecret: () => "other" }, "sk-want"), false);
+  const oldApp = globalThis.app;
+  globalThis.app = { plugins: { plugins: { "color-format": { manifest: { dir: "D:/vault/.obsidian/plugins/color-format" } } } } };
+  try {
+    assert.equal(cf.diagLogPath(), "D:/vault/.obsidian/plugins/color-format/diag.log");
+  } finally {
+    if (oldApp === undefined) delete globalThis.app; else globalThis.app = oldApp;
+  }
+  assert.equal(cf.KIND_ADVICE.timeout.includes("45 秒"), true);
+  assert.equal(cf.KIND_ADVICE.timeout.includes("60 秒"), false);
+});
+
+test("B-28/B-29: 截断不重发、其他 4xx 归类 bad-request", async () => {
+  let truncCalls = 0;
+  const trunc = await cf.chat(
+    { baseUrl: "https://api.example/v1", apiKey: "sk-12345678", model: "m", system: "", user: "", maxTokens: 10 },
+    async () => {
+      truncCalls += 1;
+      return { status: 200, text: JSON.stringify({ choices: [{ finish_reason: "length", message: { content: "半截" } }] }) };
+    }
+  );
+  assert.equal(trunc.ok, false);
+  assert.equal(trunc.failureKind, "truncated");
+  assert.equal(truncCalls, 1);
+
+  let badCalls = 0;
+  const bad = await cf.chat(
+    { baseUrl: "https://api.example/v1", apiKey: "sk-12345678", model: "m", system: "", user: "", maxTokens: 10 },
+    async () => {
+      badCalls += 1;
+      return { status: 400, text: "bad request" };
+    }
+  );
+  assert.equal(bad.ok, false);
+  assert.equal(bad.failureKind, "bad-request");
+  assert.equal(badCalls, 1);
+});
+
+test("B-41: 账本按天条数与总天数封顶", () => {
+  let ledger = {};
+  const at = new Date(2026, 11, 15, 12, 0, 0);
+  for (let i = 0; i < 205; i += 1) ledger = cf.addToLedger(ledger, { input: 1, cachedInput: 0, output: 1 }, at);
+  assert.equal(ledger["2026-12-15"].entries.length, cf.MAX_LEDGER_ENTRIES_PER_DAY);
+  let days = {};
+  for (let i = 0; i < 185; i += 1) {
+    const d = new Date(2026, 0, 1 + i, 12, 0, 0);
+    days = cf.addToLedger(days, { input: 1, cachedInput: 0, output: 1 }, d);
+  }
+  assert.ok(Object.keys(days).length <= cf.MAX_LEDGER_DAYS);
+});
+
 test("B-06: minAppVersion 与使用 API 对齐为 1.11.4 并同步 versions.json", () => {
   const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8").replace(/^\uFEFF/, ""));
   const versions = JSON.parse(fs.readFileSync("versions.json", "utf8").replace(/^\uFEFF/, ""));

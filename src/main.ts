@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS, mergeSettings, toDiskShape } from "./settings/data";
-import { DEFAULT_PALETTE_STATE, PaletteStore } from "./palette/paletteStore";
+import { DEFAULT_PALETTE_STATE, PaletteStore, toPaletteDiskShape } from "./palette/paletteStore";
 import { diag, errText } from "./debug/diag";
 import { highlightEditorExtension, highlightPostProcessor } from "./palette/highlightRender";
 import { PreviewView, VIEW_TYPE_PREVIEW, editorWritePreflight } from "./palette/previewView";
@@ -9,7 +9,7 @@ import { StatusProgress } from "./ui/statusProgress";
 import { readStoredKey, writeStoredKey } from "./settings/secretStore";
 import { addToLedger, localMonth, sanitizeLedger } from "./pipeline/usageLedger";
 import { fetchBalance } from "./settings/balance";
-import { obsidianFetcher } from "./ai/obsidianFetcher";
+import { REQUEST_TIMEOUT_MS, obsidianFetcher } from "./ai/obsidianFetcher";
 import { preflightReport, prepare, selfCheck } from "./pipeline/controller";
 import { ReportModal } from "./ui/reportModal";
 import { checkApiKey, fetchModels } from "./settings/keyActions";
@@ -20,7 +20,8 @@ import { annotateHeadingLines, headingEditsToChanges } from "./palette/readerPal
 import { applyChanges, applyTextChanges, buildBlockChanges } from "./pipeline/writeback";
 import { postProcess, preProcess } from "./pipeline/cleanup";
 import { reflow } from "./struct/reflow";
-import { chapterSpansOf, describeUsage, segmentText } from "./pipeline/segment";
+import { chapterSpansOf, bandAt, describeUsage, NO_PRICE, segmentText } from "./pipeline/segment";
+import { priceInBand, resolvePrice } from "./ai/cost";
 import { chunkMaxChars, splitBlock } from "./pipeline/budget";
 import { runPipeline } from "./pipeline/runner";
 import { decideOutcome } from "./pipeline/outcome";
@@ -65,6 +66,11 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
   balanceInFlight: any = false;
   /** 自动刷新定时器 id；null = 没开 */
   balanceTimer: any = null;
+  /** B-25：启动余额查询 8 秒定时器；必须在 onunload 清理 */
+  startupBalanceTimer: any = null;
+  /** B-35：读盘/写盘串行队列，避免设置与配色互相用旧快照覆盖 */
+  writeChain: any = Promise.resolve();
+  paletteReady: any = false;
   /**
    * A 族配色状态（9 个色位 × 亮/暗 + 开关 + 命名方案）。
    *
@@ -86,6 +92,7 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
     try {
       this.paletteStore = new PaletteStore(this);
       this.paletteState = await this.paletteStore.read();
+      this.paletteReady = true;
       diag("palette: \u914D\u8272\u52A0\u8F7D\u5B8C\u6210", { presets: this.paletteState.presets.length });
     } catch (e: any) {
       diag("palette: \u914D\u8272\u52A0\u8F7D\u5931\u8D25\uFF08\u7528\u9ED8\u8BA4\u8272\u677F\u7EE7\u7EED\uFF09", { error: errText(e) });
@@ -141,7 +148,8 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       const el = this.addStatusBarItem();
       this.statusProgress = new StatusProgress({
         onStop: () => diag("statusbar: \u7528\u6237\u8BF7\u6C42\u505C\u6B62", {}),
-        price: this.settings.tokenPrice
+        // B-34：与设置页/运行提示统一走 resolvePrice + 当前峰谷价。
+        price: () => this.currentUsagePrice()
       });
       this.statusProgress.mount(el);
       this.register(() => this.statusProgress?.finish());
@@ -157,11 +165,33 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
       window.clearInterval(this.balanceTimer);
       this.balanceTimer = null;
     }
+    if (this.startupBalanceTimer !== null) {
+      window.clearTimeout(this.startupBalanceTimer);
+      this.startupBalanceTimer = null;
+    }
+    // B-26：卸载时分离预览叶子，避免 View 继续持有已卸载插件实例。
+    try {
+      this.app?.workspace?.detachLeavesOfType?.(VIEW_TYPE_PREVIEW);
+    } catch {
+    }
+  }
+  /** B-34：当前时段实际生效单价（手工覆盖优先，否则模型价格表 + 峰谷）。 */
+  currentUsagePrice() {
+    const price = resolvePrice({ model: this.settings.model.model, manual: this.settings.tokenPrice });
+    if (price.source === "none") return NO_PRICE;
+    return priceInBand(price, bandAt(new Date())) ?? NO_PRICE;
+  }
+  /** B-35：所有 data.json 写入走串行队列，避免设置/配色并发写互相覆盖。 */
+  enqueueWrite(fn: any) {
+    const run = () => Promise.resolve().then(fn);
+    const p = this.writeChain.then(run, run);
+    this.writeChain = p.catch(() => {});
+    return p;
   }
   /** 配色状态落盘：只改 data.json 里的 readerPalette 一块，其余键原样保留 */
   async savePaletteState() {
     try {
-      await this.paletteStore?.write(this.paletteState);
+      await this.enqueueWrite(() => this.paletteStore?.write(this.paletteState));
     } catch (e: any) {
       diag("palette: \u914D\u8272\u4FDD\u5B58\u5931\u8D25", { error: errText(e) });
     }
@@ -245,9 +275,13 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
    * 借这一处同时落两处（配置 + 密钥），调用方不用记得「还要存 Key」。
    */
   async saveSettings() {
-    await this.saveData(toDiskShape(this.settings));
-    await this.paletteStore?.write(this.paletteState);
-    this.persistApiKey();
+    return this.enqueueWrite(async () => {
+      // B-35：设置与 readerPalette 合并为一次 saveData（原先 saveSettings + paletteStore 各写一次）。
+      const shape: any = toDiskShape(this.settings);
+      if (this.paletteReady) shape.readerPalette = toPaletteDiskShape(this.paletteState);
+      await this.saveData(shape);
+      this.persistApiKey();
+    });
   }
   // ---------------- H14 扩展：账本与余额 ----------------
   /** 账本与余额快照的落盘文件（插件目录下） */
@@ -354,9 +388,14 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
   }
   /** 启动时查一次（设置项开启时）——延迟 8 秒，别和 Obsidian 自己的启动抢带宽 */
   scheduleStartupBalance() {
+    if (this.startupBalanceTimer !== null) {
+      window.clearTimeout(this.startupBalanceTimer);
+      this.startupBalanceTimer = null;
+    }
     if (!this.settings.balanceRefreshOnStart) return;
     if (!this.settings.model.apiKey.trim()) return;
-    window.setTimeout(() => {
+    this.startupBalanceTimer = window.setTimeout(() => {
+      this.startupBalanceTimer = null;
       void this.refreshBalance({ manual: false });
     }, 8e3);
   }
@@ -786,13 +825,25 @@ var ColorFormatPlugin = class extends obsidian.Plugin {
     const u = result.usage;
     if (u.input + u.cachedInput + u.output === 0) return "";
     void this.recordUsage(u);
-    return `\u7D2F\u8BA1\u6D88\u8017 Token\uFF1A${describeUsage(u, this.settings.tokenPrice)}`;
+    return `\u7D2F\u8BA1\u6D88\u8017 Token\uFF1A${describeUsage(u, this.currentUsagePrice())}`;
   }
   openSettings(tab: any = "ai") {
     const setting = (this.app as any).setting;
     this.settingTab?.focusTab(tab);
-    setting?.open();
-    setting?.openTabById("color-format");
+    if (!setting || typeof setting.open !== "function") {
+      diag("settings: \u65E0\u6CD5\u81EA\u52A8\u6253\u5F00\u8BBE\u7F6E\u9875", { available: Boolean(setting) });
+      new obsidian.Notice("\u65E0\u6CD5\u81EA\u52A8\u6253\u5F00\u8BBE\u7F6E\u9875\uFF0C\u8BF7\u624B\u52A8\u6253\u5F00\u300C\u8BBE\u7F6E \u2192 color-format\u300D");
+      return;
+    }
+    setting.open();
+    if (typeof setting.openTabById === "function") {
+      try {
+        setting.openTabById("color-format");
+      } catch (e: any) {
+        diag("settings: openTabById \u5931\u8D25", { error: errText(e) });
+        new obsidian.Notice("\u5DF2\u6253\u5F00\u8BBE\u7F6E\u9875\uFF0C\u8BF7\u624B\u52A8\u9009\u62E9 color-format");
+      }
+    }
   }
 };
 function applyChangesWithPreflight(app: any, file: any, editor: any, changes: any, baseOffset: any = 0) {
@@ -842,7 +893,8 @@ async function runLocalFormat(plugin: any, preset: any, editor: any, hasSelectio
 var KIND_ADVICE: Record<string, string> = {
   auth: "API Key \u65E0\u6548\u6216\u5DF2\u8FC7\u671F\u3002\u8BF7\u5230\u300C\u8BBE\u7F6E \u2192 color-format \u2192 API Key\u300D\u91CD\u65B0\u586B\u5199\u5E76\u70B9\u300C\u68C0\u6D4B\u300D\u3002",
   "rate-limit": "\u89E6\u53D1\u4E86\u670D\u52A1\u5546\u9650\u6D41\u3002\u7B49 1\u20132 \u5206\u949F\u518D\u8BD5\uFF0C\u6216\u628A\u300C\u5355\u6BB5\u8F93\u51FA\u4E0A\u9650\u300D\u8C03\u5C0F\u4EE5\u51CF\u5C11\u8BF7\u6C42\u91CF\u3002",
-  timeout: "\u8BF7\u6C42\u8D85\u65F6\uFF08\u670D\u52A1\u7AEF 60 \u79D2\u65E0\u54CD\u5E94\uFF09\u3002\u8BF7\u68C0\u67E5\u7F51\u7EDC\uFF1B\u82E5\u7B14\u8BB0\u5F88\u957F\uFF0C\u5148\u9009\u4E2D\u4E00\u6BB5\u518D\u5355\u72EC\u7F8E\u5316\u3002",
+  "bad-request": "\u8BF7\u6C42\u88AB\u670D\u52A1\u7AEF\u62D2\u7EDD\uFF084xx\uFF09\uFF1A\u8BF7\u68C0\u67E5\u63A5\u53E3\u5730\u5740\u3001\u6A21\u578B\u540D\u4E0E\u8BF7\u6C42\u53C2\u6570\u662F\u5426\u6B63\u786E\u3002",
+  timeout: "\u8BF7\u6C42\u8D85\u65F6\uFF08\u670D\u52A1\u7AEF " + Math.round(REQUEST_TIMEOUT_MS / 1000) + " \u79D2\u65E0\u54CD\u5E94\uFF09\u3002\u8BF7\u68C0\u67E5\u7F51\u7EDC\uFF1B\u82E5\u7B14\u8BB0\u5F88\u957F\uFF0C\u5148\u9009\u4E2D\u4E00\u6BB5\u518D\u5355\u72EC\u7F8E\u5316\u3002",
   network: "\u7F51\u7EDC\u8FDE\u63A5\u5931\u8D25\u3002\u8BF7\u68C0\u67E5\u80FD\u5426\u8BBF\u95EE\u63A5\u53E3\u5730\u5740\uFF0C\u4EE5\u53CA\u4EE3\u7406/VPN \u8BBE\u7F6E\u3002",
   server: "\u670D\u52A1\u7AEF\u8FD4\u56DE 5xx\u3002\u8FD9\u662F\u5BF9\u65B9\u7684\u95EE\u9898\uFF0C\u7B49\u51E0\u5206\u949F\u518D\u8BD5\u3002",
   "bad-response": '\u670D\u52A1\u7AEF\u8FD4\u56DE\u4E86\u65E0\u6CD5\u89E3\u6790\u7684\u5185\u5BB9\u3002\u82E5\u63D0\u793A"\u53EA\u8F93\u51FA\u4E86\u601D\u8003\u8FC7\u7A0B"\uFF0C\u8BF7\u6362\u7528\u975E\u63A8\u7406\u6A21\u578B\uFF08\u5982 deepseek-chat\uFF09\u3002',

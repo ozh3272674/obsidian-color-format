@@ -9,6 +9,7 @@ import { MAX_SKILL_CHARS } from "../prompt/assemble";
 import { TASK_SECTIONS, resolveTaskSection } from "../prompt/tasks";
 import * as obsidian from "obsidian";
 
+var INPUT_DEBOUNCE_MS = 400;
 var FormatSettingTab = class extends obsidian.PluginSettingTab {
   plugin: any;
   activeTab: any = DEFAULT_TAB;
@@ -24,6 +25,8 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
   openPrompts: any = /* @__PURE__ */ new Set();
   /** 用户显式点过折叠头的分节（只在内存里：描述"动过没有"，不是配置） */
   sectionExplicit: any = /* @__PURE__ */ new Set();
+  /** B-36：文本/密码/文本域输入防抖（避免逐字符整份写盘）。 */
+  commitTimers: any = /* @__PURE__ */ new Map();
   constructor(app: any, plugin: any) {
     super(app, plugin);
     this.plugin = plugin;
@@ -162,14 +165,29 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
     for (const tab of tabs) {
       const btn = bar.createEl("button", { cls: "cf-settings__tab", text: tab.title });
       btn.setAttribute("role", "tab");
+      btn.setAttribute("id", `cf-tab-${tab.id}`);
       btn.setAttribute("data-tab", tab.id);
       btn.setAttribute("aria-controls", `cf-panel-${tab.id}`);
+      btn.setAttribute("tabindex", "-1");
       btn.addEventListener("click", () => this.activate(nav, panels, tab.id));
+      btn.addEventListener("keydown", (ev: any) => {
+        let next = nav.indexOf(btn);
+        if (ev.key === "ArrowRight") next = (next + 1) % nav.length;
+        else if (ev.key === "ArrowLeft") next = (next - 1 + nav.length) % nav.length;
+        else if (ev.key === "Home") next = 0;
+        else if (ev.key === "End") next = nav.length - 1;
+        else return;
+        ev.preventDefault?.();
+        const target = nav[next];
+        this.activate(nav, panels, target.getAttribute("data-tab"));
+        target.focus?.();
+      });
       nav.push(btn);
       const panel = body.createDiv({ cls: "cf-settings__panel" });
       panel.setAttribute("role", "tabpanel");
       panel.setAttribute("data-tab", tab.id);
       panel.setAttribute("id", `cf-panel-${tab.id}`);
+      panel.setAttribute("aria-labelledby", `cf-tab-${tab.id}`);
       panels.push(panel);
     }
     return { nav, panels };
@@ -180,6 +198,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       const isActive = btn.getAttribute("data-tab") === id;
       btn.toggleClass("is-active", isActive);
       btn.setAttribute("aria-selected", isActive ? "true" : "false");
+      btn.setAttribute("tabindex", isActive ? "0" : "-1");
       const panel = panels[i];
       if (!panel) return;
       if (isActive) panel.removeAttribute("hidden");
@@ -215,6 +234,7 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
       for (const row of section.info ?? []) {
         this.safe(list, `\u5C55\u793A\u9879\u300C${row.name}\u300D`, () => this.renderInfoRow(list, row));
       }
+      // 11-7：pending 保留为内部机制并注明；当前 layout 没有 section 声明 pending 数据。
       if (section.pending && section.pending.length > 0) {
         card.createEl("p", {
           cls: "cf-section__pending",
@@ -489,13 +509,6 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
           });
         });
         break;
-      case "slider":
-        row.addSlider(
-          (s: any) => s.setLimits(spec.min ?? 0, spec.max ?? 1, spec.step ?? 0.01).setValue(Number(current)).setDynamicTooltip().onChange(async (v: any) => {
-            await this.commit(spec, v);
-          })
-        );
-        break;
       case "number":
         row.addText((t: any) => {
           t.inputEl.type = "number";
@@ -517,8 +530,8 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
         row.addTextArea((t: any) => {
           if (spec.placeholder) t.setPlaceholder(spec.placeholder);
           t.inputEl.rows = spec.rows ?? 6;
-          t.setValue(String(current ?? "")).onChange(async (v: any) => {
-            await this.commit(spec, v.slice(0, MAX_SKILL_CHARS));
+          t.setValue(String(current ?? "")).onChange((v: any) => {
+            this.scheduleCommit(spec, v.slice(0, MAX_SKILL_CHARS));
           });
         });
         break;
@@ -532,8 +545,8 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
             t.inputEl.addClass("cf-input--locked");
             row.nameEl?.addClass("is-locked");
           }
-          t.setValue(String(current)).onChange(async (v: any) => {
-            await this.commit(spec, v.trim());
+          t.setValue(String(current)).onChange((v: any) => {
+            this.scheduleCommit(spec, v.trim());
           });
         });
       }
@@ -747,7 +760,16 @@ var FormatSettingTab = class extends obsidian.PluginSettingTab {
    * 绝大多数控件读 `settings`；`readerPalette.*` 那一组住在 paletteState 里，
    * 单独分流。两处都返回「界面该显示的值」，渲染器不必知道值从哪来。
    */
-  valueOf(path: any) {
+  scheduleCommit(spec: any, value: any) {
+    const key = String(spec.path ?? spec.name ?? "");
+    const prev = this.commitTimers.get(key);
+    if (prev !== void 0) window.clearTimeout(prev);
+    const timer = window.setTimeout(() => {
+      this.commitTimers.delete(key);
+      void this.commit(spec, value);
+    }, INPUT_DEBOUNCE_MS);
+    this.commitTimers.set(key, timer);
+  }  valueOf(path: any) {
     if (PALETTE_PATHS.has(path)) {
       if (path === "readerPalette.crossLine") return this.plugin.paletteState.crossLine !== false;
       return void 0;

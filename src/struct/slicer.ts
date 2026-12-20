@@ -59,6 +59,26 @@ function slice(text: any, opts: any = {}) {
       continue;
     }
     if (ln.kind === "quote" || ln.kind === "list") {
+      // B-21：连续 list/quote 行合并为同一正文块（减少 N 次请求），
+      // 每行前缀作为 protectedRanges 交给 maskInline 占位保护，输出必须原样保留。
+      let j = i;
+      const protectedRanges: any[] = [{ from: ln.start, to: ln.peelEnd, reason: ln.reason }];
+      while (j + 1 < lines.length) {
+        const next = lines[j + 1];
+        if (next.kind !== "quote" && next.kind !== "list") break;
+        if (next.end - ln.start > MAX_BLOCK_CHARS) break;
+        j += 1;
+        protectedRanges.push({ from: next.start, to: next.peelEnd, reason: next.reason });
+      }
+      if (j > i) {
+        const last = lines[j];
+        const index = blocks.length;
+        blocks.push({ index, spanIndex: spans.length, from: ln.start, to: last.end, lineStart: i, lineEnd: j, protectedRanges });
+        spans.push({ kind: "body", from: ln.start, to: last.end, blockIndex: index });
+        pushProtected(last.end, last.endWithNewline, "gap");
+        i = j + 1;
+        continue;
+      }
       pushProtected(ln.start, ln.peelEnd, ln.reason);
       pushBody(ln.peelEnd, ln.end, i, i);
       pushProtected(ln.end, ln.endWithNewline, "gap");

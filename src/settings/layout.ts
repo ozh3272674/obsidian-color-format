@@ -41,6 +41,15 @@ function featureWithPrompt(f: any) {
   if (f.engine !== "ai") return [head];
   return [head, featurePromptControl(f)];
 }
+function featurePickControl(f: any) {
+  return {
+    kind: "pick",
+    path: "oneClickPicks",
+    pickKey: f.key,
+    name: f.name,
+    desc: `勾选后「一键美化」（选区/整篇）只执行勾选且已启用的子项（${f.code}）；全部不勾选 = 使用全部已启用功能。`
+  };
+}
 var RULE_FEATURES = FEATURE_META.filter((f: any) => f.engine === "rule");
 var AI_FEATURES = FEATURE_META.filter((f: any) => f.engine === "ai");
 var PALETTE_RULE_CONTROLS = [
@@ -262,7 +271,7 @@ function buildLayout() {
               kind: "toggle",
               path: "autoNumberHeadings",
               name: "\u81EA\u52A8\u6807\u6CE8\u6807\u9898",
-              desc: "\u4E00\u952E\u7F8E\u5316\u65F6\uFF0C\u628A\u6B63\u6587\u91CC\u5E26\u7F16\u53F7\u7684\u884C\uFF08\u7B2CX\u7AE0 / \u4E00\u3001 / 1.1 / \uFF081\uFF09 / \u2460\uFF09\u81EA\u52A8\u8865\u6210\u6807\u9898\uFF0C\u6309\u5C42\u7EA7\u987A\u5E8F\u7ED9 h1\u3001h2\u2026\uFF1B\u4E0D\u8054\u7F51\u3001\u4E0D\u6D88\u8017 token\u3002\u6CE8\u610F\u4E0E\u4E0A\u9762\u7684\u300C\u7AE0\u8282\u6807\u9898\u4FDD\u62A4\u300D\u4E0D\u540C\uFF1A\u90A3\u4E00\u4E2A\u628A\u7AE0\u8282\u540D**\u4E0D\u53D1\u7ED9\u6A21\u578B**\uFF0C\u8FD9\u4E00\u4E2A\u628A\u5B83**\u5199\u6210\u6807\u9898**\u3002",
+              desc: "\u4E00\u952E\u7F8E\u5316\u65F6\uFF0C\u628A\u6B63\u6587\u91CC\u5E26\u7F16\u53F7\u7684\u884C\uFF08\u7B2CX\u7AE0 / \u4E00\u3001 / 1.1 / \uFF081\uFF09 / \u2460\uFF09\u81EA\u52A8\u8865\u6210\u6807\u9898\uFF0C\u6309\u5C42\u7EA7\u987A\u5E8F\u7ED9 h1\u3001h2\u2026\uFF1B\u4E0D\u8054\u7F51\u3001\u4E0D\u6D88\u8017 token\u3002\u6CE8\u610F\u4E0E\u5185\u90E8\u56FA\u5B9A\u7684\u300C\u7AE0\u8282\u6807\u9898\u4FDD\u62A4\u300D\u4E0D\u540C\uFF1A\u90A3\u4E00\u4E2A\u628A\u7AE0\u8282\u540D**\u4E0D\u53D1\u7ED9\u6A21\u578B**\uFF08\u4E0D\u63D0\u4F9B\u5F00\u5173\uFF09\uFF0C\u8FD9\u4E00\u4E2A\u628A\u5B83**\u5199\u6210\u6807\u9898**\u3002",
               risk: {
                 label: "\u4F1A\u6539\u539F\u6587",
                 detail: "\u7ED9\u5E26\u7F16\u53F7\u7684\u884C\u8865 `#`\uFF0C\u6807\u9898\u5C42\u7EA7\u4F1A\u53D8\uFF1B\u53EF\u5728\u300C\u4ECEh1\u5F00\u59CB\u300D\u65C1\u7684\u300C\u91CD\u7F6E\u300D\u91CC\u6539\u56DE\uFF0C\u6216 Ctrl+Z \u64A4\u9500\u3002"
@@ -270,6 +279,28 @@ function buildLayout() {
               after: "save"
             }
           ]
+        },
+        {
+          id: "typeset-review",
+          title: "写回前审阅",
+          controls: [
+            {
+              kind: "toggle",
+              path: "requireReview",
+              name: "写回前先审阅",
+              desc: "默认开启：AI 一键美化完成后先打开审阅窗，由你确认后才写回；关闭后直接写回（仍可按 Ctrl+Z 整体撤销）。",
+              after: "save"
+            }
+          ]
+        },
+        {
+          id: "typeset-oneclick",
+          title: "一键美化包含项",
+          collapsible: true,
+          defaultCollapsed: true,
+          summary: `${FEATURE_META.length} 项 · 空选=全部启用项`,
+          desc: "控制「一键美化」/选区美化 / 整篇美化执行哪些子任务；这里只决定包含项，功能本身仍需在下面「纯规则实现」「依赖 AI 参与」中启用。",
+          controls: FEATURE_META.map(featurePickControl)
         },
         {
           id: "typeset-ai",

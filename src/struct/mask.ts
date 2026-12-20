@@ -28,7 +28,7 @@ var RULES = [
   // 标签
   { kind: "tag", re: /(?<![\p{L}\p{N}_#])#[\p{L}\p{N}_/-]+/gu }
 ];
-function maskInline(text: any) {
+function maskInline(text: any, protectedRanges: any[] = []) {
   const taken = new Uint8Array(text.length);
   const found: any[] = [];
   const claim = (from: any, to: any, kind: any) => {
@@ -37,6 +37,12 @@ function maskInline(text: any) {
     taken.fill(1, from, to);
     found.push({ from, to, kind });
   };
+  // B-21：合并后的 list/quote 块先把行前缀占位，AI 输出必须按序原样带回。
+  for (const range of protectedRanges) {
+    const from = Math.max(0, Number(range?.from) || 0);
+    const to = Math.min(text.length, Number(range?.to) || 0);
+    claim(from, to, range?.kind ?? "prefix");
+  }
   for (const m of text.matchAll(/(?:^|\s)(\^[\w-]+)[ \t]*$/gm)) {
     const raw = m[1];
     claim((m.index ?? 0) + m[0].lastIndexOf(raw), (m.index ?? 0) + m[0].lastIndexOf(raw) + raw.length, "block-id");

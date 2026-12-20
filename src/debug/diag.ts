@@ -1,4 +1,14 @@
 var LOG_PATH = ".obsidian/plugins/color-format/diag.log";
+function diagLogPath(app: any = (globalThis as any).app) {
+  try {
+    const pluginDir = app?.plugins?.plugins?.["color-format"]?.manifest?.dir;
+    if (typeof pluginDir === "string" && pluginDir.trim()) return `${pluginDir.replace(/\\/g, "/").replace(/\/+$/, "")}/diag.log`;
+    const configDir = app?.vault?.configDir;
+    if (typeof configDir === "string" && configDir.trim()) return `${configDir.replace(/\\/g, "/").replace(/\/+$/, "")}/plugins/color-format/diag.log`;
+  } catch {
+  }
+  return LOG_PATH;
+}
 function pad(n: any, width: any = 2) {
   return String(n).padStart(width, "0");
 }
@@ -26,10 +36,25 @@ function diag(tag: any, detail: any = {}) {
 `;
   const app = (globalThis as any).app;
   try {
-    const write = app?.vault?.adapter?.append;
-    if (!write) return;
-    void write.call(app?.vault?.adapter, LOG_PATH, line).catch(() => {
-    });
+    const adapter = app?.vault?.adapter;
+    const path = diagLogPath(app);
+    // B-38：路径由宿主 manifest.dir/configDir 派生；旧宿主无 adapter.append 时回退 write。
+    if (typeof adapter?.append === "function") {
+      void adapter.append(path, line).catch(() => {
+      });
+      return;
+    }
+    if (typeof adapter?.write === "function") {
+      void (async () => {
+        let prev = "";
+        try {
+          if (typeof adapter.read === "function") prev = String((await adapter.read(path)) ?? "");
+        } catch {
+        }
+        await adapter.write(path, prev + line);
+      })().catch(() => {
+      });
+    }
   } catch {
   }
 }
@@ -38,4 +63,4 @@ function errText(e: any) {
   return String(e);
 }
 
-export { LOG_PATH, pad, stamp, fmt, diag, errText };
+export { LOG_PATH, diagLogPath, pad, stamp, fmt, diag, errText };

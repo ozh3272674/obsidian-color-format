@@ -38,7 +38,6 @@ var DEFAULT_SETTINGS = {
     modelList: []
   },
   maxTokens: 4096,
-  scope: "document",
   requireReview: true,
   detectChapterTitles: true,
   autoNumberHeadings: true,
@@ -64,10 +63,15 @@ function mergeSettings(raw: any) {
     // 兼容旧数据清理：仅删除入参中的明文 apiKey（迁移判据须由调用方在调用前捕获，见 main.loadSettings）
     delete legacyModel.apiKey;
   }
+  const rest = { ...s };
+  delete rest.scope;
+  delete rest._legacyPlaintextKeyRemoved;
   return {
     ...DEFAULT_SETTINGS,
-    ...s,
+    ...rest,
     model: pickModel(s.model),
+    // 11-2：章节标题保护作为内部固定机制（不再提供 UI 开关，旧配置 false 也不生效）
+    detectChapterTitles: true,
     features: { ...DEFAULT_FEATURES, ...s.features ?? {} },
     // 只保留合法的 key，丢弃已删除的功能名（老配置可能残留）
     oneClickPicks: Array.isArray(s.oneClickPicks) ? [...new Set(s.oneClickPicks.filter((k: any) => typeof k === "string"))].filter(

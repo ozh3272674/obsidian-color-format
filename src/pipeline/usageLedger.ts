@@ -1,4 +1,6 @@
 import { EMPTY_USAGE } from "./segment";
+var MAX_LEDGER_DAYS = 180;
+var MAX_LEDGER_ENTRIES_PER_DAY = 200;
 function localDay(d: any = /* @__PURE__ */ new Date()) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -18,8 +20,9 @@ function addToLedger(ledger: any, usage: any, at: any = /* @__PURE__ */ new Date
     output: usage.output,
     at: at.getTime()
   };
-  const entries = [...prev.entries ?? [], entry];
-  return {
+  // B-41：账本容量封顶（每天最多 N 条、保留最近 M 天），避免 usage.json 无限膨胀。
+  const entries = [...prev.entries ?? [], entry].slice(-MAX_LEDGER_ENTRIES_PER_DAY);
+  const next: any = {
     ...ledger,
     [key]: {
       input: prev.input + usage.input,
@@ -28,6 +31,9 @@ function addToLedger(ledger: any, usage: any, at: any = /* @__PURE__ */ new Date
       entries
     }
   };
+  const days = Object.keys(next).sort();
+  while (days.length > MAX_LEDGER_DAYS) delete next[days.shift()!];
+  return next;
 }
 function ledgerEntries(ledger: any) {
   const out: any[] = [];
@@ -66,9 +72,10 @@ function hasAnyEntry(u: any) {
 function sanitizeLedger(raw: any) {
   const out: any = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  const validDays = Object.keys(raw as Record<string, any>).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && isRealDay(k)).sort().slice(-MAX_LEDGER_DAYS);
+  const validSet = new Set(validDays);
   for (const [dayKey, v] of Object.entries(raw as Record<string, any>)) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) continue;
-    if (!isRealDay(dayKey)) continue;
+    if (!validSet.has(dayKey)) continue;
     if (!v || typeof v !== "object") continue;
     const o: any = v;
     const day: any = {
@@ -76,7 +83,7 @@ function sanitizeLedger(raw: any) {
       cachedInput: nonNeg(o.cachedInput),
       output: nonNeg(o.output)
     };
-    const entries = sanitizeEntries(o.entries);
+    const entries = sanitizeEntries(o.entries).slice(-MAX_LEDGER_ENTRIES_PER_DAY);
     if (entries.length > 0) day.entries = entries;
     out[dayKey] = day;
   }
@@ -110,4 +117,4 @@ function nonNeg(v: any) {
   return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
 }
 
-export { localDay, localMonth, addToLedger, ledgerEntries, untimedUsage, hasAnyEntry, sanitizeLedger, sanitizeEntries, isRealDay, nonNeg };
+export { MAX_LEDGER_DAYS, MAX_LEDGER_ENTRIES_PER_DAY, localDay, localMonth, addToLedger, ledgerEntries, untimedUsage, hasAnyEntry, sanitizeLedger, sanitizeEntries, isRealDay, nonNeg };

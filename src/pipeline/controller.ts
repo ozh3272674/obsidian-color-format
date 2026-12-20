@@ -3,7 +3,7 @@ import { chunkMaxChars, splitBlock } from "./budget";
 import { checkPlaceholders, maskInline, unmask } from "../struct/mask";
 import { revertParticleSubstitutions } from "../validate/deind";
 import { validatePreserved } from "../validate/core";
-import { describeDiffs, validateStructure } from "../validate/structure";
+import { countStructure, describeDiffs, validateStructure } from "../validate/structure";
 import { reflow } from "../struct/reflow";
 function prepare(text: any, opts: any = {}) {
   const plan = slice(text, { chapterTitles: opts.chapterTitles });
@@ -12,7 +12,13 @@ function prepare(text: any, opts: any = {}) {
   const skipped: any[] = [];
   for (const b of plan.blocks) {
     const raw = text.slice(b.from, b.to);
-    const m = maskInline(raw);
+    // B-21：合并行列前缀作为占位符交给 maskInline，防止模型改写列表/引用前缀。
+    const prefixRanges = (b.protectedRanges ?? []).map((r: any) => ({
+      from: r.from - b.from,
+      to: r.to - b.from,
+      kind: r.reason === "list-marker" ? "list-prefix" : "quote-prefix"
+    }));
+    const m = maskInline(raw, prefixRanges);
     if (!m.ok) {
       skipped.push({ blockIndex: b.index, reason: m.reason ?? "\u906E\u7F69\u5931\u8D25" });
       continue;
@@ -62,7 +68,10 @@ function finalize(prepared: any, results: any, opts: any = {}) {
   const replacements = /* @__PURE__ */ new Map();
   const accepted: any[] = [];
   const rejected: any[] = [];
-  for (const r of results) {
+  // B-33：同一 blockIndex 多次结果（重投）以后一次为准，避免 accepted 重复计数。
+  const uniqueResults = /* @__PURE__ */ new Map();
+  for (const r of results) uniqueResults.set(r.blockIndex, r);
+  for (const r of uniqueResults.values()) {
     const job = byIndex.get(r.blockIndex);
     if (!job) {
       rejected.push({ blockIndex: r.blockIndex, reason: "\u65E0\u5BF9\u5E94\u6B63\u6587\u5757" });
@@ -128,11 +137,13 @@ function attributeDocDiffs(prepared: any, accepted: any, replacements: any, diff
   if (diffs.length === 0 || accepted.length === 0) return null;
   const keys = new Set(diffs.map((d: any) => d.key));
   const suspects = /* @__PURE__ */ new Map();
+  // B-31：原文结构计数只算一次，避免每个通过块重复扫描全文。
+  const sourceCounts = countStructure(prepared.plan.source);
   for (const blockIndex of accepted) {
     const text = replacements.get(blockIndex);
     if (text === void 0) continue;
     const single = reflow(prepared.plan, /* @__PURE__ */ new Map([[blockIndex, text]]));
-    const check = validateStructure(prepared.plan.source, single.text);
+    const check = validateStructure(prepared.plan.source, single.text, [], false, sourceCounts);
     const hit = check.diffs.filter((d: any) => keys.has(d.key)).map((d: any) => d.key);
     if (hit.length > 0) suspects.set(blockIndex, hit);
   }

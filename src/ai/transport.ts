@@ -68,7 +68,8 @@ async function chat(req: any, fetcher: any, opts: any = {}) {
             `\u8F93\u51FA\u88AB max_tokens \u622A\u65AD\uFF08finish_reason=length\uFF0C\u4EC5\u8FD4\u56DE ${text.length} \u5B57\uFF09\u3002\u8BF7\u8C03\u9AD8\u300C\u5355\u6BB5\u8F93\u51FA\u4E0A\u9650\u300D\uFF0C\u6216\u5148\u9009\u4E2D\u8F83\u77ED\u7684\u4E00\u6BB5\u518D\u7F8E\u5316\u3002`
           );
           failureKind = "truncated";
-          continue;
+          // B-29：截断后重发完全相同请求（max_tokens 不变）必然再次截断，直接返回。
+          return { ok: false, error: lastError, attempts: attempt, status: res.status, failureKind };
         }
         const reasoning = msg?.reasoning_content;
         if (typeof text === "string" && text.length > 0) {
@@ -94,6 +95,7 @@ async function chat(req: any, fetcher: any, opts: any = {}) {
         if (res.status === 401 || res.status === 403) failureKind = "auth";
         else if (res.status === 429) failureKind = "rate-limit";
         else if (res.status >= 500) failureKind = "server";
+        else if (res.status >= 400) failureKind = "bad-request";
         if (res.status < 500 && res.status !== 429) {
           return { ok: false, error: lastError, attempts: attempt, status: res.status, failureKind };
         }

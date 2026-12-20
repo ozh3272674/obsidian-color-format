@@ -86,6 +86,48 @@ test("finalize/decideOutcome: 通过块生成写回 changes", () => {
   assert.ok(outcome.changes.length > 0);
 });
 
+test("B-21: 连续列表/引用行合并为一个块并保护行前缀", () => {
+  const src = "- 甲，乙\n> 丙。\n";
+  const plan = cf.slice(src);
+  assert.equal(plan.blocks.length, 1);
+  assert.equal(plan.source.slice(plan.blocks[0].from, plan.blocks[0].to), "- 甲，乙\n> 丙。");
+  const prepared = cf.prepare(src);
+  assert.equal(prepared.jobs.length, 1);
+  const job = prepared.jobs[0];
+  assert.equal(job.masked.includes("- "), false);
+  assert.equal(job.tokens.filter((t) => /prefix/.test(t.kind)).length, 2);
+  const out = job.masked.replace("，", "！").replace("。", "？");
+  const fin = cf.finalize(prepared, [{ blockIndex: job.blockIndex, output: out }]);
+  assert.equal(fin.structureOk, true);
+  assert.equal(fin.text, "- 甲！乙\n> 丙？\n");
+});
+
+test("B-30: 大文档仅中间改动时 diff 仍保持正确行号与增删数", () => {
+  const beforeLines = Array.from({ length: 2000 }, (_, i) => `行${i}`);
+  const afterLines = beforeLines.slice();
+  afterLines[1000] = "行1000改";
+  const r = cf.diffLines(beforeLines.join("\n") + "\n", afterLines.join("\n") + "\n");
+  assert.equal(r.added, 1);
+  assert.equal(r.removed, 1);
+  assert.equal(r.identical, false);
+  const del = r.lines.find((l) => l.kind === "del");
+  const add = r.lines.find((l) => l.kind === "add");
+  assert.equal(del.beforeLine, 1001);
+  assert.equal(add.afterLine, 1001);
+  assert.equal(r.lines[r.lines.length - 1].beforeLine, 2000);
+});
+
+test("B-33: finalize 同一 blockIndex 重复结果只计一次（以后一次为准）", () => {
+  const p = cf.prepare("正文。\n");
+  const idx = p.jobs[0].blockIndex;
+  const fin = cf.finalize(p, [
+    { blockIndex: idx, output: "完全不同的内容" },
+    { blockIndex: idx, output: "正文！" },
+  ]);
+  assert.equal(fin.structureOk, true);
+  assert.deepEqual(fin.accepted, [idx]);
+});
+
 test("decideOutcome: 无通过块返回 skip；有通过但无变化返回 no-change", () => {
   const p = cf.prepare("正文。\n");
   const none = cf.decideOutcome({

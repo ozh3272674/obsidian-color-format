@@ -783,6 +783,45 @@ test("B-12: rename 的 H1 在末行且无结尾换行时校验通过", () => {
   assert.equal(op.content, "# 第1章 标题");
 });
 
+test("B-22（裁决-01）: 区间批量文件名内含多章时按拆分执行", () => {
+  const src = ["# 第1章 开始", "", "正文一。", "", "# 第3章 结束", "", "正文三。", ""].join("\n");
+  const plan = planSingle("第1-3章.md", src);
+  assert.equal(plan.validation.ok, true, plan.validation.errors.join("; "));
+  assert.equal(plan.operations[0].kind, "split");
+  assert.deepEqual(plan.operations[0].outputs.map((o) => o.title), ["第1章 开始", "第3章 结束"]);
+});
+
+test("B-45: 备份失败时执行器中止，不写入、不删源", async () => {
+  const src = "# 第1章 开始\n\n新正文。\n\n# 第2章 继续\n\n新二。\n";
+  const plan = planSingle("作品/合集.md", src);
+  const files = new Map([["作品/合集.md", src]]);
+  let wrote = 0;
+  let trashed = 0;
+  const io = {
+    exists: async (p) => files.has(p),
+    readBytes: async (p) => bytesOf(files.get(p)),
+    writeFile: async () => { wrote += 1; },
+    trash: async () => { trashed += 1; },
+    backupFiles: async () => { throw new Error("disk full"); },
+    stageFiles: async () => { throw new Error("不应进入临时写入阶段"); },
+    cleanupStage: async () => {},
+  };
+  const report = await cf.executeOrganizerPlan(plan, io);
+  assert.equal(report.ok, false);
+  assert.equal(wrote, 0);
+  assert.equal(trashed, 0);
+  assert.equal(files.has("作品/合集.md"), true);
+});
+
+test("B-45: AI 辅助在未确认/无 Key 时拒绝，空任务不请求", async () => {
+  const empty = await cf.runOrganizerAiAssist({ aiTasks: [] }, {});
+  assert.equal(empty.used, false);
+  assert.equal(empty.requests, 0);
+  const task = { id: "t", sourcePath: "a.md", marker: "第1章", snippet: "正文" };
+  await assert.rejects(() => cf.runOrganizerAiAssist({ aiTasks: [task] }, { consentAccepted: false, apiKey: "sk-x" }), /发送范围/);
+  await assert.rejects(() => cf.runOrganizerAiAssist({ aiTasks: [task] }, { consentAccepted: true, apiKey: "" }), /API Key/);
+});
+
 test("organizer: 默认备份/临时目录迁出插件目录，备份清单改名 backup-manifest.json", async () => {
   assert.equal(cf.DEFAULT_ORGANIZER_BACKUP_DIR, "_backups/doc-organizer");
   assert.equal(cf.ORGANIZER_BACKUP_MANIFEST_NAME, "backup-manifest.json");

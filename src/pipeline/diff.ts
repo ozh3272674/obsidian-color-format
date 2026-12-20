@@ -6,37 +6,58 @@ function diffLines(before: any, after: any, opts: any = {}) {
   const a = splitForDiff(before);
   const b = splitForDiff(after);
   const norm = (s: any) => opts.ignoreWhitespace ? s.replace(/\s+/g, "") : s;
+  const na = a.map(norm);
+  const nb = b.map(norm);
   const n = a.length;
   const m = b.length;
-  const lcs = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
-  for (let i2 = n - 1; i2 >= 0; i2--) {
-    for (let j2 = m - 1; j2 >= 0; j2--) {
-      lcs[i2][j2] = norm(a[i2]) === norm(b[j2]) ? lcs[i2 + 1][j2 + 1] + 1 : Math.max(lcs[i2 + 1][j2], lcs[i2][j2 + 1]);
+  // B-30：先剔除相同前后缀，只对中间变化区做 LCS；大文档局部修改不再分配整篇 n×m 矩阵。
+  let pre = 0;
+  while (pre < n && pre < m && na[pre] === nb[pre]) pre++;
+  let suf = 0;
+  while (suf < n - pre && suf < m - pre && na[n - 1 - suf] === nb[m - 1 - suf]) suf++;
+  const midA = a.slice(pre, n - suf);
+  const midB = b.slice(pre, m - suf);
+  const midNA = na.slice(pre, n - suf);
+  const midNB = nb.slice(pre, m - suf);
+  const mn = midA.length;
+  const mm = midB.length;
+  const lcs = Array.from({ length: mn + 1 }, () => new Array(mm + 1).fill(0));
+  for (let i2 = mn - 1; i2 >= 0; i2--) {
+    for (let j2 = mm - 1; j2 >= 0; j2--) {
+      lcs[i2][j2] = midNA[i2] === midNB[j2] ? lcs[i2 + 1][j2 + 1] + 1 : Math.max(lcs[i2 + 1][j2], lcs[i2][j2 + 1]);
     }
   }
   const lines: any[] = [];
+  for (let k = 0; k < pre; k++) {
+    lines.push({ kind: "equal", beforeLine: k + 1, afterLine: k + 1, text: a[k] });
+  }
   let i = 0;
   let j = 0;
-  while (i < n && j < m) {
-    if (norm(a[i]) === norm(b[j])) {
-      lines.push({ kind: "equal", beforeLine: i + 1, afterLine: j + 1, text: a[i] });
+  while (i < mn && j < mm) {
+    if (midNA[i] === midNB[j]) {
+      lines.push({ kind: "equal", beforeLine: pre + i + 1, afterLine: pre + j + 1, text: midA[i] });
       i++;
       j++;
     } else if (lcs[i + 1][j] >= lcs[i][j + 1]) {
-      lines.push({ kind: "del", beforeLine: i + 1, afterLine: null, text: a[i] });
+      lines.push({ kind: "del", beforeLine: pre + i + 1, afterLine: null, text: midA[i] });
       i++;
     } else {
-      lines.push({ kind: "add", beforeLine: null, afterLine: j + 1, text: b[j] });
+      lines.push({ kind: "add", beforeLine: null, afterLine: pre + j + 1, text: midB[j] });
       j++;
     }
   }
-  while (i < n) {
-    lines.push({ kind: "del", beforeLine: i + 1, afterLine: null, text: a[i] });
+  while (i < mn) {
+    lines.push({ kind: "del", beforeLine: pre + i + 1, afterLine: null, text: midA[i] });
     i++;
   }
-  while (j < m) {
-    lines.push({ kind: "add", beforeLine: null, afterLine: j + 1, text: b[j] });
+  while (j < mm) {
+    lines.push({ kind: "add", beforeLine: null, afterLine: pre + j + 1, text: midB[j] });
     j++;
+  }
+  for (let k = 0; k < suf; k++) {
+    const bi = n - suf + k;
+    const ai = m - suf + k;
+    lines.push({ kind: "equal", beforeLine: bi + 1, afterLine: ai + 1, text: a[bi] });
   }
   let added = 0;
   let removed = 0;

@@ -1638,7 +1638,6 @@ var DEFAULT_SETTINGS = {
     modelList: []
   },
   maxTokens: 4096,
-  scope: "document",
   requireReview: true,
   detectChapterTitles: true,
   autoNumberHeadings: true,
@@ -1663,10 +1662,15 @@ function mergeSettings(raw) {
   if (legacyModel && "apiKey" in legacyModel) {
     delete legacyModel.apiKey;
   }
+  const rest = { ...s };
+  delete rest.scope;
+  delete rest._legacyPlaintextKeyRemoved;
   return {
     ...DEFAULT_SETTINGS,
-    ...s,
+    ...rest,
     model: pickModel(s.model),
+    // 11-2：章节标题保护作为内部固定机制（不再提供 UI 开关，旧配置 false 也不生效）
+    detectChapterTitles: true,
     features: { ...DEFAULT_FEATURES, ...s.features ?? {} },
     // 只保留合法的 key，丢弃已删除的功能名（老配置可能残留）
     oneClickPicks: Array.isArray(s.oneClickPicks) ? [...new Set(s.oneClickPicks.filter((k) => typeof k === "string"))].filter(
@@ -2881,6 +2885,16 @@ var PaletteStore = class {
 
 // src/debug/diag.ts
 var LOG_PATH = ".obsidian/plugins/color-format/diag.log";
+function diagLogPath(app = globalThis.app) {
+  try {
+    const pluginDir = app?.plugins?.plugins?.["color-format"]?.manifest?.dir;
+    if (typeof pluginDir === "string" && pluginDir.trim()) return `${pluginDir.replace(/\\/g, "/").replace(/\/+$/, "")}/diag.log`;
+    const configDir = app?.vault?.configDir;
+    if (typeof configDir === "string" && configDir.trim()) return `${configDir.replace(/\\/g, "/").replace(/\/+$/, "")}/plugins/color-format/diag.log`;
+  } catch {
+  }
+  return LOG_PATH;
+}
 function pad(n, width = 2) {
   return String(n).padStart(width, "0");
 }
@@ -2908,10 +2922,24 @@ function diag(tag, detail = {}) {
 `;
   const app = globalThis.app;
   try {
-    const write = app?.vault?.adapter?.append;
-    if (!write) return;
-    void write.call(app?.vault?.adapter, LOG_PATH, line).catch(() => {
-    });
+    const adapter = app?.vault?.adapter;
+    const path = diagLogPath(app);
+    if (typeof adapter?.append === "function") {
+      void adapter.append(path, line).catch(() => {
+      });
+      return;
+    }
+    if (typeof adapter?.write === "function") {
+      void (async () => {
+        let prev = "";
+        try {
+          if (typeof adapter.read === "function") prev = String(await adapter.read(path) ?? "");
+        } catch {
+        }
+        await adapter.write(path, prev + line);
+      })().catch(() => {
+      });
+    }
   } catch {
   }
 }
@@ -4196,6 +4224,15 @@ function featureWithPrompt(f) {
   if (f.engine !== "ai") return [head];
   return [head, featurePromptControl(f)];
 }
+function featurePickControl(f) {
+  return {
+    kind: "pick",
+    path: "oneClickPicks",
+    pickKey: f.key,
+    name: f.name,
+    desc: `\u52FE\u9009\u540E\u300C\u4E00\u952E\u7F8E\u5316\u300D\uFF08\u9009\u533A/\u6574\u7BC7\uFF09\u53EA\u6267\u884C\u52FE\u9009\u4E14\u5DF2\u542F\u7528\u7684\u5B50\u9879\uFF08${f.code}\uFF09\uFF1B\u5168\u90E8\u4E0D\u52FE\u9009 = \u4F7F\u7528\u5168\u90E8\u5DF2\u542F\u7528\u529F\u80FD\u3002`
+  };
+}
 var RULE_FEATURES = FEATURE_META.filter((f) => f.engine === "rule");
 var AI_FEATURES = FEATURE_META.filter((f) => f.engine === "ai");
 var PALETTE_RULE_CONTROLS = [
@@ -4417,7 +4454,7 @@ function buildLayout() {
               kind: "toggle",
               path: "autoNumberHeadings",
               name: "\u81EA\u52A8\u6807\u6CE8\u6807\u9898",
-              desc: "\u4E00\u952E\u7F8E\u5316\u65F6\uFF0C\u628A\u6B63\u6587\u91CC\u5E26\u7F16\u53F7\u7684\u884C\uFF08\u7B2CX\u7AE0 / \u4E00\u3001 / 1.1 / \uFF081\uFF09 / \u2460\uFF09\u81EA\u52A8\u8865\u6210\u6807\u9898\uFF0C\u6309\u5C42\u7EA7\u987A\u5E8F\u7ED9 h1\u3001h2\u2026\uFF1B\u4E0D\u8054\u7F51\u3001\u4E0D\u6D88\u8017 token\u3002\u6CE8\u610F\u4E0E\u4E0A\u9762\u7684\u300C\u7AE0\u8282\u6807\u9898\u4FDD\u62A4\u300D\u4E0D\u540C\uFF1A\u90A3\u4E00\u4E2A\u628A\u7AE0\u8282\u540D**\u4E0D\u53D1\u7ED9\u6A21\u578B**\uFF0C\u8FD9\u4E00\u4E2A\u628A\u5B83**\u5199\u6210\u6807\u9898**\u3002",
+              desc: "\u4E00\u952E\u7F8E\u5316\u65F6\uFF0C\u628A\u6B63\u6587\u91CC\u5E26\u7F16\u53F7\u7684\u884C\uFF08\u7B2CX\u7AE0 / \u4E00\u3001 / 1.1 / \uFF081\uFF09 / \u2460\uFF09\u81EA\u52A8\u8865\u6210\u6807\u9898\uFF0C\u6309\u5C42\u7EA7\u987A\u5E8F\u7ED9 h1\u3001h2\u2026\uFF1B\u4E0D\u8054\u7F51\u3001\u4E0D\u6D88\u8017 token\u3002\u6CE8\u610F\u4E0E\u5185\u90E8\u56FA\u5B9A\u7684\u300C\u7AE0\u8282\u6807\u9898\u4FDD\u62A4\u300D\u4E0D\u540C\uFF1A\u90A3\u4E00\u4E2A\u628A\u7AE0\u8282\u540D**\u4E0D\u53D1\u7ED9\u6A21\u578B**\uFF08\u4E0D\u63D0\u4F9B\u5F00\u5173\uFF09\uFF0C\u8FD9\u4E00\u4E2A\u628A\u5B83**\u5199\u6210\u6807\u9898**\u3002",
               risk: {
                 label: "\u4F1A\u6539\u539F\u6587",
                 detail: "\u7ED9\u5E26\u7F16\u53F7\u7684\u884C\u8865 `#`\uFF0C\u6807\u9898\u5C42\u7EA7\u4F1A\u53D8\uFF1B\u53EF\u5728\u300C\u4ECEh1\u5F00\u59CB\u300D\u65C1\u7684\u300C\u91CD\u7F6E\u300D\u91CC\u6539\u56DE\uFF0C\u6216 Ctrl+Z \u64A4\u9500\u3002"
@@ -4425,6 +4462,28 @@ function buildLayout() {
               after: "save"
             }
           ]
+        },
+        {
+          id: "typeset-review",
+          title: "\u5199\u56DE\u524D\u5BA1\u9605",
+          controls: [
+            {
+              kind: "toggle",
+              path: "requireReview",
+              name: "\u5199\u56DE\u524D\u5148\u5BA1\u9605",
+              desc: "\u9ED8\u8BA4\u5F00\u542F\uFF1AAI \u4E00\u952E\u7F8E\u5316\u5B8C\u6210\u540E\u5148\u6253\u5F00\u5BA1\u9605\u7A97\uFF0C\u7531\u4F60\u786E\u8BA4\u540E\u624D\u5199\u56DE\uFF1B\u5173\u95ED\u540E\u76F4\u63A5\u5199\u56DE\uFF08\u4ECD\u53EF\u6309 Ctrl+Z \u6574\u4F53\u64A4\u9500\uFF09\u3002",
+              after: "save"
+            }
+          ]
+        },
+        {
+          id: "typeset-oneclick",
+          title: "\u4E00\u952E\u7F8E\u5316\u5305\u542B\u9879",
+          collapsible: true,
+          defaultCollapsed: true,
+          summary: `${FEATURE_META.length} \u9879 \xB7 \u7A7A\u9009=\u5168\u90E8\u542F\u7528\u9879`,
+          desc: "\u63A7\u5236\u300C\u4E00\u952E\u7F8E\u5316\u300D/\u9009\u533A\u7F8E\u5316 / \u6574\u7BC7\u7F8E\u5316\u6267\u884C\u54EA\u4E9B\u5B50\u4EFB\u52A1\uFF1B\u8FD9\u91CC\u53EA\u51B3\u5B9A\u5305\u542B\u9879\uFF0C\u529F\u80FD\u672C\u8EAB\u4ECD\u9700\u5728\u4E0B\u9762\u300C\u7EAF\u89C4\u5219\u5B9E\u73B0\u300D\u300C\u4F9D\u8D56 AI \u53C2\u4E0E\u300D\u4E2D\u542F\u7528\u3002",
+          controls: FEATURE_META.map(featurePickControl)
         },
         {
           id: "typeset-ai",
@@ -4889,6 +4948,8 @@ function describeTier(tier, currency = "CNY") {
 }
 
 // src/pipeline/usageLedger.ts
+var MAX_LEDGER_DAYS = 180;
+var MAX_LEDGER_ENTRIES_PER_DAY = 200;
 function localDay(d = /* @__PURE__ */ new Date()) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -4908,8 +4969,8 @@ function addToLedger(ledger, usage, at = /* @__PURE__ */ new Date()) {
     output: usage.output,
     at: at.getTime()
   };
-  const entries = [...prev.entries ?? [], entry];
-  return {
+  const entries = [...prev.entries ?? [], entry].slice(-MAX_LEDGER_ENTRIES_PER_DAY);
+  const next = {
     ...ledger,
     [key]: {
       input: prev.input + usage.input,
@@ -4918,6 +4979,9 @@ function addToLedger(ledger, usage, at = /* @__PURE__ */ new Date()) {
       entries
     }
   };
+  const days = Object.keys(next).sort();
+  while (days.length > MAX_LEDGER_DAYS) delete next[days.shift()];
+  return next;
 }
 function ledgerEntries(ledger) {
   const out = [];
@@ -4956,9 +5020,10 @@ function hasAnyEntry(u) {
 function sanitizeLedger(raw) {
   const out = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  const validDays = Object.keys(raw).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && isRealDay(k)).sort().slice(-MAX_LEDGER_DAYS);
+  const validSet = new Set(validDays);
   for (const [dayKey, v] of Object.entries(raw)) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) continue;
-    if (!isRealDay(dayKey)) continue;
+    if (!validSet.has(dayKey)) continue;
     if (!v || typeof v !== "object") continue;
     const o = v;
     const day = {
@@ -4966,7 +5031,7 @@ function sanitizeLedger(raw) {
       cachedInput: nonNeg(o.cachedInput),
       output: nonNeg(o.output)
     };
-    const entries = sanitizeEntries(o.entries);
+    const entries = sanitizeEntries(o.entries).slice(-MAX_LEDGER_ENTRIES_PER_DAY);
     if (entries.length > 0) day.entries = entries;
     out[dayKey] = day;
   }
@@ -5282,6 +5347,7 @@ function formatUpdatedAt(iso) {
 
 // src/settings/tab.ts
 var obsidian2 = __toESM(require("obsidian"));
+var INPUT_DEBOUNCE_MS = 400;
 var FormatSettingTab = class extends obsidian2.PluginSettingTab {
   plugin;
   activeTab = DEFAULT_TAB;
@@ -5297,6 +5363,8 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
   openPrompts = /* @__PURE__ */ new Set();
   /** 用户显式点过折叠头的分节（只在内存里：描述"动过没有"，不是配置） */
   sectionExplicit = /* @__PURE__ */ new Set();
+  /** B-36：文本/密码/文本域输入防抖（避免逐字符整份写盘）。 */
+  commitTimers = /* @__PURE__ */ new Map();
   constructor(app, plugin) {
     super(app, plugin);
     this.plugin = plugin;
@@ -5435,14 +5503,29 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
     for (const tab of tabs) {
       const btn = bar.createEl("button", { cls: "cf-settings__tab", text: tab.title });
       btn.setAttribute("role", "tab");
+      btn.setAttribute("id", `cf-tab-${tab.id}`);
       btn.setAttribute("data-tab", tab.id);
       btn.setAttribute("aria-controls", `cf-panel-${tab.id}`);
+      btn.setAttribute("tabindex", "-1");
       btn.addEventListener("click", () => this.activate(nav, panels, tab.id));
+      btn.addEventListener("keydown", (ev) => {
+        let next = nav.indexOf(btn);
+        if (ev.key === "ArrowRight") next = (next + 1) % nav.length;
+        else if (ev.key === "ArrowLeft") next = (next - 1 + nav.length) % nav.length;
+        else if (ev.key === "Home") next = 0;
+        else if (ev.key === "End") next = nav.length - 1;
+        else return;
+        ev.preventDefault?.();
+        const target = nav[next];
+        this.activate(nav, panels, target.getAttribute("data-tab"));
+        target.focus?.();
+      });
       nav.push(btn);
       const panel = body.createDiv({ cls: "cf-settings__panel" });
       panel.setAttribute("role", "tabpanel");
       panel.setAttribute("data-tab", tab.id);
       panel.setAttribute("id", `cf-panel-${tab.id}`);
+      panel.setAttribute("aria-labelledby", `cf-tab-${tab.id}`);
       panels.push(panel);
     }
     return { nav, panels };
@@ -5453,6 +5536,7 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
       const isActive = btn.getAttribute("data-tab") === id;
       btn.toggleClass("is-active", isActive);
       btn.setAttribute("aria-selected", isActive ? "true" : "false");
+      btn.setAttribute("tabindex", isActive ? "0" : "-1");
       const panel = panels[i];
       if (!panel) return;
       if (isActive) panel.removeAttribute("hidden");
@@ -5762,13 +5846,6 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
           });
         });
         break;
-      case "slider":
-        row.addSlider(
-          (s) => s.setLimits(spec.min ?? 0, spec.max ?? 1, spec.step ?? 0.01).setValue(Number(current)).setDynamicTooltip().onChange(async (v) => {
-            await this.commit(spec, v);
-          })
-        );
-        break;
       case "number":
         row.addText((t) => {
           t.inputEl.type = "number";
@@ -5790,8 +5867,8 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
         row.addTextArea((t) => {
           if (spec.placeholder) t.setPlaceholder(spec.placeholder);
           t.inputEl.rows = spec.rows ?? 6;
-          t.setValue(String(current ?? "")).onChange(async (v) => {
-            await this.commit(spec, v.slice(0, MAX_SKILL_CHARS));
+          t.setValue(String(current ?? "")).onChange((v) => {
+            this.scheduleCommit(spec, v.slice(0, MAX_SKILL_CHARS));
           });
         });
         break;
@@ -5805,8 +5882,8 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
             t.inputEl.addClass("cf-input--locked");
             row.nameEl?.addClass("is-locked");
           }
-          t.setValue(String(current)).onChange(async (v) => {
-            await this.commit(spec, v.trim());
+          t.setValue(String(current)).onChange((v) => {
+            this.scheduleCommit(spec, v.trim());
           });
         });
       }
@@ -6020,6 +6097,16 @@ var FormatSettingTab = class extends obsidian2.PluginSettingTab {
    * 绝大多数控件读 `settings`；`readerPalette.*` 那一组住在 paletteState 里，
    * 单独分流。两处都返回「界面该显示的值」，渲染器不必知道值从哪来。
    */
+  scheduleCommit(spec, value) {
+    const key = String(spec.path ?? spec.name ?? "");
+    const prev = this.commitTimers.get(key);
+    if (prev !== void 0) window.clearTimeout(prev);
+    const timer = window.setTimeout(() => {
+      this.commitTimers.delete(key);
+      void this.commit(spec, value);
+    }, INPUT_DEBOUNCE_MS);
+    this.commitTimers.set(key, timer);
+  }
   valueOf(path) {
     if (PALETTE_PATHS.has(path)) {
       if (path === "readerPalette.crossLine") return this.plugin.paletteState.crossLine !== false;
@@ -6242,7 +6329,8 @@ var StatusProgress = class {
   describeUsageShort() {
     const u = this.usage;
     if (u.input + u.cachedInput + u.output === 0) return "";
-    return describeUsage(u, this.opts.price);
+    const price = typeof this.opts.price === "function" ? this.opts.price() : this.opts.price;
+    return describeUsage(u, price);
   }
 };
 
@@ -6261,6 +6349,10 @@ function writeStoredKey(store, key) {
   if (!store) return false;
   try {
     store.setSecret(API_KEY_SECRET_ID, key);
+    if (typeof store.getSecret === "function") {
+      const back = store.getSecret(API_KEY_SECRET_ID);
+      if (typeof back !== "string" || back !== key) return false;
+    }
     return true;
   } catch {
     return false;
@@ -6571,6 +6663,24 @@ function slice(text, opts = {}) {
       continue;
     }
     if (ln.kind === "quote" || ln.kind === "list") {
+      let j = i;
+      const protectedRanges = [{ from: ln.start, to: ln.peelEnd, reason: ln.reason }];
+      while (j + 1 < lines.length) {
+        const next = lines[j + 1];
+        if (next.kind !== "quote" && next.kind !== "list") break;
+        if (next.end - ln.start > MAX_BLOCK_CHARS) break;
+        j += 1;
+        protectedRanges.push({ from: next.start, to: next.peelEnd, reason: next.reason });
+      }
+      if (j > i) {
+        const last = lines[j];
+        const index = blocks.length;
+        blocks.push({ index, spanIndex: spans.length, from: ln.start, to: last.end, lineStart: i, lineEnd: j, protectedRanges });
+        spans.push({ kind: "body", from: ln.start, to: last.end, blockIndex: index });
+        pushProtected(last.end, last.endWithNewline, "gap");
+        i = j + 1;
+        continue;
+      }
       pushProtected(ln.start, ln.peelEnd, ln.reason);
       pushBody(ln.peelEnd, ln.end, i, i);
       pushProtected(ln.end, ln.endWithNewline, "gap");
@@ -6675,7 +6785,7 @@ var RULES = [
   // 标签
   { kind: "tag", re: /(?<![\p{L}\p{N}_#])#[\p{L}\p{N}_/-]+/gu }
 ];
-function maskInline(text) {
+function maskInline(text, protectedRanges = []) {
   const taken = new Uint8Array(text.length);
   const found = [];
   const claim = (from, to, kind) => {
@@ -6684,6 +6794,11 @@ function maskInline(text) {
     taken.fill(1, from, to);
     found.push({ from, to, kind });
   };
+  for (const range2 of protectedRanges) {
+    const from = Math.max(0, Number(range2?.from) || 0);
+    const to = Math.min(text.length, Number(range2?.to) || 0);
+    claim(from, to, range2?.kind ?? "prefix");
+  }
   for (const m of text.matchAll(/(?:^|\s)(\^[\w-]+)[ \t]*$/gm)) {
     const raw = m[1];
     claim((m.index ?? 0) + m[0].lastIndexOf(raw), (m.index ?? 0) + m[0].lastIndexOf(raw) + raw.length, "block-id");
@@ -6980,9 +7095,9 @@ function countStructure(text) {
   }
   return counts;
 }
-function diffStructure(before, after, ignoreKeys = [], allowMergedHardBreak = false) {
+function diffStructure(before, after, ignoreKeys = [], allowMergedHardBreak = false, beforeCounts = null) {
   const skip = new Set(ignoreKeys);
-  const a = countStructure(before);
+  const a = beforeCounts ?? countStructure(before);
   const b = countStructure(after);
   const keys = /* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)]);
   const diffs = [];
@@ -6996,8 +7111,8 @@ function diffStructure(before, after, ignoreKeys = [], allowMergedHardBreak = fa
   }
   return diffs;
 }
-function validateStructure(before, after, ignoreKeys = [], allowMergedHardBreak = false) {
-  const diffs = diffStructure(before, after, ignoreKeys, allowMergedHardBreak);
+function validateStructure(before, after, ignoreKeys = [], allowMergedHardBreak = false, beforeCounts = null) {
+  const diffs = diffStructure(before, after, ignoreKeys, allowMergedHardBreak, beforeCounts);
   return { ok: diffs.length === 0, diffs };
 }
 function describeDiffs(diffs) {
@@ -7034,7 +7149,12 @@ function prepare(text, opts = {}) {
   const skipped = [];
   for (const b of plan.blocks) {
     const raw = text.slice(b.from, b.to);
-    const m = maskInline(raw);
+    const prefixRanges = (b.protectedRanges ?? []).map((r) => ({
+      from: r.from - b.from,
+      to: r.to - b.from,
+      kind: r.reason === "list-marker" ? "list-prefix" : "quote-prefix"
+    }));
+    const m = maskInline(raw, prefixRanges);
     if (!m.ok) {
       skipped.push({ blockIndex: b.index, reason: m.reason ?? "\u906E\u7F69\u5931\u8D25" });
       continue;
@@ -7084,7 +7204,9 @@ function finalize(prepared, results, opts = {}) {
   const replacements = /* @__PURE__ */ new Map();
   const accepted = [];
   const rejected = [];
-  for (const r of results) {
+  const uniqueResults = /* @__PURE__ */ new Map();
+  for (const r of results) uniqueResults.set(r.blockIndex, r);
+  for (const r of uniqueResults.values()) {
     const job = byIndex.get(r.blockIndex);
     if (!job) {
       rejected.push({ blockIndex: r.blockIndex, reason: "\u65E0\u5BF9\u5E94\u6B63\u6587\u5757" });
@@ -7150,11 +7272,12 @@ function attributeDocDiffs(prepared, accepted, replacements, diffs) {
   if (diffs.length === 0 || accepted.length === 0) return null;
   const keys = new Set(diffs.map((d) => d.key));
   const suspects = /* @__PURE__ */ new Map();
+  const sourceCounts = countStructure(prepared.plan.source);
   for (const blockIndex of accepted) {
     const text = replacements.get(blockIndex);
     if (text === void 0) continue;
     const single = reflow(prepared.plan, /* @__PURE__ */ new Map([[blockIndex, text]]));
-    const check = validateStructure(prepared.plan.source, single.text);
+    const check = validateStructure(prepared.plan.source, single.text, [], false, sourceCounts);
     const hit = check.diffs.filter((d) => keys.has(d.key)).map((d) => d.key);
     if (hit.length > 0) suspects.set(blockIndex, hit);
   }
@@ -7238,7 +7361,15 @@ var ReportModal = class extends obsidian4.Modal {
     contentEl.createEl("pre", { text: this.body, cls: "cf-report__body" });
     new obsidian4.Setting(contentEl).addButton(
       (b) => b.setButtonText("\u590D\u5236").onClick(async () => {
-        await navigator.clipboard.writeText(this.body);
+        try {
+          if (typeof navigator === "undefined" || !navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
+            throw new Error("\u5F53\u524D\u73AF\u5883\u4E0D\u652F\u6301\u526A\u8D34\u677F");
+          }
+          await navigator.clipboard.writeText(this.body);
+          new obsidian4.Notice("\u5DF2\u590D\u5236\u62A5\u544A\u5185\u5BB9");
+        } catch (e) {
+          new obsidian4.Notice(`\u590D\u5236\u5931\u8D25\uFF1A${e instanceof Error ? e.message : String(e)}`);
+        }
       })
     ).addButton((b) => b.setButtonText("\u5173\u95ED").setCta().onClick(() => this.close()));
   }
@@ -7772,7 +7903,7 @@ async function chat(req, fetcher, opts = {}) {
             `\u8F93\u51FA\u88AB max_tokens \u622A\u65AD\uFF08finish_reason=length\uFF0C\u4EC5\u8FD4\u56DE ${text.length} \u5B57\uFF09\u3002\u8BF7\u8C03\u9AD8\u300C\u5355\u6BB5\u8F93\u51FA\u4E0A\u9650\u300D\uFF0C\u6216\u5148\u9009\u4E2D\u8F83\u77ED\u7684\u4E00\u6BB5\u518D\u7F8E\u5316\u3002`
           );
           failureKind = "truncated";
-          continue;
+          return { ok: false, error: lastError, attempts: attempt, status: res.status, failureKind };
         }
         const reasoning = msg?.reasoning_content;
         if (typeof text === "string" && text.length > 0) {
@@ -7798,6 +7929,7 @@ async function chat(req, fetcher, opts = {}) {
         if (res.status === 401 || res.status === 403) failureKind = "auth";
         else if (res.status === 429) failureKind = "rate-limit";
         else if (res.status >= 500) failureKind = "server";
+        else if (res.status >= 400) failureKind = "bad-request";
         if (res.status < 500 && res.status !== 429) {
           return { ok: false, error: lastError, attempts: attempt, status: res.status, failureKind };
         }
@@ -8122,11 +8254,14 @@ async function runPipeline(prepared, opts) {
       blocks: [...rejectReasonByBlock.keys()].filter((i) => !acceptedSoFar.has(i) && !errorByBlock.has(i)).length,
       reasons: [...rejectReasonByBlock.entries()].filter(([i]) => !acceptedSoFar.has(i) && !errorByBlock.has(i)).slice(0, 8).map(([i, r]) => `#${i} ${r}`)
     });
+    const unitCountByBlock = /* @__PURE__ */ new Map();
+    for (const u of units) unitCountByBlock.set(u.job.blockIndex, (unitCountByBlock.get(u.job.blockIndex) ?? 0) + 1);
     for (let round = 1; round <= retryRejected; round++) {
       const pending = /* @__PURE__ */ new Map();
       for (const unit of units) {
         const idx = unit.job.blockIndex;
         if (acceptedSoFar.has(idx) || errorByBlock.has(idx)) continue;
+        if ((unitCountByBlock.get(idx) ?? 0) > 1) continue;
         if (!rejectReasonByBlock.has(idx)) continue;
         if (!pending.has(idx)) pending.set(idx, unit);
       }
@@ -8276,37 +8411,57 @@ function diffLines(before, after, opts = {}) {
   const a = splitForDiff(before);
   const b = splitForDiff(after);
   const norm = (s) => opts.ignoreWhitespace ? s.replace(/\s+/g, "") : s;
+  const na = a.map(norm);
+  const nb = b.map(norm);
   const n = a.length;
   const m = b.length;
-  const lcs = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
-  for (let i2 = n - 1; i2 >= 0; i2--) {
-    for (let j2 = m - 1; j2 >= 0; j2--) {
-      lcs[i2][j2] = norm(a[i2]) === norm(b[j2]) ? lcs[i2 + 1][j2 + 1] + 1 : Math.max(lcs[i2 + 1][j2], lcs[i2][j2 + 1]);
+  let pre = 0;
+  while (pre < n && pre < m && na[pre] === nb[pre]) pre++;
+  let suf = 0;
+  while (suf < n - pre && suf < m - pre && na[n - 1 - suf] === nb[m - 1 - suf]) suf++;
+  const midA = a.slice(pre, n - suf);
+  const midB = b.slice(pre, m - suf);
+  const midNA = na.slice(pre, n - suf);
+  const midNB = nb.slice(pre, m - suf);
+  const mn = midA.length;
+  const mm = midB.length;
+  const lcs = Array.from({ length: mn + 1 }, () => new Array(mm + 1).fill(0));
+  for (let i2 = mn - 1; i2 >= 0; i2--) {
+    for (let j2 = mm - 1; j2 >= 0; j2--) {
+      lcs[i2][j2] = midNA[i2] === midNB[j2] ? lcs[i2 + 1][j2 + 1] + 1 : Math.max(lcs[i2 + 1][j2], lcs[i2][j2 + 1]);
     }
   }
   const lines = [];
+  for (let k = 0; k < pre; k++) {
+    lines.push({ kind: "equal", beforeLine: k + 1, afterLine: k + 1, text: a[k] });
+  }
   let i = 0;
   let j = 0;
-  while (i < n && j < m) {
-    if (norm(a[i]) === norm(b[j])) {
-      lines.push({ kind: "equal", beforeLine: i + 1, afterLine: j + 1, text: a[i] });
+  while (i < mn && j < mm) {
+    if (midNA[i] === midNB[j]) {
+      lines.push({ kind: "equal", beforeLine: pre + i + 1, afterLine: pre + j + 1, text: midA[i] });
       i++;
       j++;
     } else if (lcs[i + 1][j] >= lcs[i][j + 1]) {
-      lines.push({ kind: "del", beforeLine: i + 1, afterLine: null, text: a[i] });
+      lines.push({ kind: "del", beforeLine: pre + i + 1, afterLine: null, text: midA[i] });
       i++;
     } else {
-      lines.push({ kind: "add", beforeLine: null, afterLine: j + 1, text: b[j] });
+      lines.push({ kind: "add", beforeLine: null, afterLine: pre + j + 1, text: midB[j] });
       j++;
     }
   }
-  while (i < n) {
-    lines.push({ kind: "del", beforeLine: i + 1, afterLine: null, text: a[i] });
+  while (i < mn) {
+    lines.push({ kind: "del", beforeLine: pre + i + 1, afterLine: null, text: midA[i] });
     i++;
   }
-  while (j < m) {
-    lines.push({ kind: "add", beforeLine: null, afterLine: j + 1, text: b[j] });
+  while (j < mm) {
+    lines.push({ kind: "add", beforeLine: null, afterLine: pre + j + 1, text: midB[j] });
     j++;
+  }
+  for (let k = 0; k < suf; k++) {
+    const bi = n - suf + k;
+    const ai = m - suf + k;
+    lines.push({ kind: "equal", beforeLine: bi + 1, afterLine: ai + 1, text: a[bi] });
   }
   let added = 0;
   let removed = 0;
@@ -9506,6 +9661,11 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
   balanceInFlight = false;
   /** 自动刷新定时器 id；null = 没开 */
   balanceTimer = null;
+  /** B-25：启动余额查询 8 秒定时器；必须在 onunload 清理 */
+  startupBalanceTimer = null;
+  /** B-35：读盘/写盘串行队列，避免设置与配色互相用旧快照覆盖 */
+  writeChain = Promise.resolve();
+  paletteReady = false;
   /**
    * A 族配色状态（9 个色位 × 亮/暗 + 开关 + 命名方案）。
    *
@@ -9527,6 +9687,7 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
     try {
       this.paletteStore = new PaletteStore(this);
       this.paletteState = await this.paletteStore.read();
+      this.paletteReady = true;
       diag("palette: \u914D\u8272\u52A0\u8F7D\u5B8C\u6210", { presets: this.paletteState.presets.length });
     } catch (e) {
       diag("palette: \u914D\u8272\u52A0\u8F7D\u5931\u8D25\uFF08\u7528\u9ED8\u8BA4\u8272\u677F\u7EE7\u7EED\uFF09", { error: errText(e) });
@@ -9582,7 +9743,8 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
       const el = this.addStatusBarItem();
       this.statusProgress = new StatusProgress({
         onStop: () => diag("statusbar: \u7528\u6237\u8BF7\u6C42\u505C\u6B62", {}),
-        price: this.settings.tokenPrice
+        // B-34：与设置页/运行提示统一走 resolvePrice + 当前峰谷价。
+        price: () => this.currentUsagePrice()
       });
       this.statusProgress.mount(el);
       this.register(() => this.statusProgress?.finish());
@@ -9598,11 +9760,33 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
       window.clearInterval(this.balanceTimer);
       this.balanceTimer = null;
     }
+    if (this.startupBalanceTimer !== null) {
+      window.clearTimeout(this.startupBalanceTimer);
+      this.startupBalanceTimer = null;
+    }
+    try {
+      this.app?.workspace?.detachLeavesOfType?.(VIEW_TYPE_PREVIEW);
+    } catch {
+    }
+  }
+  /** B-34：当前时段实际生效单价（手工覆盖优先，否则模型价格表 + 峰谷）。 */
+  currentUsagePrice() {
+    const price = resolvePrice({ model: this.settings.model.model, manual: this.settings.tokenPrice });
+    if (price.source === "none") return NO_PRICE;
+    return priceInBand(price, bandAt(/* @__PURE__ */ new Date())) ?? NO_PRICE;
+  }
+  /** B-35：所有 data.json 写入走串行队列，避免设置/配色并发写互相覆盖。 */
+  enqueueWrite(fn) {
+    const run = () => Promise.resolve().then(fn);
+    const p = this.writeChain.then(run, run);
+    this.writeChain = p.catch(() => {
+    });
+    return p;
   }
   /** 配色状态落盘：只改 data.json 里的 readerPalette 一块，其余键原样保留 */
   async savePaletteState() {
     try {
-      await this.paletteStore?.write(this.paletteState);
+      await this.enqueueWrite(() => this.paletteStore?.write(this.paletteState));
     } catch (e) {
       diag("palette: \u914D\u8272\u4FDD\u5B58\u5931\u8D25", { error: errText(e) });
     }
@@ -9684,9 +9868,12 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
    * 借这一处同时落两处（配置 + 密钥），调用方不用记得「还要存 Key」。
    */
   async saveSettings() {
-    await this.saveData(toDiskShape(this.settings));
-    await this.paletteStore?.write(this.paletteState);
-    this.persistApiKey();
+    return this.enqueueWrite(async () => {
+      const shape = toDiskShape(this.settings);
+      if (this.paletteReady) shape.readerPalette = toPaletteDiskShape(this.paletteState);
+      await this.saveData(shape);
+      this.persistApiKey();
+    });
   }
   // ---------------- H14 扩展：账本与余额 ----------------
   /** 账本与余额快照的落盘文件（插件目录下） */
@@ -9793,9 +9980,14 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
   }
   /** 启动时查一次（设置项开启时）——延迟 8 秒，别和 Obsidian 自己的启动抢带宽 */
   scheduleStartupBalance() {
+    if (this.startupBalanceTimer !== null) {
+      window.clearTimeout(this.startupBalanceTimer);
+      this.startupBalanceTimer = null;
+    }
     if (!this.settings.balanceRefreshOnStart) return;
     if (!this.settings.model.apiKey.trim()) return;
-    window.setTimeout(() => {
+    this.startupBalanceTimer = window.setTimeout(() => {
+      this.startupBalanceTimer = null;
       void this.refreshBalance({ manual: false });
     }, 8e3);
   }
@@ -10220,13 +10412,25 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
     const u = result.usage;
     if (u.input + u.cachedInput + u.output === 0) return "";
     void this.recordUsage(u);
-    return `\u7D2F\u8BA1\u6D88\u8017 Token\uFF1A${describeUsage(u, this.settings.tokenPrice)}`;
+    return `\u7D2F\u8BA1\u6D88\u8017 Token\uFF1A${describeUsage(u, this.currentUsagePrice())}`;
   }
   openSettings(tab = "ai") {
     const setting = this.app.setting;
     this.settingTab?.focusTab(tab);
-    setting?.open();
-    setting?.openTabById("color-format");
+    if (!setting || typeof setting.open !== "function") {
+      diag("settings: \u65E0\u6CD5\u81EA\u52A8\u6253\u5F00\u8BBE\u7F6E\u9875", { available: Boolean(setting) });
+      new obsidian9.Notice("\u65E0\u6CD5\u81EA\u52A8\u6253\u5F00\u8BBE\u7F6E\u9875\uFF0C\u8BF7\u624B\u52A8\u6253\u5F00\u300C\u8BBE\u7F6E \u2192 color-format\u300D");
+      return;
+    }
+    setting.open();
+    if (typeof setting.openTabById === "function") {
+      try {
+        setting.openTabById("color-format");
+      } catch (e) {
+        diag("settings: openTabById \u5931\u8D25", { error: errText(e) });
+        new obsidian9.Notice("\u5DF2\u6253\u5F00\u8BBE\u7F6E\u9875\uFF0C\u8BF7\u624B\u52A8\u9009\u62E9 color-format");
+      }
+    }
   }
 };
 function applyChangesWithPreflight(app, file, editor, changes, baseOffset = 0) {
@@ -10275,7 +10479,8 @@ async function runLocalFormat(plugin, preset, editor, hasSelection, selection, s
 var KIND_ADVICE = {
   auth: "API Key \u65E0\u6548\u6216\u5DF2\u8FC7\u671F\u3002\u8BF7\u5230\u300C\u8BBE\u7F6E \u2192 color-format \u2192 API Key\u300D\u91CD\u65B0\u586B\u5199\u5E76\u70B9\u300C\u68C0\u6D4B\u300D\u3002",
   "rate-limit": "\u89E6\u53D1\u4E86\u670D\u52A1\u5546\u9650\u6D41\u3002\u7B49 1\u20132 \u5206\u949F\u518D\u8BD5\uFF0C\u6216\u628A\u300C\u5355\u6BB5\u8F93\u51FA\u4E0A\u9650\u300D\u8C03\u5C0F\u4EE5\u51CF\u5C11\u8BF7\u6C42\u91CF\u3002",
-  timeout: "\u8BF7\u6C42\u8D85\u65F6\uFF08\u670D\u52A1\u7AEF 60 \u79D2\u65E0\u54CD\u5E94\uFF09\u3002\u8BF7\u68C0\u67E5\u7F51\u7EDC\uFF1B\u82E5\u7B14\u8BB0\u5F88\u957F\uFF0C\u5148\u9009\u4E2D\u4E00\u6BB5\u518D\u5355\u72EC\u7F8E\u5316\u3002",
+  "bad-request": "\u8BF7\u6C42\u88AB\u670D\u52A1\u7AEF\u62D2\u7EDD\uFF084xx\uFF09\uFF1A\u8BF7\u68C0\u67E5\u63A5\u53E3\u5730\u5740\u3001\u6A21\u578B\u540D\u4E0E\u8BF7\u6C42\u53C2\u6570\u662F\u5426\u6B63\u786E\u3002",
+  timeout: "\u8BF7\u6C42\u8D85\u65F6\uFF08\u670D\u52A1\u7AEF " + Math.round(REQUEST_TIMEOUT_MS / 1e3) + " \u79D2\u65E0\u54CD\u5E94\uFF09\u3002\u8BF7\u68C0\u67E5\u7F51\u7EDC\uFF1B\u82E5\u7B14\u8BB0\u5F88\u957F\uFF0C\u5148\u9009\u4E2D\u4E00\u6BB5\u518D\u5355\u72EC\u7F8E\u5316\u3002",
   network: "\u7F51\u7EDC\u8FDE\u63A5\u5931\u8D25\u3002\u8BF7\u68C0\u67E5\u80FD\u5426\u8BBF\u95EE\u63A5\u53E3\u5730\u5740\uFF0C\u4EE5\u53CA\u4EE3\u7406/VPN \u8BBE\u7F6E\u3002",
   server: "\u670D\u52A1\u7AEF\u8FD4\u56DE 5xx\u3002\u8FD9\u662F\u5BF9\u65B9\u7684\u95EE\u9898\uFF0C\u7B49\u51E0\u5206\u949F\u518D\u8BD5\u3002",
   "bad-response": '\u670D\u52A1\u7AEF\u8FD4\u56DE\u4E86\u65E0\u6CD5\u89E3\u6790\u7684\u5185\u5BB9\u3002\u82E5\u63D0\u793A"\u53EA\u8F93\u51FA\u4E86\u601D\u8003\u8FC7\u7A0B"\uFF0C\u8BF7\u6362\u7528\u975E\u63A8\u7406\u6A21\u578B\uFF08\u5982 deepseek-chat\uFF09\u3002',

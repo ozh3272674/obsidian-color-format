@@ -10076,7 +10076,8 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
   }
   async loadSettings() {
     const raw = await this.loadData();
-    const hadPlaintextKey = Boolean(raw?.model && Object.prototype.hasOwnProperty.call(raw.model, "apiKey"));
+    const legacyPlainKey = typeof raw?.model?.apiKey === "string" ? raw.model.apiKey.trim() : "";
+    const hadPlaintextKey = legacyPlainKey.length > 0;
     this.settings = mergeSettings(raw);
     if (hadPlaintextKey) {
       await this.saveSettings();
@@ -10090,14 +10091,19 @@ var ColorFormatPlugin = class extends obsidian9.Plugin {
    *
    * 抽成独立方法：设置页「删除」后需要重新同步一次，
    * 两处各写一遍读取逻辑必然漂移。
+   *
+   * 2026-12-20：成功恢复时置 keyVerified = true —— 系统密钥库里保存的 Key 视为上次已验证过的
+   * 已保存状态，重开 Obsidian 后输入框保持只读（符合 docs D7），无需重新填写或再点「检测」。
    */
   hydrateApiKey() {
     const store = this.app.secretStorage;
     const saved = readStoredKey(store);
     if (saved) {
       this.settings.model.apiKey = saved;
+      this.keyVerified = true;
       diag("secret: \u5DF2\u4ECE secretStorage \u6062\u590D API Key", { len: saved.length });
     } else {
+      this.keyVerified = false;
       diag("secret: secretStorage \u4E2D\u6CA1\u6709\u5DF2\u4FDD\u5B58\u7684 Key", { hasStore: Boolean(store) });
     }
   }

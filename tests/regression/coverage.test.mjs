@@ -92,6 +92,45 @@ test("B-04: loadSettings 在 mergeSettings 清理明文 apiKey 前捕获迁移�
   assert.ok(obsidianStub.Notice.instances.slice(before).some((n) => String(n.message).includes("已从 data.json 移除明文保存的 API Key")));
 });
 
+test("Key 持久化（2026-12-20 修复）：data.json 中 apiKey 为空串时不再误判为明文、不触发保存擦除密钥库", async () => {
+  const raw = { model: { apiKey: "", baseUrl: "https://api.example/v1", model: "m" } };
+  let saves = 0;
+  let hydrated = 0;
+  const ctx = {
+    settings: null,
+    async loadData() { return raw; },
+    async saveSettings() { saves += 1; },
+    hydrateApiKey() { hydrated += 1; },
+  };
+  const before = obsidianStub.Notice.instances.length;
+  await cf.ColorFormatPlugin.prototype.loadSettings.call(ctx);
+  assert.equal(saves, 0, "空 apiKey 字段不应触发 saveSettings（否则 persistApiKey 会写空串擦掉密钥库）");
+  assert.equal(hydrated, 1);
+  assert.equal(ctx.settings.model.apiKey, "");
+  assert.equal(obsidianStub.Notice.instances.length, before, "不应弹「已移除明文 Key」提示");
+});
+
+test("Key 持久化：hydrateApiKey 从 secretStorage 恢复 Key 并标记已验证（重开无需重填/重测）", () => {
+  const map = new Map([[cf.API_KEY_SECRET_ID, "sk-saved-key"]]);
+  const ctx = {
+    app: { secretStorage: { getSecret: (id) => map.get(id) ?? null, setSecret(id, v) { map.set(id, v); } } },
+    settings: cf.mergeSettings(),
+    keyVerified: false,
+  };
+  cf.ColorFormatPlugin.prototype.hydrateApiKey.call(ctx);
+  assert.equal(ctx.settings.model.apiKey, "sk-saved-key");
+  assert.equal(ctx.keyVerified, true);
+
+  const ctx2 = {
+    app: { secretStorage: { getSecret: () => null, setSecret() {} } },
+    settings: cf.mergeSettings(),
+    keyVerified: true,
+  };
+  cf.ColorFormatPlugin.prototype.hydrateApiKey.call(ctx2);
+  assert.equal(ctx2.settings.model.apiKey, "");
+  assert.equal(ctx2.keyVerified, false);
+});
+
 test("B-01: 选区 + HTML 清理会改变文本长度时中止，不带着错位偏移继续写回", async () => {
   const selection = "<b>你好</b>世界";
   let tx = 0;
